@@ -308,6 +308,7 @@ export type Category<TVal = unknown> = { category: TVal }
 export type CategoryId<TVal = unknown> = { categoryId: TVal }
 export type CategoryIds<TVal = unknown> = { categoryIds: TVal }
 export type CategoryName<TVal = unknown> = { categoryName: TVal }
+export type Cause<TVal = unknown> = { cause: TVal }
 export type Cdf<TVal = unknown> = { cdf: TVal }
 export type Cert<TVal = unknown> = { cert: TVal }
 export type Certificate<TVal = unknown> = { certificate: TVal }
@@ -2025,6 +2026,7 @@ export type SpendUsd<TVal = unknown> = { spendUsd: TVal }
 export type Spends<TVal = unknown> = { spends: TVal }
 export type Srd<TVal = unknown> = { srd: TVal }
 export type Ssl<TVal = unknown> = { ssl: TVal }
+export type Stack<TVal = unknown> = { stack: TVal }
 export type Stage<TVal = unknown> = { stage: TVal }
 export type StandardEnhancements<TVal = unknown> = { standardEnhancements: TVal }
 export type Start<TVal = unknown> = { start: TVal }
@@ -2038,6 +2040,7 @@ export type StateCode<TVal = unknown> = { stateCode: TVal }
 export type States<TVal = unknown> = { states: TVal }
 export type Stats<TVal = unknown> = { stats: TVal }
 export type Status<TVal = unknown> = { status: TVal }
+export type StatusCode<TVal = unknown> = { statusCode: TVal }
 export type Std<TVal = unknown> = { std: TVal }
 export type Storage<TVal = unknown> = { storage: TVal }
 export type StorageId<TVal = unknown> = { storageId: TVal }
@@ -2231,6 +2234,7 @@ export type TotalNumber<TVal = unknown> = { totalNumber: TVal }
 export type TotalSpend<TVal = unknown> = { totalSpend: TVal }
 export type Totals<TVal = unknown> = { totals: TVal }
 export type Town<TVal = unknown> = { town: TVal }
+export type Trace<TVal = unknown> = { trace: TVal }
 export type Track<TVal = unknown> = { track: TVal }
 export type TrackId<TVal = unknown> = { trackId: TVal }
 export type TrackIds<TVal = unknown> = { trackIds: TVal }

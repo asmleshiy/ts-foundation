@@ -47,7 +47,11 @@ importers:
 
   packages/blueprints: {}
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@ts-foundation/blueprints':
+        specifier: ^0.0.2
+        version: link:../blueprints
 
   packages/projections:
     dependencies:
