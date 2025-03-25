@@ -16,3 +16,5 @@ export const isTrue = (value: unknown): boolean => {
     default: return Boolean(value)
   }
 }
+
+export const inRange = (value: number, min: number, max: number): boolean => value >= min && value < max
