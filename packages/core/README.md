@@ -5,6 +5,7 @@ TypeScript foundation library. Each feature is a subpath export and is also re-e
 | Subpath                     | Feature                       | Status |
 |-----------------------------|-------------------------------|--------|
 | `@ts-foundation/core/types` | Utility types and projections | ready  |
+| `@ts-foundation/core/utils` | Runtime helpers               | ready  |
 
 ```sh
 pnpm add @ts-foundation/core
@@ -125,3 +126,76 @@ type User = { id: number, name: string, save: () => void }
 
 type Picked = Projections.Select<{ id: unknown, save: unknown }, User> // { id: number }
 ```
+
+## Utils
+
+Runtime helpers with no dependencies.
+
+```ts
+import { isTrue, projection } from '@ts-foundation/core/utils'
+// or from the root: import { isTrue, projection } from '@ts-foundation/core'
+```
+
+### Common helpers
+
+| Function                   | What it does                                                                                                |
+|----------------------------|-------------------------------------------------------------------------------------------------------------|
+| `isNil(value)`             | `value` is `null` or `undefined`, as a type guard                                                           |
+| `isNilOrEmpty(array)`      | `array` is `null`, `undefined` or empty                                                                     |
+| `inRange(value, min, max)` | `min <= value < max`                                                                                        |
+| `isTrue(value)`            | truthiness that also reads `'true'`, `'1'`, `'on'`, `'yes'`, `'ok'` (any case); a `Date` is true when valid |
+| `sleep(ms)`                | resolves after `ms` milliseconds                                                                            |
+
+```ts
+import { isTrue } from '@ts-foundation/core/utils'
+
+const debug: boolean = isTrue(process.env['DEBUG']) // 'yes', 'ON', '1' … → true
+```
+
+### JSON helpers
+
+Also available as the `Json` namespace: `Json.fromJson`, `Json.toJson`, `Json.deepCopy`.
+
+| Function                    | What it does                                                                           |
+|-----------------------------|----------------------------------------------------------------------------------------|
+| `fromJson(value, factory?)` | `JSON.parse` that returns `undefined` instead of throwing; `factory` builds the result |
+| `toJson(value)`             | `JSON.stringify` that returns `undefined` instead of throwing                          |
+| `deepCopy(value)`           | `structuredClone` that returns `undefined` instead of throwing                         |
+
+`deepCopy` keeps `Date`, `Map`, `Set`, `BigInt`, `undefined` fields and circular references. Values holding a
+function cannot be cloned, so the result is `undefined`; class instances come back as plain objects.
+
+### Projection functions
+
+They return exactly what the [projection types](#projections) describe: data fields only, built-ins kept as
+they are, and only an object's own fields counted.
+
+| Function                     | What it does                                                           |
+|------------------------------|------------------------------------------------------------------------|
+| `projection(data)`           | deep copy of the data fields, keys sorted, sharing nothing with `data` |
+| `immutable(data)`            | deep copy of the data fields, frozen at every level                    |
+| `difference(a, b)`           | data fields present in only one object                                 |
+| `intersection(a, b)`         | data fields present in both, values from `b`                           |
+| `merge(a, b)`                | data fields of both, `b` winning on shared fields                      |
+| `switchSchema(data, schema)` | renames fields by a `{ from: to }` schema, dropping unmapped ones      |
+| `flipSchema(schema)`         | swaps the keys and values of a schema; the result is frozen            |
+| `lens(data, from)`           | the fields of `data` named by a lens                                   |
+| `groupBy(entries, by)`       | groups entries by a computed key                                       |
+
+```ts
+import { lens, projection, switchSchema } from '@ts-foundation/core/utils'
+
+class User {
+  id = 1
+  name = 'Ann'
+  created = new Date(0)
+  save (): void {}
+}
+
+const data = projection(new User()) // { created: Date, id: 1, name: 'Ann' }
+const row = switchSchema(data, { created: 'created_at', id: 'user_id' } as const) // { created_at: Date, user_id: 1 }
+const picked = lens(data, { id: undefined }) // { id: 1 }
+```
+
+Like the projection types, these functions see what JavaScript sees: getters defined in a class are skipped, and
+TypeScript `private` / `protected` fields are copied. Use `#private` for fields that must never be projected.

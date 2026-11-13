@@ -39,6 +39,16 @@
         "default": "./dist/types/index.cjs"
       }
     },
+    "./utils": {
+      "import": {
+        "types": "./dist/utils/index.d.ts",
+        "default": "./dist/utils/index.js"
+      },
+      "require": {
+        "types": "./dist/utils/index.d.cts",
+        "default": "./dist/utils/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.cjs",
@@ -48,6 +58,9 @@
     "*": {
       "types": [
         "./dist/types/index.d.cts"
+      ],
+      "utils": [
+        "./dist/utils/index.d.cts"
       ]
     }
   },
