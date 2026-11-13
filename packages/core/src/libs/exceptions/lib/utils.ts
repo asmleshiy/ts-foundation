@@ -4,5 +4,5 @@ export const issueReasonDecode = (value: string): IssueReasonDecode => {
 
   return value
     .split('.')
-    .map(Number.parseInt) as [number, number, number]
+    .map(part => Number.parseInt(part, 10)) as IssueReasonDecode
 }

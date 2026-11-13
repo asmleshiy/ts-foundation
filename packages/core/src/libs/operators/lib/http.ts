@@ -36,7 +36,7 @@ export abstract class Http {
     return data
   }
 
-  static fromError = (e: HttpError): FailureInstance => {
+  static fromError = (e: HttpError | FailureInstance): FailureInstance => {
 
     if (e instanceof FailureInstance) return e
 
@@ -66,7 +66,7 @@ export abstract class Http {
     }
   }
 
-  static throwFailure = (e: HttpError): never => {
+  static throwFailure = (e: HttpError | FailureInstance): never => {
     throw Http.fromError(e)
   }
 

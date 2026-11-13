@@ -2,6 +2,7 @@ import {
   BaseIssue,
   Failure,
   FailureInstance,
+  FailureIssue,
   OperationCanceledIssue,
 } from '../../exceptions'
 
@@ -71,7 +72,15 @@ export class Output<T> implements OutputType<T> {
   static fromError = (e: Error): OutputEmpty => {
     if (e instanceof OperationCanceledIssue) return Output.empty()
 
-    if (e instanceof BaseIssue) return Output.failure(e)
+    if (e instanceof FailureIssue) return Output.failure(e)
+
+    if (e instanceof BaseIssue) {
+      return Output.failure(new FailureInstance({
+        code: e.code,
+        http_status: e.http_status,
+        message: e.message,
+      }))
+    }
 
     return Output.failure(new FailureInstance({
       message: typeof e === 'object' ? e.message : String(e),
