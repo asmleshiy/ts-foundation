@@ -653,13 +653,14 @@ export type IntRange<F extends number, T extends number> = Exclude<Enumerate<T>,
  * ```ts
  * import { Enum, ObjectValues } from '@ts-foundation/core'
  *
- * export const STATE = Object.freeze({
+ * export const State = {
  *   Success: 'SUCCESS',
  *   Error: 'ERROR',
- * } as const satisfies Enum<Uppercase<string>>)
- * export type State = ObjectValues<typeof STATE>
- * export const STATES = Object.freeze(Object.values(STATE) satisfies readonly State[])
- * export const typeofState = (key: string): key is State => STATES.includes(key as State)
+ * } as const
+ *
+ * Object.freeze(State satisfies Enum<Uppercase<string>>)
+ *
+ * export type State = ObjectValues<typeof State> // 'SUCCESS' | 'ERROR'
  *
  * ```
  */

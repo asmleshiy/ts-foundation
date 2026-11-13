@@ -2,10 +2,11 @@
 
 TypeScript foundation library. Each feature is a subpath export and is also re-exported from the root.
 
-| Subpath                     | Feature                       | Status |
-|-----------------------------|-------------------------------|--------|
-| `@ts-foundation/core/types` | Utility types and projections | ready  |
-| `@ts-foundation/core/utils` | Runtime helpers               | ready  |
+| Subpath                          | Feature                                     | Status |
+|----------------------------------|---------------------------------------------|--------|
+| `@ts-foundation/core/types`      | Utility types and projections               | ready  |
+| `@ts-foundation/core/utils`      | Runtime helpers                             | ready  |
+| `@ts-foundation/core/exceptions` | Typed issues and failures with stable codes | ready  |
 
 ```sh
 pnpm add @ts-foundation/core
@@ -63,14 +64,14 @@ Every type has a JSDoc example; hover it in your editor for the details.
 ```ts
 import { Enum, ObjectValues } from '@ts-foundation/core/types'
 
-export const STATE = {
+export const State = {
   Success: 'SUCCESS',
   Error: 'ERROR',
 } as const
 
-Object.freeze(STATE satisfies Enum<Uppercase<string>>)
+Object.freeze(State satisfies Enum<Uppercase<string>>)
 
-export type State = ObjectValues<typeof STATE> // 'SUCCESS' | 'ERROR'
+export type State = ObjectValues<typeof State> // 'SUCCESS' | 'ERROR'
 ```
 
 ### Projections
@@ -199,3 +200,124 @@ const picked = lens(data, { id: undefined }) // { id: 1 }
 
 Like the projection types, these functions see what JavaScript sees: getters defined in a class are skipped, and
 TypeScript `private` / `protected` fields are copied. Use `#private` for fields that must never be projected.
+
+## Exceptions
+
+Every failure gets one typed shape: an `Error` with a stable `code`, an `http_status` to answer with and a
+`message`. Code that handles errors switches on the code, not on the message text.
+
+```ts
+import { Http404NotFoundFailure, IssueCode } from '@ts-foundation/core/exceptions'
+// or from the root: import { Http404NotFoundFailure, IssueCode } from '@ts-foundation/core'
+
+const failure = new Http404NotFoundFailure({ sender: 'UserRepository', method: 'find', args: { id } })
+
+failure.code === IssueCode.Http404NotFound // '3.404'
+failure.http_status // 404
+```
+
+### Kinds
+
+| Base            | Kind                                                        | Members                                                                                                                               |
+|-----------------|-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
+| `RejectIssue`   | an expected outcome, not an error                           | `OperationFailed`, `OperationCanceled`, `OperationAborted`, `OperationThrottled` (`…Issue`)                                           |
+| `CommonFailure` | a failed check on a value                                   | `Invalid`, `NilResult`, `Condition`, `NotFound`, `Exists`, `Empty` (+ `String`, `Array`, `Object`), `Runtime` (+ `Type`) (`…Failure`) |
+| `HttpFailure`   | an HTTP failure, `http_status` is the status to answer with | 400 (+ validation), 401 (+ 11 kinds), 403 (+ access, permission), 404, 408, 409, 429, 500, 502, 503, 504                              |
+| `SdkFailure`    | an infrastructure client failure                            | `Connection`, `Database` (+ schema, index, unique, query, transaction) (`…Failure`)                                                   |
+
+Rejects extend `IssueInstance`; failures extend `FailureInstance` and also carry `sender`, `method` and `args`,
+so a log line says where the failure happened and with which input. Every class accepts the same constructor
+args, each overriding its default; `undefined` keeps the default.
+
+| Field         | Default                                         |
+|---------------|-------------------------------------------------|
+| `name`        | the class name                                  |
+| `message`     | the code's key (`NotFoundFailure` → `NotFound`) |
+| `code`        | the class's `IssueCode`                         |
+| `http_status` | the class's status (500 for most failures)      |
+| `cause`       | none; the error this one wraps                  |
+
+### Keeping the original error
+
+Pass the error you wrap as `cause`. It stays on the issue with its own stack, and Node prints both; `cause`
+and the metadata bag are not serialized, so `JSON.stringify` gives the same fields with or without one.
+
+```ts
+import { DatabaseQueryFailure } from '@ts-foundation/core/exceptions'
+
+try {
+  await db.query(sql)
+} catch (e) {
+  throw new DatabaseQueryFailure({ message: 'Query failed', cause: e, sender: 'UserRepository', method: 'find' })
+}
+```
+
+### Recognizing issues
+
+`isIssue(value)` and `isFailure(value)` are type guards. Unlike `instanceof`, they also recognize issues
+created by another copy of the package, such as its ESM and CJS builds loaded side by side.
+
+```ts
+import { isFailure } from '@ts-foundation/core/exceptions'
+
+if (isFailure(e)) logger.error(e.message, { code: e.code, sender: e.sender, method: e.method })
+```
+
+### Codes
+
+`IssueCode` holds the library's codes as `scope.code[.sub]`; an HTTP code carries its status
+(`Http401SessionIssue` → `3.401.11`). `IssueScope` names the scopes, `HttpStatus` the HTTP statuses, and
+`typeofIssueCode(value)` tells whether a string is a library code. `issueReasonDecode('3.401.11')` gives
+`[3, 401, 11]`.
+
+### Custom codes
+
+Scopes 0–9 belong to the library; custom codes start at scope 10. `defineIssueCodes` checks the format, the
+scope and duplicates within the set, throws a `RangeError` on a mistake, and freezes the set. `issueArgs`
+builds a class's constructor args the same way the library classes do.
+
+```ts
+import {
+  Checkbox,
+  defineIssueCodes,
+  FailureInstance,
+  FailureInstanceConstructorArgs,
+  HttpStatus,
+  issueArgs,
+  ObjectValues,
+} from '@ts-foundation/core'
+
+export const AppIssueCode = {
+  PaymentDeclined: '10.1',
+} as const
+
+defineIssueCodes(AppIssueCode)
+
+export type AppIssueCode = ObjectValues<typeof AppIssueCode>
+
+export class PaymentDeclinedFailure extends FailureInstance {
+
+  readonly name: string = 'PaymentDeclinedFailure'
+
+  constructor (args?: Checkbox<FailureInstanceConstructorArgs>) {
+    super(issueArgs(AppIssueCode, 'PaymentDeclined', HttpStatus.PaymentRequired, args))
+  }
+
+}
+```
+
+`isCodeOf(AppIssueCode, value)` is the guard for a custom set.
+
+### Exhaustive switches
+
+`NeverError` takes a `never` value, so a `switch` that misses a case does not compile:
+
+```ts
+import { NeverError } from '@ts-foundation/core/exceptions'
+
+switch (kind) {
+  case 'a': return 1
+  case 'b': return 2
+  default: throw new NeverError(kind)
+}
+```

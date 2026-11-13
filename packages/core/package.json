@@ -1,7 +1,7 @@
 {
   "name": "@ts-foundation/core",
   "version": "0.0.2",
-  "description": "TypeScript foundation: utility types and helpers, one subpath per feature",
+  "description": "TypeScript foundation: utility types, helpers and typed exceptions, one subpath per feature",
   "license": "MIT",
   "author": "asmleshiy",
   "repository": {
@@ -14,7 +14,9 @@
   "keywords": [
     "typescript",
     "types",
-    "utility-types"
+    "utility-types",
+    "errors",
+    "exceptions"
   ],
   "type": "module",
   "sideEffects": false,
@@ -49,6 +51,16 @@
         "default": "./dist/utils/index.cjs"
       }
     },
+    "./exceptions": {
+      "import": {
+        "types": "./dist/exceptions/index.d.ts",
+        "default": "./dist/exceptions/index.js"
+      },
+      "require": {
+        "types": "./dist/exceptions/index.d.cts",
+        "default": "./dist/exceptions/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.cjs",
@@ -61,6 +73,9 @@
       ],
       "utils": [
         "./dist/utils/index.d.cts"
+      ],
+      "exceptions": [
+        "./dist/exceptions/index.d.cts"
       ]
     }
   },
