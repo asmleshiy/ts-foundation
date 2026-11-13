@@ -1,8 +1,8 @@
 import { Enum, ObjectValues } from '../../types'
 
-export const ISSUE_METADATA = Symbol('issue-metadata' satisfies Lowercase<string>)
+export const ISSUE_METADATA: unique symbol = Symbol('issue-metadata' satisfies Lowercase<string>)
 
-export const HTTP_STATUS = Object.freeze({
+export const HTTP_STATUS = {
   Continue: 100,
   SwitchingProtocols: 101,
   Processing: 102,
@@ -53,76 +53,85 @@ export const HTTP_STATUS = Object.freeze({
   ServiceUnavailable: 503,
   GatewayTimeout: 504,
   HTTPVersionNotSupported: 505,
-} as const satisfies Enum<number>)
+} as const
+
+Object.freeze(HTTP_STATUS satisfies Enum<number>)
+
 export type HttpStatus = ObjectValues<typeof HTTP_STATUS>
 
-export const ISSUE_SCOPE = Object.freeze({
+export const ISSUE_SCOPE = {
   Reject: 1,
   Common: 2,
   Http: 3,
   Sdk: 4,
-} as const satisfies Enum<number>)
+} as const
+
+Object.freeze(ISSUE_SCOPE satisfies Enum<number>)
+
 export type IssueScope = ObjectValues<typeof ISSUE_SCOPE>
 
 type IssueReasonCode =
   | `${ IssueScope }.${ number }`
   | `${ IssueScope }.${ number }.${ number }`
 
-export const ISSUE_CODE = Object.freeze({
+export const ISSUE_CODE = {
   // Reject
-  RejectIssue: `${ ISSUE_SCOPE.Reject }.0`,
-  OperationFailed: `${ ISSUE_SCOPE.Reject }.1`,
-  OperationCanceled: `${ ISSUE_SCOPE.Reject }.2`,
-  OperationAborted: `${ ISSUE_SCOPE.Reject }.3`,
-  OperationThrottled: `${ ISSUE_SCOPE.Reject }.4`,
+  RejectIssue: '1.0',
+  OperationFailed: '1.1',
+  OperationCanceled: '1.2',
+  OperationAborted: '1.3',
+  OperationThrottled: '1.4',
   // Common
-  CommonIssue: `${ ISSUE_SCOPE.Common }.0`,
-  Invalid: `${ ISSUE_SCOPE.Common }.1`,
-  NilResult: `${ ISSUE_SCOPE.Common }.2`,
-  ConditionIssue: `${ ISSUE_SCOPE.Common }.3`,
-  NotFound: `${ ISSUE_SCOPE.Common }.4`,
-  Exists: `${ ISSUE_SCOPE.Common }.5`,
-  Empty: `${ ISSUE_SCOPE.Common }.6`,
-  EmptyString: `${ ISSUE_SCOPE.Common }.6.1`,
-  EmptyArray: `${ ISSUE_SCOPE.Common }.6.2`,
-  EmptyObject: `${ ISSUE_SCOPE.Common }.6.3`,
+  CommonIssue: '2.0',
+  Invalid: '2.1',
+  NilResult: '2.2',
+  ConditionIssue: '2.3',
+  NotFound: '2.4',
+  Exists: '2.5',
+  Empty: '2.6',
+  EmptyString: '2.6.1',
+  EmptyArray: '2.6.2',
+  EmptyObject: '2.6.3',
   // Http
-  HttpIssue: `${ ISSUE_SCOPE.Http }.0`,
+  HttpIssue: '3.0',
   // Http:400
-  Http400BadRequest: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.BadRequest }`,
-  Http400ValidationIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.BadRequest }.1`,
+  Http400BadRequest: '3.400',
+  Http400ValidationIssue: '3.400.1',
   // Http:401
-  Http401Unauthorized: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }`,
-  Http401ApiKeyIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.1`,
-  Http401OAuthIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.2`,
-  Http401BearerIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.3`,
-  Http401BasicIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.4`,
-  Http401TokenIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.5`,
-  Http401InvalidCredentials: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.6`,
-  Http401Exists: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.7`,
-  Http401NotExists: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.8`,
-  Http401Blocked: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.9`,
-  Http401Authenticated: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.10`,
-  Http401SessionIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Unauthorized }.11`,
+  Http401Unauthorized: '3.401',
+  Http401ApiKeyIssue: '3.401.1',
+  Http401OAuthIssue: '3.401.2',
+  Http401BearerIssue: '3.401.3',
+  Http401BasicIssue: '3.401.4',
+  Http401TokenIssue: '3.401.5',
+  Http401InvalidCredentials: '3.401.6',
+  Http401Exists: '3.401.7',
+  Http401NotExists: '3.401.8',
+  Http401Blocked: '3.401.9',
+  Http401Authenticated: '3.401.10',
+  Http401SessionIssue: '3.401.11',
   // Http:403
-  Http403Forbidden: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Forbidden }`,
-  Http403AccessIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Forbidden }.1`,
-  Http403PermissionIssue: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.Forbidden }.2`,
+  Http403Forbidden: '3.403',
+  Http403AccessIssue: '3.403.1',
+  Http403PermissionIssue: '3.403.2',
   // Http:404
-  Http404NotFound: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.NotFound }`,
+  Http404NotFound: '3.404',
   // Http:408
-  Http408RequestTimeout: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.RequestTimeout }`,
+  Http408RequestTimeout: '3.408',
   // Http:500
-  Http500InternalServerError: `${ ISSUE_SCOPE.Http }.${ HTTP_STATUS.InternalServerError }`,
+  Http500InternalServerError: '3.500',
   // Sdk
-  SdkIssue: `${ ISSUE_SCOPE.Sdk }.0`,
-  ConnectionIssue: `${ ISSUE_SCOPE.Sdk }.1`,
-  DatabaseIssue: `${ ISSUE_SCOPE.Sdk }.2`,
-  DatabaseSchemaIssue: `${ ISSUE_SCOPE.Sdk }.2.1`,
-  DatabaseIndexIssue: `${ ISSUE_SCOPE.Sdk }.2.2`,
-  DatabaseUniqueIssue: `${ ISSUE_SCOPE.Sdk }.2.3`,
-  DatabaseQueryIssue: `${ ISSUE_SCOPE.Sdk }.2.4`,
-  DatabaseTransactionIssue: `${ ISSUE_SCOPE.Sdk }.2.5`,
-} as const satisfies Enum<IssueReasonCode>)
+  SdkIssue: '4.0',
+  ConnectionIssue: '4.1',
+  DatabaseIssue: '4.2',
+  DatabaseSchemaIssue: '4.2.1',
+  DatabaseIndexIssue: '4.2.2',
+  DatabaseUniqueIssue: '4.2.3',
+  DatabaseQueryIssue: '4.2.4',
+  DatabaseTransactionIssue: '4.2.5',
+} as const
+
+Object.freeze(ISSUE_CODE satisfies Enum<IssueReasonCode>)
+
 export type IssueCode = ObjectValues<typeof ISSUE_CODE>
 export const typeofIssueCode = (key: string): key is IssueCode => Object.values(ISSUE_CODE).includes(key as any)

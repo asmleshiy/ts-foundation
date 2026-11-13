@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url'
 
+import type { ViteUserConfig } from 'vitest/config'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({
+const config: ViteUserConfig = defineConfig({
   resolve: {
     alias: {
       '@ts-foundation/core': fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url)),
@@ -22,3 +23,5 @@ export default defineConfig({
     },
   },
 })
+
+export default config

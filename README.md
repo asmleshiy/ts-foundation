@@ -30,9 +30,10 @@ pnpm verify          # lint → typecheck → test → build → publint/attw
 
 ### TypeScript versions
 
-`tsc` is TypeScript 7 (the native compiler, installed as `typescript-7`). Tools that still need the
-JavaScript compiler API — typescript-eslint and tsdown's declaration bundler — get TypeScript 6 through
-the `typescript` alias to `@typescript/typescript6`. Drop the alias once those tools support TypeScript 7.
+`tsc` is TypeScript 7 (the native compiler, installed as `typescript-7`). Sources are written for
+`isolatedDeclarations`, so tsdown emits declarations with oxc and needs no compiler API. typescript-eslint
+still needs the TypeScript 6 JavaScript API and gets it through the `typescript` alias to
+`@typescript/typescript6`; drop the alias once typescript-eslint supports TypeScript 7.
 
 ## Releasing
 

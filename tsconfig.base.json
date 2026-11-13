@@ -13,6 +13,8 @@
     "strictPropertyInitialization": false,
 
     "isolatedModules": true,
+    "isolatedDeclarations": true,
+    "declaration": true,
     "experimentalDecorators": true,
     "skipLibCheck": true,
     "noEmit": true

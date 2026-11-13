@@ -31,13 +31,16 @@ export class NeverError extends Error {
 
 //#region Abstracts
 
+export interface BaseIssue {
+  readonly [ISSUE_METADATA]: Record<string, unknown>
+}
+
 export abstract class BaseIssue extends Error implements Readonly<Issue> {
 
   abstract readonly name: string
   abstract readonly message: string
   abstract readonly code: string
   abstract readonly http_status: number | undefined
-  abstract readonly [ISSUE_METADATA]: Record<string, unknown>
 
   protected constructor () {
     super()
@@ -49,9 +52,11 @@ export abstract class BaseIssue extends Error implements Readonly<Issue> {
       code: undefined,
       http_status: undefined,
     } satisfies Blueprint<TEntry>)
+
+    Object.assign(this, { [ISSUE_METADATA]: {} })
   }
 
-  protected assign <T extends object> (args: T) {
+  protected assign <T extends object> (args: T): void {
     for (const key in this) {
       if (key === 'name') continue
       if (key in args) {
@@ -90,7 +95,6 @@ export abstract class FailureIssue extends BaseIssue implements Readonly<Failure
 export class IssueInstance extends BaseIssue {
 
   readonly name: string = IssueInstance.name
-  readonly [ISSUE_METADATA]: Record<string, unknown> = {}
 
   readonly message: string
   readonly code: string
@@ -108,7 +112,6 @@ export class IssueInstance extends BaseIssue {
 export class FailureInstance extends FailureIssue {
 
   readonly name: string = FailureInstance.name
-  readonly [ISSUE_METADATA]: Record<string, unknown> = {}
 
   readonly message: string
   readonly code: string

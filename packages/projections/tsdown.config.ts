@@ -1,8 +1,13 @@
+import type { UserConfig } from 'tsdown'
 import { defineConfig } from 'tsdown'
 
-export default defineConfig({
+const config: UserConfig = defineConfig({
   entry: ['src/index.ts'],
   format: ['esm', 'cjs'],
   platform: 'neutral',
-  dts: true,
+  dts: {
+    generator: 'oxc',
+  },
 })
+
+export default config

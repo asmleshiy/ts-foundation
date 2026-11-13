@@ -1,5 +1,6 @@
 import jsLint from '@eslint/js'
 import stylisticPlugin from '@stylistic/eslint-plugin'
+import type { Linter } from 'eslint'
 import { defineConfig } from 'eslint/config'
 import { importX } from 'eslint-plugin-import-x'
 import globals from 'globals'
@@ -12,7 +13,7 @@ const stylistic = '@stylistic'
  * @link https://eslint.style/rules
  * @link https://typescript-eslint.io/rules/
  */
-export default defineConfig(
+const config: Linter.Config[] = defineConfig(
   jsLint.configs.recommended,
   {
     plugins: {
@@ -27,7 +28,8 @@ export default defineConfig(
         BufferEncoding: 'readonly',
       },
       parserOptions: {
-        project: null,
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
       },
     },
   },
@@ -81,7 +83,7 @@ export default defineConfig(
       'no-obj-calls': 'error',
       'no-octal': 'error',
       'no-prototype-builtins': 'error',
-      'no-redeclare': 'error',
+      'no-redeclare': 'off',
       'no-regex-spaces': 'error',
       'no-self-assign': 'error',
       'no-setter-return': 'error',
@@ -467,6 +469,11 @@ export default defineConfig(
       // @typescript-eslint
 
       [`${ lintTS }/no-duplicate-enum-values`]: 'error',
+      [`${ lintTS }/await-thenable`]: 'error',
+      [`${ lintTS }/no-floating-promises`]: 'error',
+      [`${ lintTS }/no-misused-promises`]: 'error',
+      [`${ lintTS }/no-unnecessary-type-assertion`]: 'error',
+      [`${ lintTS }/only-throw-error`]: 'error',
       [`${ lintTS }/no-unused-vars`]: ['warn'],
       [`${ lintTS }/consistent-type-imports`]: [
         'error',
@@ -476,4 +483,21 @@ export default defineConfig(
       ],
     },
   },
+  {
+    /**
+     * Config files run straight in Node with type stripping, so a type-only symbol
+     * imported as a value fails at runtime there: they need `import type`.
+     */
+    files: ['**/*.config.ts'],
+    rules: {
+      [`${ lintTS }/consistent-type-imports`]: [
+        'error',
+        {
+          prefer: 'type-imports',
+        },
+      ],
+    },
+  },
 )
+
+export default config

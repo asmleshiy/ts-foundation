@@ -24,7 +24,7 @@ export abstract class Resolve {
 
   static canceledOrThrowError (e: Error): void | never {
     if (e instanceof OperationCanceledIssue) return
-    throw Resolve.throwError(e)
+    return Resolve.throwError(e)
   }
 
 }
