@@ -20,12 +20,8 @@
     "directory": "packages/core"
   },
   "homepage": "https://github.com/asmleshiy/ts-foundation/tree/master/packages/core#readme",
-  "dependencies": {
-    "@ts-foundation/blueprints": "^0.0.2"
-  },
   "keywords": [
     "typescript",
-    "blueprints",
     "backend",
     "frontend",
     "node",

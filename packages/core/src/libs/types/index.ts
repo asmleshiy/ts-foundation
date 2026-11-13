@@ -8,24 +8,23 @@ type Enumerate<
 export type Nil = null | undefined
 
 /**
- * @description Combine several object types into a single flatten type. We could also use it to build a type from a blueprints.
+ * @description Combine several object types into a single flatten type.
  *
  * @example
  *
  * ```ts
- * import { snakecase as bp } from '@ts-foundation/blueprints'
  * import { Combine } from '@ts-foundation/core'
  *
- * export type Entity = Combine<
- *   & bp.Id<number>
- *   & bp.CreatedAt<Date>
- * >
+ * type Entity = {
+ *   created_at: Date
+ *   id: number
+ * }
  *
- * export type User = Combine<
- *   & bp.Email<string>
- *   & bp.Login<string>
- *   & bp.Password<string>
- * >
+ * type User = {
+ *   email: string
+ *   login: string
+ *   password: string
+ * }
  *
  * export type UserEntity = Combine<
  *   & Entity
@@ -34,9 +33,9 @@ export type Nil = null | undefined
  *
  * // Flatten UserEntity:
  * type TResult = {
- *   id: number
  *   created_at: Date
  *   email: string
+ *   id: number
  *   login: string
  *   password: string
  * }
@@ -48,18 +47,17 @@ export type Nil = null | undefined
  * @example
  *
  * ```ts
- * import { snakecase as bp } from '@ts-foundation/blueprints'
  * import { Combine } from '@ts-foundation/core'
  *
- * type T1 = Combine<
- *   & bp.Id<number>
- *   & bp.CreatedAt<Date>
- * >
+ * type T1 = {
+ *   created_at: Date
+ *   id: number
+ * }
  *
- * type T2 = Combine<
- *   & bp.Id<string>
- *   & bp.CreatedAt<number>
- * >
+ * type T2 = {
+ *   created_at: number
+ *   id: string
+ * }
  *
  * type T3 = Combine<
  *   & T1
@@ -68,8 +66,8 @@ export type Nil = null | undefined
  *
  * // Flatten T3:
  * type TResult = {
- *   id: never
  *   created_at: Date & number
+ *   id: never
  * }
  *
  * ```
@@ -79,24 +77,25 @@ export type Combine<T> = {
 } & {}
 
 /**
- * @description Return a new type with specified fields.
+ * @description Return a new type with the fields of `TFrom` whose keys are present in `TSelect`.
  *
  * @example
  *
  * ```ts
- * import { snakecase as bp } from '@ts-foundation/blueprints'
- * import { Combine, Select } from '@ts-foundation/core'
+ * import { Select } from '@ts-foundation/core'
  *
- * export type User = Combine<
- *   & bp.Email<string>
- *   & bp.Login<string>
- *   & bp.Password<string>
- * >
+ * type User = {
+ *   email: string
+ *   login: string
+ *   password: string
+ * }
  *
  * export type UserCredentials = Select<
- *   & bp.Login
- *   & bp.Password
- *   , User
+ *   {
+ *     login: unknown
+ *     password: unknown
+ *   },
+ *   User
  * >
  *
  * // Result of Select:
@@ -113,23 +112,22 @@ export type Select<
 > = Pick<TFrom, keyof TSelect>
 
 /**
- * @description Return a new type without specified fields.
+ * @description Return a new type with the fields of `TFrom` whose keys are NOT present in `TSubtract`.
  *
  * @example
  *
  * ```ts
- * import { snakecase as bp } from '@ts-foundation/blueprints'
- * import { Combine, Subtract } from '@ts-foundation/core'
+ * import { Subtract } from '@ts-foundation/core'
  *
- * export type User = Combine<
- *   & bp.Email<string>
- *   & bp.Login<string>
- *   & bp.Password<string>
- * >
+ * type User = {
+ *   email: string
+ *   login: string
+ *   password: string
+ * }
  *
  * export type UserCredentials = Subtract<
- *   & bp.Email
- *   , User
+ *   { email: unknown },
+ *   User
  * >
  *
  * // Result of Subtract:
@@ -151,27 +149,26 @@ export type Subtract<
  * @example
  *
  * ```ts
- * import { snakecase as bp } from '@ts-foundation/blueprints'
- * import { Combine, Override } from '@ts-foundation/core'
+ * import { Override } from '@ts-foundation/core'
  *
- * export type UserEntity = Combine<
- *   & bp.Id<number>
- *   & bp.Login<string>
- *   & bp.Password<string>
- *   & bp.CreatedAt<Date>
- * >
+ * type UserEntity = {
+ *   created_at: Date
+ *   id: number
+ *   login: string
+ *   password: string
+ * }
  *
  * export type OtherUserEntity = Override<
- *   & bp.CreatedAt<number>
- *   , UserEntity
+ *   { created_at: number },
+ *   UserEntity
  * >
  *
  * // Result of Override:
  * type TOverride = {
+ *   created_at: number
  *   id: number
  *   login: string
  *   password: string
- *   created_at: number
  * }
  *
  * ```
@@ -185,32 +182,33 @@ export type Override<
 >
 
 /**
- * @description Return a new type with the overridden fields types only if they are in the provided target type.
+ * @description Return a new type with all the provided fields: overlapping fields take the provided types, new fields are added.
  *
  * @example
  *
  * ```ts
- * import { snakecase as bp } from '@ts-foundation/blueprints'
- * import { Combine, Extend } from '@ts-foundation/core'
+ * import { Extend } from '@ts-foundation/core'
  *
- * export type UserEntity = Combine<
- *   & bp.Id<number>
- *   & bp.Login<string>
- *   & bp.Password<string>
- *   & bp.CreatedAt<Date>
- * >
+ * type UserEntity = {
+ *   created_at: Date
+ *   id: number
+ *   login: string
+ * }
  *
- * export type OtherUserEntity = Override<
- *   & bp.CreatedAt<number>
- *   , UserEntity
+ * export type OtherUserEntity = Extend<
+ *   {
+ *     created_at: number
+ *     deleted_at: number
+ *   },
+ *   UserEntity
  * >
  *
  * // Result of Extend:
  * type TExtend = {
+ *   created_at: number
+ *   deleted_at: number
  *   id: number
  *   login: string
- *   password: string
- *   created_at: number
  * }
  *
  * ```

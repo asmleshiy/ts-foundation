@@ -1,10 +1,4 @@
-import { snakecase as bp } from '@ts-foundation/blueprints'
-
-import {
-  Blueprint,
-  Checkbox,
-  Subtract,
-} from '../../types'
+import { Blueprint, Checkbox } from '../../types'
 
 import {
   HTTP_STATUS,
@@ -48,10 +42,7 @@ export abstract class BaseIssue extends Error implements Readonly<Issue> {
   protected constructor () {
     super()
 
-    type TEntry = Subtract<
-      & bp.Name
-      , Issue
-    >
+    type TEntry = Omit<Issue, 'name'>
 
     Object.assign(this, {
       message: undefined,
@@ -81,10 +72,7 @@ export abstract class FailureIssue extends BaseIssue implements Readonly<Failure
   protected constructor () {
     super()
 
-    type TEntry = Subtract<
-      & Issue
-      , Failure
-    >
+    type TEntry = Omit<Failure, keyof Issue>
 
     Object.assign(this, {
       method: undefined,

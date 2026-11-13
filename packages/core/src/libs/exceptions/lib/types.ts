@@ -1,37 +1,32 @@
+import { Combine } from '../../types'
 
-import { snakecase as bp } from '@ts-foundation/blueprints'
-
-import { Combine, Select, Subtract } from '../../types'
-
-export type Issue = Combine<
-  & bp.Name<string>
-  & bp.Message<string>
-  & bp.Code<string>
-  & bp.HttpStatus<number | undefined>
->
+export type Issue = {
+  code: string
+  http_status: number | undefined
+  message: string
+  name: string
+}
 
 export type IssueInstanceConstructorArgs = Partial<
-  Select<
-    & bp.Message
-    & bp.Code
-    & bp.HttpStatus
-    , Issue
+  Pick<
+    Issue,
+    | 'code'
+    | 'http_status'
+    | 'message'
   >
 >
 
 export type Failure = Combine<
   & Issue
-  & bp.Sender<string | undefined>
-  & bp.Method<string | undefined>
-  & bp.HttpStatus<number | undefined>
-  & bp.Args<object | undefined>
+  & {
+    args: object | undefined
+    method: string | undefined
+    sender: string | undefined
+  }
 >
 
 export type FailureInstanceConstructorArgs = Partial<
-  Subtract<
-    & bp.Name
-    , Failure
-  >
+  Omit<Failure, 'name'>
 >
 
 export type IssueReasonCode =

@@ -1,12 +1,9 @@
-import { snakecase as bp } from '@ts-foundation/blueprints'
-
 import {
   BaseIssue,
   Failure,
   FailureInstance,
   OperationCanceledIssue,
 } from '../../exceptions'
-import { Combine } from '../../types'
 
 const undefinedOrThrow = (e?: Failure): undefined | never => {
 
@@ -15,10 +12,10 @@ const undefinedOrThrow = (e?: Failure): undefined | never => {
   if (e) { throw new FailureInstance(e) }
 }
 
-type OutputType<T> = Combine<
-  & bp.Result<T | undefined>
-  & bp.Failure<Failure | undefined>
->
+type OutputType<T> = {
+  failure: Failure | undefined
+  result: T | undefined
+}
 
 type OutputConstructorArgs<T> = Partial<OutputType<T>>
 

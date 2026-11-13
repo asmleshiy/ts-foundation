@@ -8,7 +8,6 @@
     "lint": "tsc",
     "prepublish": "npm run build -ws",
     "co:build": "npm run build -w packages/core",
-    "bp:build": "npm run build -w packages/blueprints",
     "pr:build": "npm run build -w packages/projections"
   },
   "author": "asmleshiy",

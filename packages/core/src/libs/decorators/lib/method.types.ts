@@ -1,7 +1,3 @@
-import { snakecase as bp } from '@ts-foundation/blueprints'
-
-import { Combine } from '../../types'
-
 namespace NS {
 
   export interface MethodDecorator<T> {
@@ -12,19 +8,19 @@ namespace NS {
     ): TypedPropertyDescriptor<(...args: any[]) => T>
   }
 
-  export type SingleArgs = Combine<
-    & bp.Error<boolean>
-  >
+  export type SingleArgs = {
+    error: boolean
+  }
 
-  export type RetryArgs = Combine<
-    & bp.Count<number>
-    & bp.DelayMs<number>
-  >
+  export type RetryArgs = {
+    count: number
+    delay_ms: number
+  }
 
-  export type ThrottleArgs = Combine<
-    & bp.Limit<number>
-    & Partial<bp.TimeoutMs<number>>
-  >
+  export type ThrottleArgs = {
+    limit: number
+    timeout_ms?: number
+  }
 
 }
 
