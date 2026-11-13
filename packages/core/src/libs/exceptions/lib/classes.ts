@@ -37,7 +37,7 @@ export class NeverError extends Error {
 
 //#region Abstracts
 
-abstract class BaseIssue extends Error implements Readonly<Issue> {
+export abstract class BaseIssue extends Error implements Readonly<Issue> {
 
   abstract readonly name: string
   abstract readonly message: string
@@ -71,7 +71,7 @@ abstract class BaseIssue extends Error implements Readonly<Issue> {
 
 }
 
-abstract class FailureIssue extends BaseIssue implements Readonly<Failure> {
+export abstract class FailureIssue extends BaseIssue implements Readonly<Failure> {
 
   abstract readonly sender: string | undefined
   abstract readonly method: string | undefined
