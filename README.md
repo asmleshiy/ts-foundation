@@ -11,7 +11,7 @@ Every package ships ESM and CommonJS builds with matching type declarations.
 
 ## Development
 
-Requires Node 24 (see `.nvmrc`) and pnpm via Corepack (`corepack enable`).
+Requires Node 22.18+ or 24 (`.nvmrc` pins 24) and pnpm via Corepack (`corepack enable`).
 
 ```sh
 pnpm install
