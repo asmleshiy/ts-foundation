@@ -1,23 +1,14 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "CommonJS",
-    "esModuleInterop": true,
-    "forceConsistentCasingInFileNames": true,
-    "strict": true,
-    "skipLibCheck": true,
-    "noUncheckedIndexedAccess": true,
-    "isolatedModules": true,
-    "noEmit": true,
-    "experimentalDecorators": true,
-    "strictPropertyInitialization": false,
+    "paths": {
+      "@ts-foundation/*": ["./packages/*/src/index.ts"]
+    }
   },
   "include": [
-    "packages/core/src/**/*.ts",
-    "packages/projections/src/**/*.ts",
-  ],
-  "exclude": [
-    "**/node_modules",
-    "**/dist",
-  ],
+    "packages/*/src",
+    "packages/*/tsdown.config.ts",
+    "eslint.config.ts",
+    "vitest.config.ts"
+  ]
 }

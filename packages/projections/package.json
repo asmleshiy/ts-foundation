@@ -1,17 +1,7 @@
 {
   "name": "@ts-foundation/projections",
   "version": "0.0.1",
-  "description": "TypeScript projections",
-  "main": "dist/index.js",
-  "module": "dist/index.mjs",
-  "types": "dist/index.d.ts",
-  "files": [
-    "dist",
-    "README.md"
-  ],
-  "scripts": {
-    "build": "tsup"
-  },
+  "description": "Type-safe object projections: pick, omit, merge, diff and lenses with precise result types",
   "license": "MIT",
   "author": "asmleshiy",
   "repository": {
@@ -20,21 +10,45 @@
     "directory": "packages/projections"
   },
   "homepage": "https://github.com/asmleshiy/ts-foundation/tree/master/packages/projections#readme",
-  "dependencies": {
-    "@ts-foundation/core": "^0.0.2"
-  },
+  "bugs": "https://github.com/asmleshiy/ts-foundation/issues",
   "keywords": [
     "typescript",
-    "backend",
-    "frontend",
-    "node",
-    "nest",
-    "react",
-    "vue",
-    "angular",
-    "types"
+    "types",
+    "utility-types",
+    "projections"
   ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "provenance": true
+  },
+  "dependencies": {
+    "@ts-foundation/core": "workspace:^"
   }
 }

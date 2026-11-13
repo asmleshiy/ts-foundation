@@ -1,31 +1,27 @@
 import jsLint from '@eslint/js'
-import stylisticJSPlugin from '@stylistic/eslint-plugin'
-import stylisticTSPlugin from '@stylistic/eslint-plugin-ts'
-import typescriptParser from '@typescript-eslint/parser'
-import importPlugin from 'eslint-plugin-import'
+import stylisticPlugin from '@stylistic/eslint-plugin'
+import { defineConfig } from 'eslint/config'
+import { importX } from 'eslint-plugin-import-x'
 import globals from 'globals'
 import typescriptLint from 'typescript-eslint'
 
 const lintTS = '@typescript-eslint'
-const stylisticTS = '@stylistic/ts'
-const stylisticJS = '@stylistic/js'
+const stylistic = '@stylistic'
 
 /**
- * @type {import('eslint').Linter.FlatConfig[]}
- * @link https://eslint.style/rules/js/array-bracket-newline
+ * @link https://eslint.style/rules
  * @link https://typescript-eslint.io/rules/
  */
-export default typescriptLint.config(
+export default defineConfig(
   jsLint.configs.recommended,
   {
     plugins: {
       [lintTS]: typescriptLint.plugin,
-      [stylisticTS]: stylisticTSPlugin,
-      [stylisticJS]: stylisticJSPlugin,
-      import: importPlugin,
+      [stylistic]: stylisticPlugin,
+      'import-x': importX,
     },
     languageOptions: {
-      parser: typescriptParser,
+      parser: typescriptLint.parser,
       globals: {
         ...globals.node,
         BufferEncoding: 'readonly',
@@ -37,8 +33,9 @@ export default typescriptLint.config(
   },
   {
     ignores: [
-      'node_modules/*',
-      '**/dist/*',
+      '**/node_modules/',
+      '**/dist/',
+      '**/coverage/',
       'gitignore/*',
       '**/.gitignore/*',
     ],
@@ -125,11 +122,11 @@ export default typescriptLint.config(
         'error',
         {
           patterns: [
-            { regex: `../libs/` },
-            { regex: `../core/` },
-            { regex: `../packages/` },
-          ]
-        }
+            { regex: '../libs/' },
+            { regex: '../core/' },
+            { regex: '../packages/' },
+          ],
+        },
       ],
 
       ['sort-imports']: [
@@ -143,30 +140,30 @@ export default typescriptLint.config(
         },
       ],
 
-      'import/order': ['error', {
+      'import-x/order': ['error', {
         groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
         pathGroups: [
           {
             pattern: '**',
             group: 'internal',
-            position: 'after'
-          }
+            position: 'after',
+          },
         ],
         pathGroupsExcludedImportTypes: ['builtin'],
         'newlines-between': 'always',
         alphabetize: {
           order: 'asc',
-          caseInsensitive: true
-        }
+          caseInsensitive: true,
+        },
       }],
 
-      // @stylistic/js
+      // @stylistic
 
-      [`${ stylisticJS }/array-bracket-newline`]: [
+      [`${ stylistic }/array-bracket-newline`]: [
         'error',
         'consistent',
       ],
-      [`${ stylisticJS }/array-bracket-spacing`]: [
+      [`${ stylistic }/array-bracket-spacing`]: [
         'error',
         'never',
         {
@@ -175,24 +172,24 @@ export default typescriptLint.config(
           arraysInArrays: false,
         },
       ],
-      [`${ stylisticJS }/array-element-newline`]: ['error', 'consistent'],
-      [`${ stylisticJS }/arrow-parens`]: ['error', 'as-needed'],
-      [`${ stylisticJS }/arrow-spacing`]: [
+      [`${ stylistic }/array-element-newline`]: ['error', 'consistent'],
+      [`${ stylistic }/arrow-parens`]: ['error', 'as-needed'],
+      [`${ stylistic }/arrow-spacing`]: [
         'error',
         {
           before: true,
           after: true,
         },
       ],
-      [`${ stylisticJS }/block-spacing`]: ['error', 'always'],
-      [`${ stylisticJS }/brace-style`]: [
+      [`${ stylistic }/block-spacing`]: ['error', 'always'],
+      [`${ stylistic }/brace-style`]: [
         'error',
         'stroustrup',
         {
           allowSingleLine: true,
         },
       ],
-      [`${ stylisticJS }/comma-dangle`]: [
+      [`${ stylistic }/comma-dangle`]: [
         'error',
         {
           imports: 'always-multiline',
@@ -202,29 +199,29 @@ export default typescriptLint.config(
           functions: 'always-multiline',
         },
       ],
-      [`${ stylisticJS }/comma-spacing`]: [
+      [`${ stylistic }/comma-spacing`]: [
         'error',
         {
           before: false,
           after: true,
         },
       ],
-      [`${ stylisticJS }/comma-style`]: ['error', 'last'],
-      [`${ stylisticJS }/computed-property-spacing`]: ['error', 'never'],
-      [`${ stylisticJS }/dot-location`]: ['error', 'property'],
-      [`${ stylisticJS }/eol-last`]: ['error', 'always'],
-      [`${ stylisticJS }/function-call-argument-newline`]: ['error', 'consistent'],
-      [`${ stylisticJS }/function-call-spacing`]: ['error', 'never'],
-      [`${ stylisticJS }/function-paren-newline`]: ['off', 'multiline-arguments'],
-      [`${ stylisticJS }/generator-star-spacing`]: [
+      [`${ stylistic }/comma-style`]: ['error', 'last'],
+      [`${ stylistic }/computed-property-spacing`]: ['error', 'never'],
+      [`${ stylistic }/dot-location`]: ['error', 'property'],
+      [`${ stylistic }/eol-last`]: ['error', 'always'],
+      [`${ stylistic }/function-call-argument-newline`]: ['error', 'consistent'],
+      [`${ stylistic }/function-call-spacing`]: ['error', 'never'],
+      [`${ stylistic }/function-paren-newline`]: ['off', 'multiline-arguments'],
+      [`${ stylistic }/generator-star-spacing`]: [
         'error',
         {
           before: true,
           after: true,
         },
       ],
-      [`${ stylisticJS }/implicit-arrow-linebreak`]: ['off', 'beside'],
-      [`${ stylisticJS }/indent`]: [
+      [`${ stylistic }/implicit-arrow-linebreak`]: ['off', 'beside'],
+      [`${ stylistic }/indent`]: [
         'error',
         2,
         {
@@ -246,7 +243,7 @@ export default typescriptLint.config(
           ignoreComments: false,
         },
       ],
-      [`${ stylisticJS }/key-spacing`]: [
+      [`${ stylistic }/key-spacing`]: [
         'error',
         {
           multiLine: {
@@ -255,21 +252,21 @@ export default typescriptLint.config(
           },
         },
       ],
-      [`${ stylisticJS }/keyword-spacing`]: [
+      [`${ stylistic }/keyword-spacing`]: [
         'error',
         {
           before: true,
           after: true,
         },
       ],
-      [`${ stylisticJS }/line-comment-position`]: [
+      [`${ stylistic }/line-comment-position`]: [
         'off',
         {
           position: 'above',
         },
       ],
-      [`${ stylisticJS }/linebreak-style`]: ['error', 'unix'],
-      [`${ stylisticJS }/lines-around-comment`]: [
+      [`${ stylistic }/linebreak-style`]: ['error', 'unix'],
+      [`${ stylistic }/lines-around-comment`]: [
         'error',
         {
           beforeBlockComment: true,
@@ -284,7 +281,7 @@ export default typescriptLint.config(
           allowArrayEnd: false,
         },
       ],
-      [`${ stylisticJS }/lines-between-class-members`]: [
+      [`${ stylistic }/lines-between-class-members`]: [
         'error',
         {
           enforce: [
@@ -296,7 +293,7 @@ export default typescriptLint.config(
           exceptAfterSingleLine: true,
         },
       ],
-      [`${ stylisticJS }/max-len`]: [
+      [`${ stylistic }/max-len`]: [
         'error',
         {
           code: 200,
@@ -307,43 +304,43 @@ export default typescriptLint.config(
           ignoreUrls: true,
         },
       ],
-      [`${ stylisticJS }/max-statements-per-line`]: [
+      [`${ stylistic }/max-statements-per-line`]: [
         'error',
         {
           max: 2,
         },
       ],
-      [`${ stylisticJS }/multiline-comment-style`]: ['error', 'separate-lines'],
-      [`${ stylisticJS }/multiline-ternary`]: ['error', 'always-multiline'],
-      [`${ stylisticJS }/new-parens`]: ['error', 'always'],
-      [`${ stylisticJS }/newline-per-chained-call`]: [
+      [`${ stylistic }/multiline-comment-style`]: ['error', 'separate-lines'],
+      [`${ stylistic }/multiline-ternary`]: ['error', 'always-multiline'],
+      [`${ stylistic }/new-parens`]: ['error', 'always'],
+      [`${ stylistic }/newline-per-chained-call`]: [
         'error',
         {
           ignoreChainWithDepth: 3,
         },
       ],
-      [`${ stylisticJS }/no-confusing-arrow`]: [
+      [`${ stylistic }/no-confusing-arrow`]: [
         'off',
         {
           allowParens: true,
           onlyOneSimpleParam: true,
         },
       ],
-      [`${ stylisticJS }/no-extra-parens`]: ['error', 'all'],
-      [`${ stylisticJS }/no-extra-semi`]: 'error',
-      [`${ stylisticJS }/no-mixed-operators`]: 'error',
-      [`${ stylisticJS }/no-mixed-spaces-and-tabs`]: 'error',
-      [`${ stylisticJS }/no-multi-spaces`]: 'error',
-      [`${ stylisticJS }/no-multiple-empty-lines`]: [
+      [`${ stylistic }/no-extra-parens`]: ['error', 'all'],
+      [`${ stylistic }/no-extra-semi`]: 'error',
+      [`${ stylistic }/no-mixed-operators`]: 'error',
+      [`${ stylistic }/no-mixed-spaces-and-tabs`]: 'error',
+      [`${ stylistic }/no-multi-spaces`]: 'error',
+      [`${ stylistic }/no-multiple-empty-lines`]: [
         'error',
         {
           max: 1,
         },
       ],
-      [`${ stylisticJS }/no-tabs`]: 'error',
-      [`${ stylisticJS }/no-trailing-spaces`]: 'error',
-      [`${ stylisticJS }/no-whitespace-before-property`]: 'error',
-      [`${ stylisticJS }/nonblock-statement-body-position`]: [
+      [`${ stylistic }/no-tabs`]: 'error',
+      [`${ stylistic }/no-trailing-spaces`]: 'error',
+      [`${ stylistic }/no-whitespace-before-property`]: 'error',
+      [`${ stylistic }/nonblock-statement-body-position`]: [
         'error',
         'beside',
         {
@@ -353,7 +350,7 @@ export default typescriptLint.config(
           },
         },
       ],
-      [`${ stylisticJS }/object-curly-newline`]: [
+      [`${ stylistic }/object-curly-newline`]: [
         'error',
         {
           ObjectExpression: { consistent: true },
@@ -362,16 +359,16 @@ export default typescriptLint.config(
           ExportDeclaration: { multiline: true, minProperties: 3 },
         },
       ],
-      [`${ stylisticJS }/object-curly-spacing`]: ['error', 'always'],
-      [`${ stylisticJS }/object-property-newline`]: [
+      [`${ stylistic }/object-curly-spacing`]: ['error', 'always'],
+      [`${ stylistic }/object-property-newline`]: [
         'off',
         {
           allowMultiplePropertiesPerLine: true,
           allowAllPropertiesOnSameLine: true,
         },
       ],
-      [`${ stylisticJS }/one-var-declaration-per-line`]: 'error',
-      [`${ stylisticJS }/operator-linebreak`]: [
+      [`${ stylistic }/one-var-declaration-per-line`]: 'error',
+      [`${ stylistic }/operator-linebreak`]: [
         'error',
         'none',
         {
@@ -381,16 +378,19 @@ export default typescriptLint.config(
             '??': 'before',
             '?': 'before',
             ':': 'before',
+            '&': 'before',
+            '|': 'before',
+            '=': 'after',
           },
         },
       ],
-      [`${ stylisticJS }/padded-blocks`]: [
+      [`${ stylistic }/padded-blocks`]: [
         'error',
         {
           classes: 'always',
         },
       ],
-      [`${ stylisticJS }/padding-line-between-statements`]: [
+      [`${ stylistic }/padding-line-between-statements`]: [
         'error',
         {
           blankLine: 'always',
@@ -416,21 +416,21 @@ export default typescriptLint.config(
           blankLine: 'any',
           prev: 'import',
           next: 'import',
-        }
+        },
       ],
-      [`${ stylisticJS }/quote-props`]: ['error', 'as-needed'],
-      [`${ stylisticJS }/quotes`]: ['error', 'single'],
-      [`${ stylisticJS }/rest-spread-spacing`]: ['error', 'never'],
-      [`${ stylisticJS }/semi`]: ['error', 'never'],
-      [`${ stylisticJS }/semi-spacing`]: [
+      [`${ stylistic }/quote-props`]: ['error', 'as-needed'],
+      [`${ stylistic }/quotes`]: ['error', 'single'],
+      [`${ stylistic }/rest-spread-spacing`]: ['error', 'never'],
+      [`${ stylistic }/semi`]: ['error', 'never'],
+      [`${ stylistic }/semi-spacing`]: [
         'error',
         {
           before: false,
           after: true,
         },
       ],
-      [`${ stylisticJS }/space-before-blocks`]: 'error',
-      [`${ stylisticJS }/space-before-function-paren`]: [
+      [`${ stylistic }/space-before-blocks`]: 'error',
+      [`${ stylistic }/space-before-function-paren`]: [
         'error',
         {
           anonymous: 'always',
@@ -438,33 +438,28 @@ export default typescriptLint.config(
           asyncArrow: 'always',
         },
       ],
-      [`${ stylisticJS }/space-in-parens`]: ['error', 'never'],
-      [`${ stylisticJS }/space-infix-ops`]: 'error',
-      [`${ stylisticJS }/space-unary-ops`]: 'error',
-      [`${ stylisticJS }/switch-colon-spacing`]: [
+      [`${ stylistic }/space-in-parens`]: ['error', 'never'],
+      [`${ stylistic }/space-infix-ops`]: 'error',
+      [`${ stylistic }/space-unary-ops`]: 'error',
+      [`${ stylistic }/switch-colon-spacing`]: [
         'error',
         {
           before: false,
           after: true,
         },
       ],
-      [`${ stylisticJS }/template-curly-spacing`]: ['error', 'always'],
-      [`${ stylisticJS }/wrap-iife`]: ['error', 'inside'],
-      [`${ stylisticJS }/wrap-regex`]: 'error',
-      [`${ stylisticJS }/yield-star-spacing`]: ['error', 'both'],
+      [`${ stylistic }/template-curly-spacing`]: ['error', 'always'],
+      [`${ stylistic }/wrap-iife`]: ['error', 'inside'],
+      [`${ stylistic }/wrap-regex`]: 'error',
+      [`${ stylistic }/yield-star-spacing`]: ['error', 'both'],
 
-      // @stylistic/ts
-
-      [`${ stylisticTS }/type-annotation-spacing`]: [
+      [`${ stylistic }/type-annotation-spacing`]: [
         'error',
         {
           before: false,
           after: true,
           overrides: {
-            arrow: {
-              before: true,
-              after: true,
-            },
+            arrow: 'ignore',
           },
         },
       ],
@@ -473,11 +468,11 @@ export default typescriptLint.config(
 
       [`${ lintTS }/no-duplicate-enum-values`]: 'error',
       [`${ lintTS }/no-unused-vars`]: ['warn'],
-      [`${lintTS}/consistent-type-imports`]: [
+      [`${ lintTS }/consistent-type-imports`]: [
         'error',
         {
           prefer: 'no-type-imports',
-        }
+        },
       ],
     },
   },
