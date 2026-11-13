@@ -2,11 +2,12 @@
 
 TypeScript foundation library. Each feature is a subpath export and is also re-exported from the root.
 
-| Subpath                          | Feature                                     | Status |
-|----------------------------------|---------------------------------------------|--------|
-| `@ts-foundation/core/types`      | Utility types and projections               | ready  |
-| `@ts-foundation/core/utils`      | Runtime helpers                             | ready  |
-| `@ts-foundation/core/exceptions` | Typed issues and failures with stable codes | ready  |
+| Subpath                          | Feature                                                        | Status |
+|----------------------------------|----------------------------------------------------------------|--------|
+| `@ts-foundation/core/types`      | Utility types and projections                                  | ready  |
+| `@ts-foundation/core/utils`      | Runtime helpers                                                | ready  |
+| `@ts-foundation/core/exceptions` | Typed issues and failures with stable codes                    | ready  |
+| `@ts-foundation/core/operators`  | Value guards, error conversion, results and HTTP error mapping | ready  |
 
 ```sh
 pnpm add @ts-foundation/core
@@ -320,4 +321,98 @@ switch (kind) {
   case 'b': return 2
   default: throw new NeverError(kind)
 }
+```
+
+## Operators
+
+The [exceptions](#exceptions) at the call site: guards that throw the matching failure, conversion of anything
+caught into an issue, a result-or-failure value, and HTTP error mapping. Every conversion accepts any caught
+value (`unknown`) and keeps it as the issue's `cause`.
+
+```ts
+import { Http, Output, Resolve, Value } from '@ts-foundation/core/operators'
+// or from the root: import { Http, Output, Resolve, Value } from '@ts-foundation/core'
+```
+
+### Value
+
+| Function                              | Returns                                           | Throws                                                      |
+|---------------------------------------|---------------------------------------------------|-------------------------------------------------------------|
+| `orThrowNilResult(value)`             | `value`, without `null` / `undefined` in its type | `NilResultFailure` for `null` / `undefined`                 |
+| `voidOrThrowNilResult(value)`         | nothing                                           | `NilResultFailure` for `null` / `undefined`                 |
+| `trueOrThrowCondition(value)`         | `true`                                            | `ConditionFailure` when `isTrue(value)` is false            |
+| `falseOrThrowCondition(value)`        | `false`                                           | `ConditionFailure` when `isTrue(value)` is true             |
+| `orThrowEmptyArray(array)`            | the array, with its own type                      | `EmptyArrayFailure` when empty                              |
+| `firstOrThrowEmptyArray(array)`       | the first element                                 | `EmptyArrayFailure` when empty, `NilResultFailure` when nil |
+| `lastOrThrowEmptyArray(array)`        | the last element                                  | `EmptyArrayFailure` when empty, `NilResultFailure` when nil |
+| `notNilOrThrowCanceled(value)`        | `value`, without `null` / `undefined` in its type | `OperationCanceledIssue` for `null` / `undefined`           |
+| `arrayNotEmptyOrThrowCanceled(array)` | the array                                         | `OperationCanceledIssue` when missing or empty              |
+| `falseOrThrowCanceled(value)`         | `false`                                           | `OperationCanceledIssue` when `isTrue(value)` is true       |
+| `trueOrThrowCanceled(value)`          | `true`                                            | `OperationCanceledIssue` when `isTrue(value)` is false      |
+| `asPartial(value?)`                   | `value`, or `{}`                                  | —                                                           |
+
+```ts
+const user = Value.orThrowNilResult(await repository.findOne(id)) // User
+```
+
+### Resolve
+
+| Function                  | What it does                                                                           |
+|---------------------------|----------------------------------------------------------------------------------------|
+| `fromError(e)`            | an issue as is; anything else as a `RejectIssue` with its message, `e` kept as `cause` |
+| `throwError(e)`           | throws `fromError(e)`                                                                  |
+| `canceledOrThrowError(e)` | swallows an `OperationCanceledIssue`, throws anything else as `fromError(e)`           |
+| `asVoid`, `asUndefined`   | drop a result in a promise chain                                                       |
+
+```ts
+await sync()
+  .then(Resolve.asVoid)
+  .catch(Resolve.canceledOrThrowError)
+```
+
+### Output
+
+`Output<T>` holds a `result` or a `failure` (a `Failure`, with its stack and `cause`), for code that returns a
+failure instead of throwing it. `Out<T>` is `Promise<Output<T>>`.
+
+| Function                                                                              | What it does                                                                                         |
+|---------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| `from(result)`, `empty()`, `failure(failure)`                                         | build an output                                                                                      |
+| `getResult(output)`, `getFailure(output)`                                             | read a field                                                                                         |
+| `orThrowFailure`, `resultOrThrowFailure`, `voidOrThrowFailure`, `emptyOrThrowFailure` | throw the failure, otherwise return the output, the result, nothing or an empty output               |
+| `fromError(e)`, `fromErrorAsync(e)`                                                   | a cancel → empty; a failure → kept; any other issue or value → `FailureInstance` with `e` as `cause` |
+
+```ts
+const load = (id: number): Out<User> => repository
+  .findOne(id)
+  .then(Output.from)
+  .catch(Output.fromErrorAsync)
+
+const user = Output.resultOrThrowFailure(await load(1))
+```
+
+### Http
+
+| Function                                 | What it does                                                |
+|------------------------------------------|-------------------------------------------------------------|
+| `isSuccess(response)`                    | `200 <= status < 300`                                       |
+| `responseData(response)`                 | `response.data`                                             |
+| `responseDataOrThrowNilResult(response)` | `response.data`, or `NilResultFailure` when it is nil       |
+| `fromError(e)`                           | the failure for an HTTP client error, keeping it as `cause` |
+| `throwFailure(e)`                        | throws `fromError(e)`                                       |
+
+`fromError` reads `e.response` (`{ status, data }`, the shape axios and similar clients use):
+
+| Error                                                        | Failure                                               |
+|--------------------------------------------------------------|-------------------------------------------------------|
+| status 400, 401, 403, 404, 408, 409, 429, 500, 502, 503, 504 | that status's `Http…Failure`, response data as `args` |
+| any other status                                             | `HttpFailure` with that status                        |
+| no response (the request never got one)                      | `ConnectionFailure`                                   |
+| already a failure                                            | returned as is                                        |
+
+```ts
+const user = await client
+  .get<User>(`/users/${ id }`)
+  .then(Http.responseDataOrThrowNilResult)
+  .catch(Http.throwFailure)
 ```

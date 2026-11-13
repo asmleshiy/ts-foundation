@@ -7,6 +7,7 @@ const config: UserConfig = defineConfig({
     'types/index': 'src/types/index.ts',
     'utils/index': 'src/utils/index.ts',
     'exceptions/index': 'src/exceptions/index.ts',
+    'operators/index': 'src/operators/index.ts',
   },
   format: ['esm', 'cjs'],
   platform: 'neutral',

@@ -61,6 +61,16 @@
         "default": "./dist/exceptions/index.cjs"
       }
     },
+    "./operators": {
+      "import": {
+        "types": "./dist/operators/index.d.ts",
+        "default": "./dist/operators/index.js"
+      },
+      "require": {
+        "types": "./dist/operators/index.d.cts",
+        "default": "./dist/operators/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.cjs",
@@ -76,6 +86,9 @@
       ],
       "exceptions": [
         "./dist/exceptions/index.d.cts"
+      ],
+      "operators": [
+        "./dist/operators/index.d.cts"
       ]
     }
   },
