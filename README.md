@@ -2,12 +2,11 @@
 
 TypeScript building blocks published as small, tree-shakeable packages.
 
-| Package                                              | Description                                                                   |
-|------------------------------------------------------|-------------------------------------------------------------------------------|
-| [`@ts-foundation/core`](packages/core)               | Utility types, typed exceptions, result/value operators and method decorators |
-| [`@ts-foundation/projections`](packages/projections) | Type-safe object projections: diff, intersect, merge, schema switch, lenses   |
+| Package                                | Description                                                               |
+|----------------------------------------|---------------------------------------------------------------------------|
+| [`@ts-foundation/core`](packages/core) | Utility types and helpers, one subpath export per feature (being rebuilt) |
 
-Every package ships ESM and CommonJS builds with matching type declarations.
+Every subpath ships ESM and CommonJS builds with matching type declarations.
 
 ## Development
 

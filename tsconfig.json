@@ -2,7 +2,8 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "paths": {
-      "@ts-foundation/*": ["./packages/*/src/index.ts"]
+      "@ts-foundation/core": ["./packages/core/src/index.ts"],
+      "@ts-foundation/core/*": ["./packages/core/src/*/index.ts"]
     }
   },
   "include": [

@@ -223,12 +223,6 @@ importers:
 
   packages/core: {}
 
-  packages/projections:
-    dependencies:
-      '@ts-foundation/core':
-        specifier: workspace:^
-        version: link:../core
-
 packages:
 
   '@andrewbranch/untar.js@1.0.4':

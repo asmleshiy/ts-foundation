@@ -1,7 +1,7 @@
 {
   "name": "@ts-foundation/core",
   "version": "0.0.2",
-  "description": "TypeScript utility types, typed exceptions, operators and method decorators",
+  "description": "TypeScript foundation: utility types and helpers, one subpath per feature",
   "license": "MIT",
   "author": "asmleshiy",
   "repository": {
@@ -14,8 +14,7 @@
   "keywords": [
     "typescript",
     "types",
-    "utility-types",
-    "core"
+    "utility-types"
   ],
   "type": "module",
   "sideEffects": false,
@@ -30,11 +29,28 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./types": {
+      "import": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/types/index.js"
+      },
+      "require": {
+        "types": "./dist/types/index.d.cts",
+        "default": "./dist/types/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.cts",
+  "typesVersions": {
+    "*": {
+      "types": [
+        "./dist/types/index.d.cts"
+      ]
+    }
+  },
   "files": [
     "dist"
   ],

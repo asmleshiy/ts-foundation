@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check:publish": "pnpm -r exec publint --strict && pnpm -r exec attw --pack . --profile node16",
+    "check:publish": "pnpm -r exec publint --strict && pnpm -r exec attw --pack .",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:publish",
     "changeset": "changeset",
     "version-packages": "changeset version",

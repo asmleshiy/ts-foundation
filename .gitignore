@@ -24,3 +24,6 @@ tmp/
 # OS / IDE
 .DS_Store
 .idea/
+
+# Agent scratch
+.tmp/
