@@ -1,0 +1,37 @@
+export type Disposer = () => Promise<unknown> | unknown
+
+export type Registration = {
+  dispose: Disposer
+  owner: object
+}
+
+export const DISPOSERS: unique symbol = Symbol.for('@ts-foundation/core/disposers')
+
+type Holder = {
+  [DISPOSERS]?: Set<Registration>
+}
+
+/**
+ * @description The disposers of every copy of the package, kept on `globalThis`.
+ */
+export const registrations = (): Set<Registration> => {
+  const holder = globalThis as Holder
+
+  holder[DISPOSERS] ??= new Set()
+
+  return holder[DISPOSERS]
+}
+
+/**
+ * @description Registers `dispose` for state held on behalf of `owner`; returns the function that removes it.
+ */
+export const registerDisposer = (owner: object, dispose: Disposer): () => void => {
+  const registration: Registration = {
+    dispose,
+    owner,
+  }
+
+  registrations().add(registration)
+
+  return () => { registrations().delete(registration) }
+}
