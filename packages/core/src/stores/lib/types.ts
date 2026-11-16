@@ -1,0 +1,86 @@
+/**
+ * @description Where a shared value lives: `name` is the method's `shared` key, `id` the arguments' key when
+ * the value depends on them. Adapters build the physical key from it, their prefix and the store kind.
+ */
+export type StoreKey = {
+  id?: string
+  name: string
+}
+
+export type CacheDeleteArgs = {
+  key: StoreKey
+}
+
+export type CacheGetArgs = {
+  key: StoreKey
+}
+
+export type CacheSetArgs = {
+  key: StoreKey
+  ttl_ms?: number
+  value: string
+}
+
+/**
+ * @description A shared cache of encoded values.
+ *
+ * - `get`: the value last set, or `undefined` when missing or expired;
+ * - `set`: replaces the value; with `ttl_ms` it expires `ttl_ms` later, without it never expires;
+ * - `delete`: removes the value; a missing key is not an error.
+ */
+export type CacheStore = {
+  delete: (args: CacheDeleteArgs) => Promise<void>
+  get: (args: CacheGetArgs) => Promise<string | undefined>
+  set: (args: CacheSetArgs) => Promise<void>
+}
+
+export type LockAcquireArgs = {
+  key: StoreKey
+  ttl_ms: number
+}
+
+export type LockExtendArgs = {
+  key: StoreKey
+  token: string
+  ttl_ms: number
+}
+
+export type LockReleaseArgs = {
+  key: StoreKey
+  token: string
+}
+
+/**
+ * @description A shared lock with expiry.
+ *
+ * - `acquire`: atomic; a new token when the key is free or its lock expired, otherwise `undefined`;
+ * - `extend`: resets the expiry to `ttl_ms` from now while the token holds the lock; `false` once it is lost;
+ * - `release`: frees the key only when the token holds it.
+ */
+export type LockStore = {
+  acquire: (args: LockAcquireArgs) => Promise<string | undefined>
+  extend: (args: LockExtendArgs) => Promise<boolean>
+  release: (args: LockReleaseArgs) => Promise<void>
+}
+
+export type RateTakeArgs = {
+  key: StoreKey
+  limit: number
+  per_ms: number
+}
+
+export type RateTakeResult = {
+  allowed: boolean
+  retry_in_ms: number
+}
+
+/**
+ * @description A shared sliding-window rate.
+ *
+ * - `take`: atomic; when fewer than `limit` starts fall in the last `per_ms`, records a start and returns
+ *   `allowed: true`; otherwise records nothing and returns `allowed: false` with `retry_in_ms` until the oldest
+ *   start leaves the window.
+ */
+export type RateStore = {
+  take: (args: RateTakeArgs) => Promise<RateTakeResult>
+}

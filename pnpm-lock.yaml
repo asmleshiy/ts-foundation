@@ -223,6 +223,18 @@ importers:
 
   packages/core: {}
 
+  packages/stores-contract:
+    devDependencies:
+      '@faker-js/faker':
+        specifier: ^10.6.0
+        version: 10.6.0
+      '@ts-foundation/core':
+        specifier: workspace:*
+        version: link:../core
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/node@24.19.2)(@vitest/coverage-v8@5.1.0)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))
+
 packages:
 
   '@andrewbranch/untar.js@1.0.4':

@@ -1,0 +1,46 @@
+import { describe, expectTypeOf, it } from 'vitest'
+
+import {
+  CacheSetArgs,
+  CacheStore,
+  LockAcquireArgs,
+  LockStore,
+  RateStore,
+  RateTakeArgs,
+  RateTakeResult,
+  StoreKey,
+} from '..'
+
+describe('stores', () => {
+
+  it('should take one args object per method', () => {
+    expectTypeOf<CacheStore['set']>().parameters.toEqualTypeOf<[CacheSetArgs]>()
+    expectTypeOf<LockStore['acquire']>().parameters.toEqualTypeOf<[LockAcquireArgs]>()
+    expectTypeOf<RateStore['take']>().parameters.toEqualTypeOf<[RateTakeArgs]>()
+  })
+
+  it('should return promises', () => {
+    expectTypeOf<CacheStore['get']>().returns.toEqualTypeOf<Promise<string | undefined>>()
+    expectTypeOf<LockStore['extend']>().returns.toEqualTypeOf<Promise<boolean>>()
+    expectTypeOf<RateStore['take']>().returns.toEqualTypeOf<Promise<RateTakeResult>>()
+  })
+
+  it('should key by a name and an optional id', () => {
+    expectTypeOf<StoreKey>().toEqualTypeOf<{ id?: string, name: string }>()
+  })
+
+  it('should let a class implement a store', () => {
+    class Cache implements CacheStore {
+
+      delete = async (): Promise<void> => undefined
+
+      get = async (): Promise<string | undefined> => undefined
+
+      set = async (): Promise<void> => undefined
+
+    }
+
+    expectTypeOf(new Cache()).toExtend<CacheStore>()
+  })
+
+})

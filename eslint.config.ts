@@ -125,9 +125,9 @@ const config: Linter.Config[] = defineConfig(
         'error',
         {
           patterns: [
-            { regex: '../libs/' },
-            { regex: '../core/' },
-            { regex: '../packages/' },
+            { regex: '\\.\\./libs/' },
+            { regex: '\\.\\./core/' },
+            { regex: '\\.\\./packages/' },
           ],
         },
       ],

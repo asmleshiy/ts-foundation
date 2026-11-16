@@ -1,0 +1,16 @@
+{
+  "name": "@ts-foundation/stores-contract",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Contract test suites every @ts-foundation/core store implementation runs; not published",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^10.6.0",
+    "@ts-foundation/core": "workspace:*",
+    "vitest": "^5.1.0"
+  }
+}
