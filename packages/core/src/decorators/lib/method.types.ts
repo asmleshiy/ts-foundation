@@ -1,0 +1,129 @@
+/**
+ * @description Any method.
+ */
+export type AnyMethod = (...args: any[]) => unknown
+
+/**
+ * @description A method returning a promise.
+ */
+export type AsyncMethod = (...args: any[]) => Promise<unknown>
+
+/**
+ * @description A method decorator usable in both forms: the legacy one (`experimentalDecorators`) and the
+ * standard one. `M` is the kind of method it accepts.
+ */
+export interface TypedMethodDecorator<M extends (...args: any[]) => unknown> {
+  <F extends M>(target: object, key: string | symbol, descriptor: TypedPropertyDescriptor<F>): TypedPropertyDescriptor<F>
+  <This, F extends M>(method: F, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
+ * @description Rejects a method whose promise cannot resolve to `undefined`.
+ */
+export type Skippable<F extends AsyncMethod> = undefined extends Awaited<ReturnType<F>>
+  ? unknown
+  : { 'a skipped call resolves to undefined: return Promise<T | undefined>, or pass { error: true }': never }
+
+/**
+ * @description `Method.Single()` without `error: true`: the method's promise must be able to resolve to
+ * `undefined`, the result of a skipped call.
+ */
+export interface SingleDecorator {
+  <F extends AsyncMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Skippable<F>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AsyncMethod>(method: F & Skippable<F>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+export type SingleArgs = {
+  error: boolean
+}
+
+export type DelayArgs = {
+  delay_ms: number
+}
+
+export type ThrottleArgs = {
+  concurrency: number
+  limit: number
+  per_ms: number
+  timeout_ms: number
+}
+
+/**
+ * @description An error class with a public constructor, matched with `instanceof`; for the base classes
+ * `Issue` and `Failure`, use `if: isIssue` / `if: isFailure`.
+ */
+export type ErrorClass = abstract new (...args: any[]) => Error
+
+export type RetryArgs = {
+  count: number
+  delay_ms: number
+  exponential: boolean
+  if: (e: unknown) => boolean
+  max_delay_ms: number
+  where: readonly ErrorClass[]
+  where_not: readonly ErrorClass[]
+}
+
+/**
+ * @description One filter at most: `where` retries only errors of the listed classes, `where_not` all but
+ * them, `if` the errors the predicate accepts (such as `isFailure`, which also matches errors from another
+ * copy of the package).
+ */
+export type RetryFilter =
+  | { if?: never, where?: readonly ErrorClass[], where_not?: never }
+  | { if?: never, where?: never, where_not?: readonly ErrorClass[] }
+  | { if?: (e: unknown) => boolean, where?: never, where_not?: never }
+
+export type InstanceArgs = {
+  ttl_ms: number
+}
+
+export type HashTableArgs = {
+  ttl_ms: number
+}
+
+/**
+ * @description Rejects a method whose result is not `void` / `Promise<void>`.
+ */
+export type VoidResult<F extends AnyMethod> = [Awaited<ReturnType<F>>] extends [void]
+  ? unknown
+  : { 'later calls return undefined: the method must return void or Promise<void>': never }
+
+/**
+ * @description `Method.Once()`: the method must return `void` or `Promise<void>`.
+ */
+export interface OnceDecorator {
+  <F extends AnyMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & VoidResult<F>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AnyMethod>(method: F & VoidResult<F>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+export type BulkEmitterArgs<T> = {
+  amount: number
+  group_by: (entry: T) => string
+  per_ms: number
+}
+
+/**
+ * @description A method sending a batch of entries.
+ */
+export type BulkMethod<T> = (entries: T[]) => Promise<void>
+
+/**
+ * @description `Method.BulkEmitter()`: the method takes the entries array and returns `Promise<void>`.
+ */
+export interface BulkEmitterDecorator<T> {
+  <F extends BulkMethod<T>>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & VoidResult<F>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends BulkMethod<T>>(method: F & VoidResult<F>, context: ClassMethodDecoratorContext<This, F>): F
+}
