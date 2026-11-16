@@ -58,6 +58,7 @@ import {
   RejectIssue,
   RuntimeFailure,
   SdkFailure,
+  StoreFailure,
   TypeFailure,
 } from '..'
 
@@ -116,6 +117,7 @@ const FAILURES = [
   { Class: DatabaseUniqueFailure, Parent: DatabaseFailure, key: 'DatabaseUniqueIssue', http_status: HttpStatus.InternalServerError },
   { Class: DatabaseQueryFailure, Parent: DatabaseFailure, key: 'DatabaseQueryIssue', http_status: HttpStatus.InternalServerError },
   { Class: DatabaseTransactionFailure, Parent: DatabaseFailure, key: 'DatabaseTransactionIssue', http_status: HttpStatus.InternalServerError },
+  { Class: StoreFailure, Parent: SdkFailure, key: 'StoreIssue', http_status: HttpStatus.InternalServerError },
 ] as const
 
 describe('exception classes', () => {

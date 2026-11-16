@@ -529,3 +529,17 @@ export class DatabaseTransactionFailure extends DatabaseFailure {
   }
 
 }
+
+/**
+ * @description A failure of a cache, lock or rate store (stores feature) that a decorator in shared mode
+ * depends on; the store's error is its `cause`.
+ */
+export class StoreFailure extends SdkFailure {
+
+  readonly name: string = 'StoreFailure'
+
+  constructor (args?: Checkbox<FailureInstanceConstructorArgs>) {
+    super(issueArgs(IssueCode, 'StoreIssue', HttpStatus.InternalServerError, args))
+  }
+
+}

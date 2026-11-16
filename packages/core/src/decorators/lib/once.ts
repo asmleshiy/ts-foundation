@@ -1,15 +1,173 @@
-import { decorate, isPromiseLike, ownerOf } from './decorate'
-import { OnceDecorator } from './method.types'
+import { TypeFailure } from '../../exceptions'
+import { storeOf } from '../../lifecycle/lib/stores-registry'
+import { CacheStore, LockStore, StoreKey } from '../../stores'
+
+import {
+  decorate,
+  isPromiseLike,
+  Method,
+  ownerOf,
+} from './decorate'
+import { OnceDecorator, SharedOnceArgs, SharedOnceDecorator } from './method.types'
+import {
+  acquireLease,
+  checkPositive,
+  checkSharedKey,
+  DEFAULT_LEASE_MS,
+  toStoreFailure,
+} from './shared-lock'
+
+const DECORATOR = 'Method.Once'
+const POLL_MS = 500
 
 type State = {
   async: boolean
   pending?: Promise<void>
 }
 
+type Stores = {
+  cache: CacheStore
+  lock: LockStore
+}
+
+const isSharedOnce = (args: SharedOnceArgs | undefined): args is SharedOnceArgs => {
+  if (!args) return false
+
+  const { done_ttl_ms, shared, ttl_ms } = args
+
+  checkSharedKey(DECORATOR, 'stores', shared)
+  checkPositive(DECORATOR, 'ttl_ms', ttl_ms)
+  checkPositive(DECORATOR, 'done_ttl_ms', done_ttl_ms)
+
+  return true
+}
+
+const storesOf = ({ shared, stores }: SharedOnceArgs): Stores => {
+  const cache = stores?.cache ?? storeOf('cache')
+  const lock = stores?.lock ?? storeOf('lock')
+
+  if (!cache || !lock) {
+    throw new TypeFailure({
+      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a cache and a lock store: pass stores, or register them with TsFoundation.setup`,
+    })
+  }
+
+  return {
+    cache,
+    lock,
+  }
+}
+
+const pause = (ms: number): Promise<void> => new Promise(resolve => { setTimeout(resolve, ms) })
+
+const sharedOnce = (args: SharedOnceArgs, method: Method): Method => {
+  const { done_ttl_ms, shared, ttl_ms = DEFAULT_LEASE_MS } = args
+  const marker: StoreKey = {
+    id: 'done',
+    name: shared,
+  }
+  const failure = (cause: unknown): Error => toStoreFailure({
+    cause,
+    decorator: DECORATOR,
+    method: method.name,
+    shared,
+  })
+
+  let doneAt: number | undefined
+  let pending: Promise<void> | undefined
+
+  const isDone = (): boolean =>
+    doneAt !== undefined && (done_ttl_ms === undefined || Date.now() - doneAt < done_ttl_ms)
+
+  const hasMarker = async ({ cache }: Stores): Promise<boolean> => {
+    try {
+      return await cache.get({ key: marker }) !== undefined
+    }
+    catch (cause) {
+      throw failure(cause)
+    }
+  }
+
+  const setMarker = async ({ cache }: Stores): Promise<void> => {
+    try {
+      await cache.set({
+        key: marker,
+        ttl_ms: done_ttl_ms,
+        value: new Date().toISOString(),
+      })
+    }
+    catch (cause) {
+      throw failure(cause)
+    }
+  }
+
+  const runLocked = async (stores: Stores, self: unknown, params: unknown[]): Promise<boolean> => {
+    const lease = await acquireLease({
+      decorator: DECORATOR,
+      method: method.name,
+      shared,
+      store: stores.lock,
+      ttl_ms,
+    })
+
+    if (!lease) return false
+
+    try {
+      if (await hasMarker(stores)) return true
+
+      const result = method.apply(self, params)
+
+      if (!isPromiseLike(result)) {
+        throw new TypeFailure({ message: `${ DECORATOR }({ shared }) needs a method that returns a promise` })
+      }
+
+      await result
+      await setMarker(stores)
+
+      return true
+    }
+    finally {
+      await lease.release()
+    }
+  }
+
+  const run = async (self: unknown, params: unknown[]): Promise<void> => {
+    const stores = storesOf(args)
+
+    while (!await hasMarker(stores) && !await runLocked(stores, self, params)) {
+      await pause(POLL_MS)
+    }
+
+    doneAt = Date.now()
+  }
+
+  return function (this: unknown, ...params: unknown[]): Promise<void> {
+    if (isDone()) return Promise.resolve()
+    if (pending) return pending
+
+    const started = run(this, params)
+    const settle = (): void => { pending = undefined }
+
+    pending = started
+    started.then(settle, settle)
+
+    return started
+  }
+}
+
 /**
  * @description Runs the method until a call succeeds, per instance (per class for a static method); later
  * calls do nothing and return `undefined`, or a resolved promise for an async method. Concurrent calls of an
  * async method share the pending run; a throw or a rejection does not count, so the next call runs again.
+ *
+ * With `shared`, the method succeeds once across every instance in every process. A success leaves a done
+ * marker in the `CacheStore` (`{ name: shared, id: 'done' }`, forever, or for `done_ttl_ms`); a call that
+ * finds it resolves without running. A run holds a lease on the `LockStore` key `{ name: shared }` (`ttl_ms`,
+ * 30 s by default, renewed while it runs); a call made while another process runs it waits, checking every
+ * 500 ms, until the marker appears or the lock is free, so it resolves only once the method has succeeded
+ * somewhere. Concurrent calls in one process share one run. A rejection leaves no marker, so the next call,
+ * in any process, runs again. A failing store rejects with `StoreFailure`; no store passed nor registered
+ * with `TsFoundation.setup` rejects with `TypeFailure`. Only async methods returning `Promise<void>`.
  *
  * @example
  *
@@ -19,10 +177,21 @@ type State = {
  *   @Method.Once()
  *   async init (): Promise<void> { … }
  *
+ *   @Method.Once({ shared: 'listener.webhooks' })
+ *   async register (): Promise<void> { … }
+ *
  * }
  * ```
  */
-export function Once (): OnceDecorator {
+export function Once (): OnceDecorator
+export function Once (args: SharedOnceArgs): SharedOnceDecorator
+export function Once (args?: SharedOnceArgs): OnceDecorator | SharedOnceDecorator {
+  if (isSharedOnce(args)) {
+    const shared = args
+
+    return decorate(method => sharedOnce(shared, method))
+  }
+
   return decorate(method => {
     const states = new WeakMap<object, State>()
     const detached = {}

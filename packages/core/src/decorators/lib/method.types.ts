@@ -1,3 +1,5 @@
+import { CacheStore, LockStore } from '../../stores'
+
 /**
  * @description Any method.
  */
@@ -41,6 +43,36 @@ export type SingleArgs = {
   error: boolean
 }
 
+/**
+ * @description `Method.Single({ error: true })`: a skipped call throws, so any async method is accepted.
+ */
+export type SingleErrorArgs = {
+  error: true
+}
+
+/**
+ * @description Shared mode of `Single`: one run at a time across every instance in every process, through a
+ * lease on the `LockStore` key `{ name: shared }`, held for `ttl_ms` (30 s by default) and renewed while the
+ * method runs. `store` defaults to the one registered with `TsFoundation.setup`, read at call time. A
+ * skipped call resolves to `undefined`.
+ */
+export type SharedSingleArgs = {
+  error?: false
+  shared: string
+  store?: LockStore
+  ttl_ms?: number
+}
+
+/**
+ * @description `SharedSingleArgs` with `error: true`: a skipped call throws, so any async method is accepted.
+ */
+export type SharedSingleErrorArgs = {
+  error: true
+  shared: string
+  store?: LockStore
+  ttl_ms?: number
+}
+
 export type DelayArgs = {
   delay_ms: number
 }
@@ -82,6 +114,17 @@ export type InstanceArgs = {
   ttl_ms: number
 }
 
+/**
+ * @description Shared mode of `Instance` and `HashTable`: results go to a `CacheStore` under the `shared`
+ * key, so every instance in every process reads them. `store` defaults to the one registered with
+ * `TsFoundation.setup`, read at call time.
+ */
+export type SharedCacheArgs = {
+  shared: string
+  store?: CacheStore
+  ttl_ms: number
+}
+
 export type HashTableArgs = {
   ttl_ms: number
 }
@@ -92,6 +135,36 @@ export type HashTableArgs = {
 export type VoidResult<F extends AnyMethod> = [Awaited<ReturnType<F>>] extends [void]
   ? unknown
   : { 'later calls return undefined: the method must return void or Promise<void>': never }
+
+export type SharedOnceStores = {
+  cache?: CacheStore
+  lock?: LockStore
+}
+
+/**
+ * @description Shared mode of `Once`: the method succeeds once across every instance in every process. A
+ * run holds a lease on the `LockStore` key `{ name: shared }` (`ttl_ms`, 30 s by default, renewed while it
+ * runs); success leaves a done marker in the `CacheStore`, forever or for `done_ttl_ms`. Each store defaults
+ * to the one registered with `TsFoundation.setup`, read at call time.
+ */
+export type SharedOnceArgs = {
+  done_ttl_ms?: number
+  shared: string
+  stores?: SharedOnceStores
+  ttl_ms?: number
+}
+
+/**
+ * @description `Method.Once({ shared })`: the method must be async and return `Promise<void>`.
+ */
+export interface SharedOnceDecorator {
+  <F extends AsyncMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & VoidResult<F>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AsyncMethod>(method: F & VoidResult<F>, context: ClassMethodDecoratorContext<This, F>): F
+}
 
 /**
  * @description `Method.Once()`: the method must return `void` or `Promise<void>`.

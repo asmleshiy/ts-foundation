@@ -198,6 +198,7 @@ export const IssueCode = {
   DatabaseUniqueIssue: '4.2.3',
   DatabaseQueryIssue: '4.2.4',
   DatabaseTransactionIssue: '4.2.5',
+  StoreIssue: '4.3',
 } as const
 
 Object.freeze(IssueCode satisfies Enum<LibraryIssueCode>)

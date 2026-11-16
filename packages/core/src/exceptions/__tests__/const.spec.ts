@@ -62,6 +62,7 @@ describe('IssueCode', () => {
     ['DatabaseUniqueIssue', `${ IssueScope.Sdk }.2.3`],
     ['DatabaseQueryIssue', `${ IssueScope.Sdk }.2.4`],
     ['DatabaseTransactionIssue', `${ IssueScope.Sdk }.2.5`],
+    ['StoreIssue', `${ IssueScope.Sdk }.3`],
   ])('should keep %s derived from its scope and status', (key, expected) => {
     expect(IssueCode[key]).toBe(expected)
   })
