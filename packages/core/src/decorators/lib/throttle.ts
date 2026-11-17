@@ -1,14 +1,102 @@
-import { OperationCanceledIssue, OperationThrottledIssue } from '../../exceptions'
+import { OperationCanceledIssue, OperationThrottledIssue, TypeFailure } from '../../exceptions'
 import { registerDisposer } from '../../lifecycle/lib/registry'
+import { storeOf } from '../../lifecycle/lib/stores-registry'
+import { RateTakeResult } from '../../stores'
 import { Checkbox } from '../../types'
 
 import { decorate } from './decorate'
-import { AsyncMethod, ThrottleArgs, TypedMethodDecorator } from './method.types'
+import {
+  AsyncMethod,
+  SharedThrottleArgs,
+  ThrottleArgs,
+  TypedMethodDecorator,
+} from './method.types'
+import { checkSharedKey, toStoreFailure } from './shared-lock'
+
+const DECORATOR = 'Method.Throttle'
+
+/**
+ * Records a start when the window has room and returns `0`; otherwise returns the milliseconds to wait before
+ * asking again.
+ */
+type Admission = () => number | Promise<number>
+
+type WindowArgs = {
+  limit: number
+  per_ms: number
+}
+
+type RateArgs = {
+  limit: number
+  method: string
+  per_ms: number
+  shared: string
+}
 
 type Waiter = {
   cancel: (e: unknown) => void
   start: () => void
-  timer: ReturnType<typeof setTimeout>
+  timer?: ReturnType<typeof setTimeout>
+}
+
+const windowAdmission = ({ limit, per_ms }: WindowArgs): Admission => {
+  const starts: number[] = []
+
+  return () => {
+    const now = Date.now()
+
+    while (starts.length && now - (starts[0] ?? now) >= per_ms) {
+      starts.shift()
+    }
+
+    if (starts.length < limit) {
+      starts.push(now)
+
+      return 0
+    }
+
+    const [oldest] = starts
+
+    return oldest === undefined ? per_ms : oldest + per_ms - now
+  }
+}
+
+const rateAdmission = ({ limit, method, per_ms, shared }: RateArgs): Admission => async () => {
+  const rate = storeOf('rate')
+
+  if (!rate) {
+    throw new TypeFailure({
+      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a rate store: register one with TsFoundation.setup`,
+    })
+  }
+
+  let result: RateTakeResult
+
+  try {
+    result = await rate.take({
+      key: { name: shared },
+      limit,
+      per_ms,
+    })
+  }
+  catch (cause) {
+    throw toStoreFailure({
+      cause,
+      decorator: DECORATOR,
+      method,
+      shared,
+    })
+  }
+
+  return result.allowed ? 0 : Math.max(result.retry_in_ms, 1)
+}
+
+const isSharedRate = (args: object | undefined): args is SharedThrottleArgs => {
+  if (!args || !('shared' in args)) return false
+
+  checkSharedKey(DECORATOR, (args as Partial<SharedThrottleArgs>).shared)
+
+  return true
 }
 
 /**
@@ -17,6 +105,13 @@ type Waiter = {
  * call over a limit waits in a queue, first in first out, and throws `OperationThrottledIssue` if it does not
  * start within `timeout_ms`; `timeout_ms: 0` throws at once. `TsFoundation.dispose()` cancels the queued calls
  * with `OperationCanceledIssue`; running calls finish.
+ *
+ * With `shared`, starts are counted in the `RateStore` key `{ name: shared }`, so `limit` per `per_ms` holds
+ * across every instance in every process; each process must pass the same `limit` and `per_ms` for one key.
+ * The queue and `concurrency` stay per process: only the call at the head of the queue asks the store, and a
+ * denied call waits the `retry_in_ms` the store returns. A failing store rejects that call with
+ * `StoreFailure` and the method does not run; no store registered with `TsFoundation.setup` rejects with
+ * `TypeFailure`.
  *
  * @example
  *
@@ -31,10 +126,19 @@ type Waiter = {
  *   })
  *   async send (event: Event): Promise<void> { … }
  *
+ *   @Method.Throttle({
+ *     limit: 50,
+ *     shared: 'api.reports',
+ *   })
+ *   async pull (id: string): Promise<Report> { … }
+ *
  * }
  * ```
  */
-export function Throttle (args?: Checkbox<ThrottleArgs>): TypedMethodDecorator<AsyncMethod> {
+export function Throttle (args?: Checkbox<ThrottleArgs>): TypedMethodDecorator<AsyncMethod>
+export function Throttle (args: SharedThrottleArgs): TypedMethodDecorator<AsyncMethod>
+export function Throttle (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): TypedMethodDecorator<AsyncMethod> {
+  const shared = isSharedRate(args) ? args : undefined
   const {
     concurrency = Infinity,
     limit = 100,
@@ -43,22 +147,33 @@ export function Throttle (args?: Checkbox<ThrottleArgs>): TypedMethodDecorator<A
   } = args || {}
 
   return decorate(method => {
-    const starts: number[] = []
+    const admit = shared
+      ? rateAdmission({
+        limit,
+        method: method.name,
+        per_ms,
+        shared: shared.shared,
+      })
+      : windowAdmission({
+        limit,
+        per_ms,
+      })
     const queue: Waiter[] = []
     const owner = {}
 
     let running = 0
-    let windowTimer: ReturnType<typeof setTimeout> | undefined
+    let asking = false
+    let waitTimer: ReturnType<typeof setTimeout> | undefined
     let unregister: (() => void) | undefined
 
-    const stopWindowTimer = (): void => {
-      clearTimeout(windowTimer)
-      windowTimer = undefined
+    const stopWaitTimer = (): void => {
+      clearTimeout(waitTimer)
+      waitTimer = undefined
     }
 
     const cancelQueue = (): void => {
       unregister = undefined
-      stopWindowTimer()
+      stopWaitTimer()
 
       queue.splice(0).forEach(waiter => {
         clearTimeout(waiter.timer)
@@ -75,71 +190,109 @@ export function Throttle (args?: Checkbox<ThrottleArgs>): TypedMethodDecorator<A
 
       unregister?.()
       unregister = undefined
-      stopWindowTimer()
+      stopWaitTimer()
     }
 
-    const hasSlot = (now: number): boolean => {
-      while (starts.length && now - (starts[0] ?? now) >= per_ms) {
-        starts.shift()
+    const leave = (waiter: Waiter): boolean => {
+      const index = queue.indexOf(waiter)
+
+      if (index < 0) return false
+
+      queue.splice(index, 1)
+      clearTimeout(waiter.timer)
+
+      return true
+    }
+
+    /**
+     * Applies an admission to the head of the queue: starts it, rejects it under `timeout_ms: 0`, or waits.
+     * `false` when the queue has to wait.
+     */
+    const settle = (wait_ms: number): boolean => {
+      const [head] = queue
+
+      if (!head) return false
+
+      if (wait_ms <= 0) {
+        leave(head)
+        running++
+        head.start()
+
+        return true
       }
 
-      return running < concurrency && starts.length < limit
+      if (timeout_ms <= 0) {
+        leave(head)
+        head.cancel(new OperationThrottledIssue())
+
+        return true
+      }
+
+      waitTimer = setTimeout(() => {
+        waitTimer = undefined
+        drain()
+      }, wait_ms)
+
+      return false
     }
 
-    const take = (now: number): void => {
-      starts.push(now)
-      running++
+    const ask = (asked: Waiter, verdict: Promise<number>): void => {
+      asking = true
+
+      verdict.then(
+        wait_ms => {
+          asking = false
+          settle(wait_ms)
+          drain()
+        },
+        (error: unknown) => {
+          asking = false
+
+          if (leave(asked)) asked.cancel(error)
+
+          drain()
+        },
+      )
     }
 
-    const drain = (): void => {
-      const now = Date.now()
+    function drain (): void {
+      while (queue.length && !asking && waitTimer === undefined && running < concurrency) {
+        const verdict = admit()
 
-      while (queue.length && hasSlot(now)) {
-        const waiter = queue.shift() as Waiter
+        if (typeof verdict !== 'number') {
+          ask(queue[0] as Waiter, verdict)
+          break
+        }
 
-        clearTimeout(waiter.timer)
-        take(now)
-        waiter.start()
+        if (!settle(verdict)) break
       }
 
       track()
-
-      const [oldest] = starts
-
-      if (!queue.length || windowTimer !== undefined || oldest === undefined || starts.length < limit) return
-
-      windowTimer = setTimeout(() => {
-        windowTimer = undefined
-        drain()
-      }, oldest + per_ms - now)
     }
 
-    const acquire = (): Promise<void> => {
-      const now = Date.now()
+    const acquire = (): Promise<void> => new Promise((resolve, reject) => {
+      if (timeout_ms <= 0 && (queue.length || running >= concurrency)) {
+        reject(new OperationThrottledIssue())
 
-      if (!queue.length && hasSlot(now)) {
-        take(now)
-
-        return Promise.resolve()
+        return
       }
 
-      if (timeout_ms <= 0) return Promise.reject(new OperationThrottledIssue())
+      const waiter: Waiter = {
+        cancel: reject,
+        start: resolve,
+      }
 
-      return new Promise((resolve, reject) => {
-        const waiter: Waiter = {
-          cancel: reject,
-          start: resolve,
-          timer: setTimeout(() => {
-            queue.splice(queue.indexOf(waiter), 1)
-            track()
-            reject(new OperationThrottledIssue())
-          }, timeout_ms),
-        }
+      if (timeout_ms > 0) {
+        waiter.timer = setTimeout(() => {
+          leave(waiter)
+          track()
+          reject(new OperationThrottledIssue())
+        }, timeout_ms)
+      }
 
-        queue.push(waiter)
-        drain()
-      })
-    }
+      queue.push(waiter)
+      drain()
+    })
 
     return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
       await acquire()

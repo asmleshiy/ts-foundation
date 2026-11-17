@@ -81,6 +81,19 @@ export type ThrottleArgs = {
 }
 
 /**
+ * @description Shared mode of `Throttle`: starts are counted in a `RateStore` under the `shared` key, so
+ * `limit` per `per_ms` holds across every process; each process must pass the same `limit` and `per_ms` for
+ * one key. The `RateStore` is the one registered with `TsFoundation.setup`, read at call time.
+ */
+export type SharedThrottleArgs = {
+  concurrency?: number
+  limit?: number
+  per_ms?: number
+  shared: string
+  timeout_ms?: number
+}
+
+/**
  * @description An error class with a public constructor, matched with `instanceof`; for the base classes
  * `Issue` and `Failure`, use `if: isIssue` / `if: isFailure`.
  */
