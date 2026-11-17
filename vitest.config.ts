@@ -21,7 +21,7 @@ const config: ViteUserConfig = defineConfig({
     ],
   },
   test: {
-    include: ['packages/*/src/**/__tests__/**/*.spec.ts'],
+    include: ['packages/*/src/**/__tests__/**/*.spec.ts', 'packages/*/test/**/*.spec.ts'],
     passWithNoTests: true,
     typecheck: {
       enabled: true,

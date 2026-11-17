@@ -77,20 +77,35 @@ export const describeRateStoreContract = (name: string, factory: StoreFactory<Ra
         await expect(take()).resolves.toEqual(expect.objectContaining({ allowed: true }))
       })
 
-      it('should NOT record a denied start', async () => {
-        // Given: a full window at 0, a denied start at per_ms / 2
+      it('should allow a start once retry_in_ms has passed', async () => {
+        // Given:
         await fill()
-        await sleep(PER_MS / 2)
+
+        const { retry_in_ms } = await take()
+
+        // When:
+        await sleep(retry_in_ms + 10)
+
+        // Then:
+        await expect(take()).resolves.toEqual(expect.objectContaining({ allowed: true }))
+      })
+
+      it('should NOT record a denied start', async () => {
+        // Given: two starts at 0, one at 0.4 per_ms, a denied start at 0.5 per_ms
+        await take()
+        await take()
+        await sleep(PER_MS * 0.4)
+        await take()
+        await sleep(PER_MS * 0.1)
         await take()
 
-        // When: the first starts left; a recorded denied start would still be in the window
+        // When: the first two left; a recorded denied start would still be in the window
         await sleep(PER_MS * 0.7)
 
-        const results = [await take(), await take(), await take()]
+        const results = [await take(), await take()]
 
-        // Then: limit starts fit
+        // Then: two more starts fit
         expect(results).toEqual([
-          expect.objectContaining({ allowed: true }),
           expect.objectContaining({ allowed: true }),
           expect.objectContaining({ allowed: true }),
         ])

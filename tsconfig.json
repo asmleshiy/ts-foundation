@@ -9,6 +9,7 @@
   },
   "include": [
     "packages/*/src",
+    "packages/*/test",
     "packages/*/tsdown.config.ts",
     "eslint.config.ts",
     "vitest.config.ts"

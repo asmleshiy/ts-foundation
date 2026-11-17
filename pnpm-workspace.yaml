@@ -3,3 +3,8 @@ packages:
 
 linkWorkspacePackages: true
 preferWorkspacePackages: true
+
+allowBuilds:
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
