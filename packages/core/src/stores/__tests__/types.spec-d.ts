@@ -5,6 +5,9 @@ import {
   CacheStore,
   LockAcquireArgs,
   LockStore,
+  QueueClaimArgs,
+  QueueEntry,
+  QueueStore,
   RateStore,
   RateTakeArgs,
   RateTakeResult,
@@ -17,12 +20,14 @@ describe('stores', () => {
     expectTypeOf<CacheStore['set']>().parameters.toEqualTypeOf<[CacheSetArgs]>()
     expectTypeOf<LockStore['acquire']>().parameters.toEqualTypeOf<[LockAcquireArgs]>()
     expectTypeOf<RateStore['take']>().parameters.toEqualTypeOf<[RateTakeArgs]>()
+    expectTypeOf<QueueStore['claim']>().parameters.toEqualTypeOf<[QueueClaimArgs]>()
   })
 
   it('should return promises', () => {
     expectTypeOf<CacheStore['get']>().returns.toEqualTypeOf<Promise<string | undefined>>()
     expectTypeOf<LockStore['extend']>().returns.toEqualTypeOf<Promise<boolean>>()
     expectTypeOf<RateStore['take']>().returns.toEqualTypeOf<Promise<RateTakeResult>>()
+    expectTypeOf<QueueStore['claim']>().returns.toEqualTypeOf<Promise<QueueEntry[]>>()
   })
 
   it('should key by a name and an optional id', () => {

@@ -84,3 +84,46 @@ export type RateTakeResult = {
 export type RateStore = {
   take: (args: RateTakeArgs) => Promise<RateTakeResult>
 }
+
+export type QueueEntry = {
+  id: string
+  value: string
+}
+
+export type QueuePushArgs = {
+  key: StoreKey
+  values: string[]
+}
+
+export type QueueClaimArgs = {
+  key: StoreKey
+  limit: number
+  ttl_ms: number
+}
+
+export type QueueExtendArgs = {
+  ids: string[]
+  key: StoreKey
+  ttl_ms: number
+}
+
+export type QueueAckArgs = {
+  ids: string[]
+  key: StoreKey
+}
+
+/**
+ * @description A shared queue of encoded values, sent at least once.
+ *
+ * - `push`: appends the values, in order, as one write: all or none;
+ * - `claim`: atomic; up to `limit` entries that are unclaimed or whose claim expired, oldest first, each
+ *   claimed for `ttl_ms`; parallel claims never return the same entry;
+ * - `extend`: resets the claim of the entries still in the queue to `ttl_ms` from now;
+ * - `ack`: removes the entries; a missing entry is not an error.
+ */
+export type QueueStore = {
+  ack: (args: QueueAckArgs) => Promise<void>
+  claim: (args: QueueClaimArgs) => Promise<QueueEntry[]>
+  extend: (args: QueueExtendArgs) => Promise<void>
+  push: (args: QueuePushArgs) => Promise<void>
+}

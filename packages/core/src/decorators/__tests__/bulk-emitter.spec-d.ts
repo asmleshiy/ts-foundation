@@ -68,4 +68,39 @@ describe('Method.BulkEmitter', () => {
     expectTypeOf(Target).toBeConstructibleWith()
   })
 
+  describe('when shared is set', () => {
+
+    it('should accept an async method taking the entries', () => {
+      class Target {
+
+        @Method.BulkEmitter<Event>({
+          group_by: event => event.app,
+          shared: 'target.track',
+          ttl_ms: 60_000,
+        })
+        async track (events: Event[]): Promise<void> {
+          await Promise.resolve(events)
+        }
+
+      }
+
+      expectTypeOf(new Target().track([])).toEqualTypeOf<Promise<void>>()
+    })
+
+    it('should reject a method with a result', () => {
+      class Target {
+
+        // @ts-expect-error the method returns Promise<void>
+        @Method.BulkEmitter({ shared: 'target.send' })
+        async send (entries: number[]): Promise<number> {
+          return entries.length
+        }
+
+      }
+
+      expectTypeOf(Target).toBeConstructibleWith()
+    })
+
+  })
+
 })

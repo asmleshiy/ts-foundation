@@ -7,18 +7,25 @@ import {
 } from 'vitest'
 
 import { TsFoundation } from '..'
-import { MemoryCacheStore, MemoryLockStore, MemoryRateStore } from '../../stores'
+import {
+  MemoryCacheStore,
+  MemoryLockStore,
+  MemoryQueueStore,
+  MemoryRateStore,
+} from '../../stores'
 import { storeOf, STORES } from '../lib/stores-registry'
 
 describe(TsFoundation.name, () => {
 
   let cache: MemoryCacheStore
   let lock: MemoryLockStore
+  let queue: MemoryQueueStore
   let rate: MemoryRateStore
 
   beforeEach(() => {
     cache = new MemoryCacheStore()
     lock = new MemoryLockStore()
+    queue = new MemoryQueueStore()
     rate = new MemoryRateStore()
   })
 
@@ -27,6 +34,7 @@ describe(TsFoundation.name, () => {
       stores: {
         cache: undefined,
         lock: undefined,
+        queue: undefined,
         rate: undefined,
       },
     })
@@ -42,6 +50,7 @@ describe(TsFoundation.name, () => {
           stores: {
             cache,
             lock,
+            queue,
             rate,
           },
         })
@@ -49,6 +58,7 @@ describe(TsFoundation.name, () => {
         // Then:
         expect(storeOf('cache')).toBe(cache)
         expect(storeOf('lock')).toBe(lock)
+        expect(storeOf('queue')).toBe(queue)
         expect(storeOf('rate')).toBe(rate)
       })
 

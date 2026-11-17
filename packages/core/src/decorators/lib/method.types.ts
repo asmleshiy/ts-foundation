@@ -187,6 +187,19 @@ export type BulkEmitterArgs<T> = {
 }
 
 /**
+ * @description Shared mode of `BulkEmitter`: entries go to the `QueueStore` registered with
+ * `TsFoundation.setup` under the `shared` key, and every process sends batches from it, each entry claimed for
+ * `ttl_ms` (30 s by default) while it is sent.
+ */
+export type SharedBulkEmitterArgs<T> = {
+  amount?: number
+  group_by?: (entry: T) => string
+  per_ms?: number
+  shared: string
+  ttl_ms?: number
+}
+
+/**
  * @description A method sending a batch of entries.
  */
 export type BulkMethod<T> = (entries: T[]) => Promise<void>

@@ -1,0 +1,268 @@
+import { TypeFailure } from '../../exceptions'
+import { registerDisposer } from '../../lifecycle/lib/registry'
+import { storeOf } from '../../lifecycle/lib/stores-registry'
+import { QueueEntry, QueueStore, StoreKey } from '../../stores'
+import { decodeValue, encodeValue } from '../../stores/lib/codec'
+
+import { Method } from './decorate'
+import { SharedBulkEmitterArgs } from './method.types'
+import {
+  checkPositive,
+  checkSharedKey,
+  DEFAULT_LEASE_MS,
+  toStoreFailure,
+} from './shared-lock'
+
+const DECORATOR = 'Method.BulkEmitter'
+const ALL_ENTRIES = ''
+
+type Payload = {
+  entry?: unknown
+  group?: string
+}
+
+type Renewal = {
+  stop: () => void
+}
+
+/**
+ * @description `true` when the args ask for shared mode (`shared` given); then they are checked: `shared` must
+ * be a non-empty string and `ttl_ms`, when given, a positive number, else `TypeFailure`.
+ */
+export const isSharedBulk = <T> (args: object | undefined): args is SharedBulkEmitterArgs<T> => {
+  if (!args || !('shared' in args)) return false
+
+  const { shared, ttl_ms } = args as Partial<SharedBulkEmitterArgs<T>>
+
+  checkSharedKey(DECORATOR, shared)
+  checkPositive(DECORATOR, 'ttl_ms', ttl_ms)
+
+  return true
+}
+
+const queueOf = (shared: string): QueueStore => {
+  const queue = storeOf('queue')
+
+  if (!queue) {
+    throw new TypeFailure({
+      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a queue store: register one with TsFoundation.setup`,
+    })
+  }
+
+  return queue
+}
+
+const groupsOf = (claimed: QueueEntry[]): unknown[][] => {
+  const groups = new Map<string, unknown[]>()
+
+  claimed.forEach(({ value }) => {
+    const payload = decodeValue(value)?.value as Payload | undefined
+
+    if (!payload) return
+
+    const group = payload.group ?? ALL_ENTRIES
+    const entries = groups.get(group) ?? []
+
+    entries.push(payload.entry)
+    groups.set(group, entries)
+  })
+
+  return [...groups.values()]
+}
+
+/**
+ * @description The shared-mode call of one decorated method: a call pushes its entries to the queue and
+ * resolves; the process sends `per_ms` after its first push since its last send, or at once when its pushes
+ * reach `amount`, claiming up to `amount` entries pushed by any process, as long as claims come back full.
+ * Claims are extended every `ttl_ms / 3` while the method runs and acknowledged once it settles, resolved or
+ * rejected. A store error while sending leaves the entries for a later claim.
+ */
+export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Method): Method => {
+  const {
+    amount = 100,
+    group_by,
+    per_ms = 1_000,
+    shared,
+    ttl_ms = DEFAULT_LEASE_MS,
+  } = args
+  const size = Math.max(1, amount)
+  const key: StoreKey = { name: shared }
+  const owner = {}
+
+  let latest: unknown
+  let pushed = 0
+  let again = false
+  let generation = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let sending: Promise<void> | undefined
+  let unregister: (() => void) | undefined
+
+  const keepClaimed = (queue: QueueStore, ids: string[]): Renewal => {
+    let stopped = false
+    let renewal: ReturnType<typeof setTimeout> | undefined
+
+    const schedule = (): void => {
+      renewal = setTimeout(() => {
+        void queue
+          .extend({
+            ids,
+            key,
+            ttl_ms,
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            if (!stopped) schedule()
+          })
+      }, ttl_ms / 3)
+    }
+
+    schedule()
+
+    return {
+      stop: () => {
+        stopped = true
+        clearTimeout(renewal)
+      },
+    }
+  }
+
+  const sendBatch = async (queue: QueueStore, claimed: QueueEntry[]): Promise<void> => {
+    const ids = claimed.map(({ id }) => id)
+    const renewal = keepClaimed(queue, ids)
+    const self = latest
+
+    try {
+      await Promise.allSettled(groupsOf(claimed).map(entries => Promise
+        .resolve()
+        .then(() => method.call(self, entries))))
+    }
+    finally {
+      renewal.stop()
+    }
+
+    await queue
+      .ack({
+        ids,
+        key,
+      })
+      .catch(() => undefined)
+  }
+
+  const drain = async (): Promise<void> => {
+    const started = generation
+    const queue = storeOf('queue')
+
+    if (!queue) return
+
+    for (;;) {
+      const claimed = await queue
+        .claim({
+          key,
+          limit: size,
+          ttl_ms,
+        })
+        .catch((): QueueEntry[] => [])
+
+      if (!claimed.length) return
+
+      await sendBatch(queue, claimed)
+
+      if (claimed.length < size || started !== generation) return
+    }
+  }
+
+  const stop = (): Promise<void> | undefined => {
+    unregister = undefined
+    generation++
+    again = false
+    pushed = 0
+    clearTimeout(timer)
+    timer = undefined
+
+    return sending
+  }
+
+  const track = (): void => {
+    if (timer !== undefined || sending) {
+      unregister ??= registerDisposer(owner, stop)
+
+      return
+    }
+
+    unregister?.()
+    unregister = undefined
+  }
+
+  const send = (): void => {
+    clearTimeout(timer)
+    timer = undefined
+    pushed = 0
+
+    if (sending) {
+      again = true
+
+      return
+    }
+
+    sending = drain().finally(() => {
+      sending = undefined
+
+      if (again) {
+        again = false
+        send()
+      }
+
+      track()
+    })
+    track()
+  }
+
+  const schedule = (count: number): void => {
+    pushed += count
+
+    if (pushed >= size) {
+      send()
+
+      return
+    }
+
+    timer ??= setTimeout(send, per_ms)
+    track()
+  }
+
+  return async function (this: unknown, ...params: unknown[]): Promise<void> {
+    const [entries] = params as [T[]]
+    const values = entries
+      .map(entry => encodeValue({
+        entry,
+        group: group_by?.(entry),
+      }))
+      .filter((value): value is string => value !== undefined)
+
+    if (values.length < entries.length) {
+      throw new TypeFailure({ message: `${ DECORATOR }({ shared: '${ shared }' }) takes entries JSON can encode` })
+    }
+
+    if (!values.length) return
+
+    const queue = queueOf(shared)
+
+    try {
+      await queue.push({
+        key,
+        values,
+      })
+    }
+    catch (cause) {
+      throw toStoreFailure({
+        cause,
+        decorator: DECORATOR,
+        method: method.name,
+        shared,
+      })
+    }
+
+    latest = this
+    schedule(values.length)
+  }
+}
