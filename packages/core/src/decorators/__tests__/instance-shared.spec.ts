@@ -18,8 +18,6 @@ import { SharedCacheArgs } from '../lib/method.types'
 const SHARED = 'target.load'
 const TTL_MS = 1_000
 
-const explicit = new MemoryCacheStore()
-
 describe('Method.Instance({ shared })', () => {
 
   let produce: Mock
@@ -34,15 +32,6 @@ describe('Method.Instance({ shared })', () => {
       ttl_ms: TTL_MS,
     })
     async load (): Promise<unknown> {
-      return produce(this)
-    }
-
-    @Method.Instance({
-      shared: 'target.explicit',
-      store: explicit,
-      ttl_ms: TTL_MS,
-    })
-    async explicit (): Promise<unknown> {
       return produce(this)
     }
 
@@ -175,24 +164,6 @@ describe('Method.Instance({ shared })', () => {
 
     })
 
-    describe('when store is passed', () => {
-
-      it('should use it instead of the registered one', async () => {
-        // Given:
-        const get = vi.spyOn(cache, 'get')
-
-        produce.mockResolvedValue(value)
-
-        // When:
-        await new Target().explicit()
-
-        // Then:
-        await expect(explicit.get({ key: { name: 'target.explicit' } })).resolves.toBe(JSON.stringify({ value }))
-        expect(get).not.toHaveBeenCalled()
-      })
-
-    })
-
   })
 
   describe('edge cases', () => {
@@ -307,7 +278,7 @@ describe('Method.Instance({ shared })', () => {
 
     })
 
-    describe('when no store is passed nor registered', () => {
+    describe('when no store is registered', () => {
 
       it('should reject with TypeFailure without running the method', async () => {
         // Given:
@@ -344,7 +315,6 @@ describe('Method.Instance({ shared })', () => {
        * Args the overloads reject at compile time, called past the types to check the runtime guard.
        */
 
-      const store = new MemoryCacheStore()
       const shared = 'target.invalid'
 
       it.each<[string, Partial<SharedCacheArgs>]>([
@@ -356,10 +326,6 @@ describe('Method.Instance({ shared })', () => {
         ['a zero ttl_ms', {
           shared,
           ttl_ms: 0,
-        }],
-        ['store without shared', {
-          store,
-          ttl_ms: TTL_MS,
         }],
       ])('should throw TypeFailure for %s', (_name, args) => {
         expect(() => Reflect.apply(Method.Instance, undefined, [args])).toThrow(TypeFailure)

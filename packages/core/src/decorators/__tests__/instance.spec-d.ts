@@ -1,7 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
 import { Method } from '..'
-import { MemoryCacheStore } from '../../stores'
 
 describe('Method.Instance', () => {
 
@@ -38,7 +37,6 @@ describe('Method.Instance', () => {
 
         @Method.Instance({
           shared: 'target.token',
-          store: new MemoryCacheStore(),
           ttl_ms: 1_000,
         })
         async token (): Promise<string> {
@@ -75,16 +73,6 @@ describe('Method.Instance', () => {
         shared: 'target.token',
         ttl_ms: 1_000,
       })
-    })
-
-    it('should NOT take store without shared', () => {
-      // @ts-expect-error store is only for shared mode
-      Method.Instance({
-        store: new MemoryCacheStore(),
-        ttl_ms: 1_000,
-      })
-
-      expectTypeOf(Method.Instance).toBeCallableWith({ ttl_ms: 1_000 })
     })
 
   })

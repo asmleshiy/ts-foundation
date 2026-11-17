@@ -30,7 +30,7 @@ import { isShared, sharedCache } from './shared-cache'
  * that matches by identity (a class instance, a `Map`, a function, a symbol) has no meaning in another
  * process, so the call rejects with `TypeFailure`. Otherwise as `Method.Instance({ shared })`: one promise
  * per arguments in a process, results as the store gives them back (JSON), a failing store counts as a miss
- * or a skipped write, and no store passed nor registered rejects with `TypeFailure`.
+ * or a skipped write, and no store registered rejects with `TypeFailure`.
  *
  * @example
  *

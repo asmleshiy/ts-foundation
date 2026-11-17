@@ -306,7 +306,7 @@ describe('Method.Single({ shared })', () => {
 
     })
 
-    describe('when no store is passed nor registered', () => {
+    describe('when no store is registered', () => {
 
       it('should reject with TypeFailure without running', async () => {
         // Given:
@@ -340,8 +340,6 @@ describe('Method.Single({ shared })', () => {
 
     describe('when the args are invalid', () => {
 
-      const store = new MemoryLockStore()
-
       /**
        * Args the overloads reject at compile time, called past the types to check the runtime guard.
        */
@@ -351,7 +349,6 @@ describe('Method.Single({ shared })', () => {
           shared: SHARED,
           ttl_ms: 0,
         }],
-        ['store without shared', { store }],
       ])('should throw TypeFailure for %s', (_name, args) => {
         expect(() => Reflect.apply(Method.Single, undefined, [args])).toThrow(TypeFailure)
       })

@@ -1,7 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
 import { Method } from '..'
-import { MemoryCacheStore, MemoryLockStore } from '../../stores'
 
 declare const context: ClassMethodDecoratorContext<unknown, () => Promise<string>>
 
@@ -52,7 +51,7 @@ describe('Method.Once', () => {
 
   describe('when shared is set', () => {
 
-    it('should accept an async method returning Promise<void>, with optional stores and ttls', () => {
+    it('should accept an async method returning Promise<void>, with optional ttls', () => {
       class Target {
 
         @Method.Once({ shared: 'target.init' })
@@ -61,10 +60,6 @@ describe('Method.Once', () => {
         @Method.Once({
           done_ttl_ms: 86_400_000,
           shared: 'target.register',
-          stores: {
-            cache: new MemoryCacheStore(),
-            lock: new MemoryLockStore(),
-          },
           ttl_ms: 60_000,
         })
         async register (): Promise<void> {}
@@ -98,13 +93,6 @@ describe('Method.Once', () => {
       }
 
       expectTypeOf(Target).toBeConstructibleWith()
-    })
-
-    it('should NOT take stores without shared', () => {
-      // @ts-expect-error stores are only for shared mode
-      Method.Once({ stores: { lock: new MemoryLockStore() } })
-
-      expectTypeOf(Method.Once).toBeCallableWith({ shared: 'target.init' })
     })
 
   })

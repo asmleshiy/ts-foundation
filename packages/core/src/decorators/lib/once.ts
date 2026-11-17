@@ -35,20 +35,20 @@ const isSharedOnce = (args: SharedOnceArgs | undefined): args is SharedOnceArgs 
 
   const { done_ttl_ms, shared, ttl_ms } = args
 
-  checkSharedKey(DECORATOR, 'stores', shared)
+  checkSharedKey(DECORATOR, shared)
   checkPositive(DECORATOR, 'ttl_ms', ttl_ms)
   checkPositive(DECORATOR, 'done_ttl_ms', done_ttl_ms)
 
   return true
 }
 
-const storesOf = ({ shared, stores }: SharedOnceArgs): Stores => {
-  const cache = stores?.cache ?? storeOf('cache')
-  const lock = stores?.lock ?? storeOf('lock')
+const storesOf = (shared: string): Stores => {
+  const cache = storeOf('cache')
+  const lock = storeOf('lock')
 
   if (!cache || !lock) {
     throw new TypeFailure({
-      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a cache and a lock store: pass stores, or register them with TsFoundation.setup`,
+      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a cache and a lock store: register them with TsFoundation.setup`,
     })
   }
 
@@ -132,7 +132,7 @@ const sharedOnce = (args: SharedOnceArgs, method: Method): Method => {
   }
 
   const run = async (self: unknown, params: unknown[]): Promise<void> => {
-    const stores = storesOf(args)
+    const stores = storesOf(shared)
 
     while (!await hasMarker(stores) && !await runLocked(stores, self, params)) {
       await pause(POLL_MS)
@@ -166,8 +166,8 @@ const sharedOnce = (args: SharedOnceArgs, method: Method): Method => {
  * 30 s by default, renewed while it runs); a call made while another process runs it waits, checking every
  * 500 ms, until the marker appears or the lock is free, so it resolves only once the method has succeeded
  * somewhere. Concurrent calls in one process share one run. A rejection leaves no marker, so the next call,
- * in any process, runs again. A failing store rejects with `StoreFailure`; no store passed nor registered
- * with `TsFoundation.setup` rejects with `TypeFailure`. Only async methods returning `Promise<void>`.
+ * in any process, runs again. A failing store rejects with `StoreFailure`; no store registered with
+ * `TsFoundation.setup` rejects with `TypeFailure`. Only async methods returning `Promise<void>`.
  *
  * @example
  *

@@ -6,7 +6,6 @@ export const DEFAULT_LEASE_MS = 30_000
 
 export type SharedLockArgs = {
   shared: string
-  store?: LockStore
   ttl_ms?: number
 }
 
@@ -30,12 +29,12 @@ export type Lease = {
 }
 
 /**
- * @description Throws `TypeFailure` unless `shared` is a non-empty string; `field` names the option that
- * needs it.
+ * @description Throws `TypeFailure` unless `shared` is a non-empty string without `{` or `}`, which a Redis
+ * Cluster reads as a hash tag.
  */
-export const checkSharedKey = (decorator: string, field: string, shared: unknown): void => {
-  if (typeof shared !== 'string' || shared === '') {
-    throw new TypeFailure({ message: `${ decorator } takes ${ field } only with shared, a non-empty key` })
+export const checkSharedKey = (decorator: string, shared: unknown): void => {
+  if (typeof shared !== 'string' || shared === '' || (/[{}]/).test(shared)) {
+    throw new TypeFailure({ message: `${ decorator }({ shared }) takes a non-empty key without { or }` })
   }
 }
 
@@ -49,30 +48,29 @@ export const checkPositive = (decorator: string, field: string, value: unknown):
 }
 
 /**
- * @description `true` when the args ask for shared mode (`shared` or `store` given); then they are checked:
+ * @description `true` when the args ask for shared mode (`shared` given); then they are checked:
  * `shared` must be a non-empty string and `ttl_ms`, when given, a positive number, else `TypeFailure`.
  */
 export const isSharedLock = (decorator: string, args: object | undefined): args is SharedLockArgs => {
-  if (!args || !('shared' in args || 'store' in args)) return false
+  if (!args || !('shared' in args)) return false
 
   const { shared, ttl_ms } = args as Partial<SharedLockArgs>
 
-  checkSharedKey(decorator, 'store', shared)
+  checkSharedKey(decorator, shared)
   checkPositive(decorator, 'ttl_ms', ttl_ms)
 
   return true
 }
 
 /**
- * @description The lock store of a call: the one passed, else the registered one; none rejects with
- * `TypeFailure`.
+ * @description The registered lock store, read at call time; none rejects with `TypeFailure`.
  */
-export const lockStoreOf = (decorator: string, { shared, store }: SharedLockArgs): LockStore => {
-  const found = store ?? storeOf('lock')
+export const lockStoreOf = (decorator: string, shared: string): LockStore => {
+  const found = storeOf('lock')
 
   if (!found) {
     throw new TypeFailure({
-      message: `${ decorator }({ shared: '${ shared }' }) needs a lock store: pass store, or register one with TsFoundation.setup`,
+      message: `${ decorator }({ shared: '${ shared }' }) needs a lock store: register one with TsFoundation.setup`,
     })
   }
 

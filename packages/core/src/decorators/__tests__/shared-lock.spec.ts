@@ -8,10 +8,11 @@ import {
   vi,
 } from 'vitest'
 
-import { SdkFailure, StoreFailure } from '../../exceptions'
+import { SdkFailure, StoreFailure, TypeFailure } from '../../exceptions'
 import { MemoryLockStore } from '../../stores'
 import {
   acquireLease,
+  checkSharedKey,
   LeaseArgs,
   toStoreFailure,
 } from '../lib/shared-lock'
@@ -231,6 +232,23 @@ describe(toStoreFailure.name, () => {
 
     // Then:
     expect(sut).toBeInstanceOf(SdkFailure)
+  })
+
+})
+
+describe(checkSharedKey.name, () => {
+
+  it.each(['accounts.find', 'billing:report'])('should accept %s', shared => {
+    expect(() => checkSharedKey('Method.Single', shared)).not.toThrow()
+  })
+
+  it.each<[string, unknown]>([
+    ['an empty key', ''],
+    ['a key with {', 'accounts{find'],
+    ['a key with }', 'accounts}find'],
+    ['a key that is not a string', 1],
+  ])('should throw TypeFailure for %s', (_name, shared) => {
+    expect(() => checkSharedKey('Method.Single', shared)).toThrow(TypeFailure)
   })
 
 })

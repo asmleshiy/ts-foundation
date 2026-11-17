@@ -1,7 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
 import { Method } from '..'
-import { MemoryLockStore } from '../../stores'
 
 declare const context: ClassMethodDecoratorContext<unknown, () => Promise<number>>
 
@@ -75,7 +74,7 @@ describe('Method.Single', () => {
 
   describe('when shared is set', () => {
 
-    it('should accept the shared args with an optional store and ttl_ms', () => {
+    it('should accept the shared args with an optional ttl_ms', () => {
       class Target {
 
         @Method.Single({ shared: 'target.run' })
@@ -84,7 +83,6 @@ describe('Method.Single', () => {
         @Method.Single({
           error: true,
           shared: 'target.pull',
-          store: new MemoryLockStore(),
           ttl_ms: 60_000,
         })
         async pull (): Promise<number> {
@@ -125,13 +123,6 @@ describe('Method.Single', () => {
       }
 
       expectTypeOf(Target).toBeConstructibleWith()
-    })
-
-    it('should NOT take store without shared', () => {
-      // @ts-expect-error store is only for shared mode
-      Method.Single({ store: new MemoryLockStore() })
-
-      expectTypeOf(Method.Single).toBeCallableWith({ shared: 'target.run' })
     })
 
   })

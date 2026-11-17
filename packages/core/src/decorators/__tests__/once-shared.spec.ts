@@ -363,7 +363,7 @@ describe('Method.Once({ shared })', () => {
 
     })
 
-    describe('when a store is neither passed nor registered', () => {
+    describe('when a store is not registered', () => {
 
       it.each(['cache', 'lock'])('should reject with TypeFailure without the %s store', async kind => {
         // Given:
@@ -401,7 +401,6 @@ describe('Method.Once({ shared })', () => {
        */
       it.each<[string, Partial<SharedOnceArgs>]>([
         ['an empty shared key', { shared: '' }],
-        ['stores without shared', { stores: { lock: new MemoryLockStore() } }],
         ['a zero ttl_ms', {
           shared: SHARED,
           ttl_ms: 0,

@@ -233,7 +233,7 @@ describe('Method.HashTable({ shared })', () => {
 
     })
 
-    describe('when no store is passed nor registered', () => {
+    describe('when no store is registered', () => {
 
       it('should reject with TypeFailure', async () => {
         // Given:
@@ -250,7 +250,6 @@ describe('Method.HashTable({ shared })', () => {
 
     describe('when the args are invalid', () => {
 
-      const store = new MemoryCacheStore()
       const shared = 'target.invalid'
 
       /**
@@ -262,10 +261,6 @@ describe('Method.HashTable({ shared })', () => {
           ttl_ms: TTL_MS,
         }],
         ['no ttl_ms', { shared }],
-        ['store without shared', {
-          store,
-          ttl_ms: TTL_MS,
-        }],
       ])('should throw TypeFailure for %s', (_name, args) => {
         expect(() => Reflect.apply(Method.HashTable, undefined, [args])).toThrow(TypeFailure)
       })

@@ -1,7 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
 import { Method } from '..'
-import { MemoryCacheStore } from '../../stores'
 
 describe('Method.HashTable', () => {
 
@@ -38,7 +37,6 @@ describe('Method.HashTable', () => {
 
         @Method.HashTable({
           shared: 'target.load',
-          store: new MemoryCacheStore(),
           ttl_ms: 1_000,
         })
         async load (id: string): Promise<string> {
@@ -75,16 +73,6 @@ describe('Method.HashTable', () => {
         shared: 'target.load',
         ttl_ms: 1_000,
       })
-    })
-
-    it('should NOT take store without shared', () => {
-      // @ts-expect-error store is only for shared mode
-      Method.HashTable({
-        store: new MemoryCacheStore(),
-        ttl_ms: 1_000,
-      })
-
-      expectTypeOf(Method.HashTable).toBeCallableWith({ ttl_ms: 1_000 })
     })
 
   })

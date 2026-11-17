@@ -29,7 +29,7 @@ const DECORATOR = 'Method.Single'
  * key `{ name: shared }`, held for `ttl_ms` (30 s by default) and renewed every `ttl_ms / 3` while the method
  * runs, so a process that dies blocks the key for at most `ttl_ms`. A call made while the key is held, in
  * this process or another, is skipped as above. A failing store rejects with `StoreFailure` and the method
- * does not run; no store passed nor registered with `TsFoundation.setup` rejects with `TypeFailure`. A lost
+ * does not run; no store registered with `TsFoundation.setup` rejects with `TypeFailure`. A lost
  * lease does not stop the method. Without fencing, a pause longer than `ttl_ms` (a long GC pause, a store
  * failover) can let two runs overlap.
  *
@@ -70,7 +70,6 @@ export function Single (
 
   if (isSharedLock(DECORATOR, args)) {
     const { shared, ttl_ms = DEFAULT_LEASE_MS } = args
-    const settings = args
 
     return decorate(method => {
       let running = false
@@ -85,7 +84,7 @@ export function Single (
             decorator: DECORATOR,
             method: method.name,
             shared,
-            store: lockStoreOf(DECORATOR, settings),
+            store: lockStoreOf(DECORATOR, shared),
             ttl_ms,
           })
 

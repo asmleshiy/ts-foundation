@@ -5,6 +5,7 @@ import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
 import { isPromiseLike, Method } from './decorate'
 import { SharedCacheArgs } from './method.types'
+import { checkSharedKey } from './shared-lock'
 
 type SharedCall = {
   id?: string
@@ -15,17 +16,15 @@ type SharedCall = {
 export type SharedCache = (call: SharedCall) => Promise<unknown>
 
 /**
- * @description `true` when the args ask for shared mode (`shared` or `store` given); then they are checked:
+ * @description `true` when the args ask for shared mode (`shared` given); then they are checked:
  * `shared` must be a non-empty string and `ttl_ms` a positive number, else `TypeFailure`.
  */
 export const isShared = (decorator: string, args: object | undefined): args is SharedCacheArgs => {
-  if (!args || !('shared' in args || 'store' in args)) return false
+  if (!args || !('shared' in args)) return false
 
   const { shared, ttl_ms } = args as Partial<SharedCacheArgs>
 
-  if (typeof shared !== 'string' || shared === '') {
-    throw new TypeFailure({ message: `${ decorator } takes store only with shared, a non-empty key` })
-  }
+  checkSharedKey(decorator, shared)
 
   if (typeof ttl_ms !== 'number' || !(ttl_ms > 0)) {
     throw new TypeFailure({ message: `${ decorator }({ shared }) needs a positive ttl_ms` })
@@ -65,15 +64,15 @@ const write = async (cache: CacheStore, key: StoreKey, ttl_ms: number, value: st
  * method that returns a non-promise, rejects with `TypeFailure`.
  */
 export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Method): SharedCache => {
-  const { shared, store, ttl_ms } = args
+  const { shared, ttl_ms } = args
   const pending = new Map<string, Promise<unknown>>()
 
   const resolve = async ({ id, params, self }: SharedCall): Promise<unknown> => {
-    const cache = store ?? storeOf('cache')
+    const cache = storeOf('cache')
 
     if (!cache) {
       throw new TypeFailure({
-        message: `${ decorator }({ shared: '${ shared }' }) needs a cache store: pass store, or register one with TsFoundation.setup`,
+        message: `${ decorator }({ shared: '${ shared }' }) needs a cache store: register one with TsFoundation.setup`,
       })
     }
 

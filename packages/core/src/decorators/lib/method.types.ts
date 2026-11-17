@@ -1,5 +1,3 @@
-import { CacheStore, LockStore } from '../../stores'
-
 /**
  * @description Any method.
  */
@@ -53,13 +51,12 @@ export type SingleErrorArgs = {
 /**
  * @description Shared mode of `Single`: one run at a time across every instance in every process, through a
  * lease on the `LockStore` key `{ name: shared }`, held for `ttl_ms` (30 s by default) and renewed while the
- * method runs. `store` defaults to the one registered with `TsFoundation.setup`, read at call time. A
- * skipped call resolves to `undefined`.
+ * method runs, in the `LockStore` registered with `TsFoundation.setup`, read at call time. A skipped call
+ * resolves to `undefined`.
  */
 export type SharedSingleArgs = {
   error?: false
   shared: string
-  store?: LockStore
   ttl_ms?: number
 }
 
@@ -69,7 +66,6 @@ export type SharedSingleArgs = {
 export type SharedSingleErrorArgs = {
   error: true
   shared: string
-  store?: LockStore
   ttl_ms?: number
 }
 
@@ -116,12 +112,11 @@ export type InstanceArgs = {
 
 /**
  * @description Shared mode of `Instance` and `HashTable`: results go to a `CacheStore` under the `shared`
- * key, so every instance in every process reads them. `store` defaults to the one registered with
+ * key, so every instance in every process reads them. The `CacheStore` is the one registered with
  * `TsFoundation.setup`, read at call time.
  */
 export type SharedCacheArgs = {
   shared: string
-  store?: CacheStore
   ttl_ms: number
 }
 
@@ -136,21 +131,15 @@ export type VoidResult<F extends AnyMethod> = [Awaited<ReturnType<F>>] extends [
   ? unknown
   : { 'later calls return undefined: the method must return void or Promise<void>': never }
 
-export type SharedOnceStores = {
-  cache?: CacheStore
-  lock?: LockStore
-}
-
 /**
  * @description Shared mode of `Once`: the method succeeds once across every instance in every process. A
  * run holds a lease on the `LockStore` key `{ name: shared }` (`ttl_ms`, 30 s by default, renewed while it
- * runs); success leaves a done marker in the `CacheStore`, forever or for `done_ttl_ms`. Each store defaults
- * to the one registered with `TsFoundation.setup`, read at call time.
+ * runs); success leaves a done marker in the `CacheStore`, forever or for `done_ttl_ms`. Both stores are the
+ * ones registered with `TsFoundation.setup`, read at call time.
  */
 export type SharedOnceArgs = {
   done_ttl_ms?: number
   shared: string
-  stores?: SharedOnceStores
   ttl_ms?: number
 }
 

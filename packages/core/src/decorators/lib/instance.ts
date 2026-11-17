@@ -26,7 +26,7 @@ import { isShared, sharedCache } from './shared-cache'
  * instance in every process reads it. Only async methods; `ttl_ms` is required. Concurrent calls in one
  * process share one promise; a result is returned as the store gives it back (JSON, so a `Date` becomes a
  * string), and a result JSON cannot encode is returned but not stored. A failing store counts as a miss or a
- * skipped write; no store passed nor registered with `TsFoundation.setup` rejects with `TypeFailure`.
+ * skipped write; no store registered with `TsFoundation.setup` rejects with `TypeFailure`.
  *
  * @example
  *
