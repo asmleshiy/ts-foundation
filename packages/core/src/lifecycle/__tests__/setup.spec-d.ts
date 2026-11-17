@@ -15,4 +15,15 @@ describe(TsFoundation.name, () => {
     expectTypeOf(TsFoundation.setup).returns.toBeVoid()
   })
 
+  it('should reject a logger without log', () => {
+    // @ts-expect-error a logger needs log
+    TsFoundation.setup({ logger: { error: () => undefined } })
+
+    expectTypeOf(TsFoundation.setup).returns.toBeVoid()
+  })
+
+  it('should take undefined as the logger', () => {
+    expectTypeOf<undefined>().toExtend<TsFoundationSetupArgs['logger']>()
+  })
+
 })

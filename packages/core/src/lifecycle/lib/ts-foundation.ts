@@ -1,3 +1,4 @@
+import { registerLogger } from './logger-registry'
 import { registrations } from './registry'
 import { registerStores } from './stores-registry'
 import { TsFoundationSetupArgs } from './types'
@@ -23,7 +24,8 @@ export abstract class TsFoundation {
    * batches are sent, queued calls are canceled. Resolves once everything has settled; never rejects.
    */
   /**
-   * @description Sets library-wide defaults. `stores` replaces the default stores it names (a store named as
+   * @description Sets library-wide defaults. `logger` replaces the logger decorators report to (`undefined`
+   * removes it); left out, the logger is kept. `stores` replaces the default stores it names (a store named as
    * `undefined` is removed) and keeps the others; decorators read them at call time, so `setup` may run before
    * or after the modules that use them are loaded.
    *
@@ -31,6 +33,7 @@ export abstract class TsFoundation {
    *
    * ```ts
    * TsFoundation.setup({
+   *   logger: { log: args => console.error(args) },
    *   stores: {
    *     cache: new MemoryCacheStore(),
    *     lock: new MemoryLockStore(),
@@ -41,6 +44,7 @@ export abstract class TsFoundation {
   static setup = (args: TsFoundationSetupArgs): void => {
     const { stores } = args
 
+    if (Object.hasOwn(args, 'logger')) registerLogger(args.logger)
     if (stores) registerStores(stores)
   }
 

@@ -1,3 +1,5 @@
+import { Issue } from '../../exceptions'
+
 /**
  * @description Any method.
  */
@@ -214,4 +216,43 @@ export interface BulkEmitterDecorator<T> {
     descriptor: TypedPropertyDescriptor<F> & VoidResult<F>,
   ): TypedPropertyDescriptor<F>
   <This, F extends BulkMethod<T>>(method: F & VoidResult<F>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
+ * @description `Method.TryCatch` args: `logging: true` reports an error to the logger registered with
+ * `TsFoundation.setup`; `entry` picks what of the arguments goes into the report; `resolve` turns the error into
+ * the call's result, or throws its own.
+ */
+export type TryCatchArgs<P extends unknown[], T> = {
+  entry?: (...params: P) => object | undefined
+  logging?: true
+  resolve?: (e: Issue) => T
+}
+
+/**
+ * @description Rejects a method whose arguments `entry` cannot take, or whose result `resolve` cannot give (the
+ * awaited result for a method returning a promise).
+ */
+export type Catchable<F extends AnyMethod, P extends unknown[], T> = [(...params: P) => unknown] extends [
+  (...params: Parameters<F>) => unknown
+]
+  ? ReturnType<F> extends PromiseLike<unknown>
+    ? [Awaited<T>] extends [Awaited<ReturnType<F>>]
+      ? unknown
+      : { 'resolve must return the awaited result type of the method': never }
+    : [T] extends [ReturnType<F>]
+      ? unknown
+      : { 'resolve must return the result type of the method': never }
+  : { 'entry must take the arguments of the method': never }
+
+/**
+ * @description `Method.TryCatch()`: `entry` takes the method's arguments and `resolve` returns its result type.
+ */
+export interface TryCatchDecorator<P extends unknown[], T> {
+  <F extends AnyMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Catchable<F, P, T>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AnyMethod>(method: F & Catchable<F, P, T>, context: ClassMethodDecoratorContext<This, F>): F
 }

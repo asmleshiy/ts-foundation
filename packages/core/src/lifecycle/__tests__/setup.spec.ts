@@ -4,25 +4,29 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest'
 
-import { TsFoundation } from '..'
+import { Logger, TsFoundation } from '..'
 import {
   MemoryCacheStore,
   MemoryLockStore,
   MemoryQueueStore,
   MemoryRateStore,
 } from '../../stores'
+import { LOGGER, loggerOf } from '../lib/logger-registry'
 import { storeOf, STORES } from '../lib/stores-registry'
 
 describe(TsFoundation.name, () => {
 
   let cache: MemoryCacheStore
   let lock: MemoryLockStore
+  let logger: Logger
   let queue: MemoryQueueStore
   let rate: MemoryRateStore
 
   beforeEach(() => {
+    logger = { log: vi.fn() }
     cache = new MemoryCacheStore()
     lock = new MemoryLockStore()
     queue = new MemoryQueueStore()
@@ -31,6 +35,7 @@ describe(TsFoundation.name, () => {
 
   afterEach(() => {
     TsFoundation.setup({
+      logger: undefined,
       stores: {
         cache: undefined,
         lock: undefined,
@@ -126,6 +131,82 @@ describe(TsFoundation.name, () => {
         // Then:
         expect(STORES).toBe(Symbol.for('@ts-foundation/core/stores'))
         expect(Reflect.get(globalThis, STORES)).toEqual(expect.objectContaining({ cache }))
+      })
+
+    })
+
+    describe('when a logger is given', () => {
+
+      it('should register it', () => {
+        // When:
+        TsFoundation.setup({ logger })
+
+        // Then:
+        expect(loggerOf()).toBe(logger)
+      })
+
+      it('should replace the registered logger', () => {
+        // Given:
+        const replacement: Logger = { log: vi.fn() }
+
+        TsFoundation.setup({ logger })
+
+        // When:
+        TsFoundation.setup({ logger: replacement })
+
+        // Then:
+        expect(loggerOf()).toBe(replacement)
+      })
+
+    })
+
+    describe('when the logger is named as undefined', () => {
+
+      it('should remove it', () => {
+        // Given:
+        TsFoundation.setup({ logger })
+
+        // When:
+        TsFoundation.setup({ logger: undefined })
+
+        // Then:
+        expect(loggerOf()).toBeUndefined()
+      })
+
+    })
+
+    describe('when the logger is left out', () => {
+
+      it('should keep the registered logger', () => {
+        // Given:
+        TsFoundation.setup({ logger })
+
+        // When:
+        TsFoundation.setup({ stores: { cache } })
+
+        // Then:
+        expect(loggerOf()).toBe(logger)
+      })
+
+    })
+
+    describe('when no logger is registered', () => {
+
+      it('should have no logger', () => {
+        expect(loggerOf()).toBeUndefined()
+      })
+
+    })
+
+    describe('when another copy of the package reads the logger', () => {
+
+      it('should find it on globalThis under the shared symbol', () => {
+        // When:
+        TsFoundation.setup({ logger })
+
+        // Then:
+        expect(LOGGER).toBe(Symbol.for('@ts-foundation/core/logger'))
+        expect(Reflect.get(globalThis, LOGGER)).toBe(logger)
       })
 
     })

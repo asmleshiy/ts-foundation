@@ -31,7 +31,7 @@ const ALL_ENTRIES: unique symbol = Symbol('all-entries')
  * its pushes reach `amount`; a send claims up to `amount` entries pushed by any process, entries of a dead
  * process included, and sends them in batches per group. The claim lasts `ttl_ms` (30 s by default) and is
  * extended while the method runs. Entries are removed once the method settles: a rejection is neither
- * reported nor retried, so stack `Method.Retry` and a reporting decorator under `BulkEmitter`. Delivery is at
+ * reported nor retried, so stack `Method.TryCatch` and `Method.Retry` under `BulkEmitter`. Delivery is at
  * least once (a process that dies mid-send, or a failed acknowledgement, lets the batch be sent again) and
  * unordered across processes, so the method must accept a repeated entry. The method is called with the
  * instance of the latest call in the process. Leftovers wait for the next send of any process.
@@ -52,6 +52,10 @@ const ALL_ENTRIES: unique symbol = Symbol('all-entries')
  *   @Method.BulkEmitter<Event>({
  *     amount: 500,
  *     shared: 'analytics.events',
+ *   })
+ *   @Method.TryCatch({
+ *     entry: (events: Event[]) => ({ count: events.length }),
+ *     logging: true,
  *   })
  *   @Method.Retry({ count: 3 })
  *   async store (events: Event[]): Promise<void> { … }

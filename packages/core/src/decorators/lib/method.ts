@@ -6,6 +6,7 @@ import { Once } from './once'
 import { Retry } from './retry'
 import { Single } from './single'
 import { Throttle } from './throttle'
+import { TryCatch } from './try-catch'
 
 type MethodDecorators = {
   BulkEmitter: typeof BulkEmitter
@@ -16,6 +17,7 @@ type MethodDecorators = {
   Retry: typeof Retry
   Single: typeof Single
   Throttle: typeof Throttle
+  TryCatch: typeof TryCatch
 }
 
 /**
@@ -31,4 +33,5 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Retry,
   Single,
   Throttle,
+  TryCatch,
 })
