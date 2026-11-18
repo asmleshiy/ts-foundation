@@ -16,6 +16,7 @@ describe('IssueCode', () => {
     ['OperationCanceled', `${ IssueScope.Reject }.2`],
     ['OperationAborted', `${ IssueScope.Reject }.3`],
     ['OperationThrottled', `${ IssueScope.Reject }.4`],
+    ['OperationTimedOut', `${ IssueScope.Reject }.5`],
     ['CommonIssue', `${ IssueScope.Common }.0`],
     ['Invalid', `${ IssueScope.Common }.1`],
     ['NilResult', `${ IssueScope.Common }.2`],

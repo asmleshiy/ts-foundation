@@ -138,6 +138,7 @@ export const IssueCode = {
   OperationCanceled: '1.2',
   OperationAborted: '1.3',
   OperationThrottled: '1.4',
+  OperationTimedOut: '1.5',
   // Common
   CommonIssue: '2.0',
   Invalid: '2.1',

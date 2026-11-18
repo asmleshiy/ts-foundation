@@ -1,11 +1,10 @@
 import { OperationAbortedIssue, TypeFailure } from '../../exceptions'
 import { Checkbox } from '../../types'
 
-import { checkSignal, signalOf } from './abort'
+import { checkSignal } from './abort'
 import {
   decorate,
   decorateFn,
-  isPromiseLike,
   Wrap,
 } from './decorate'
 import {
@@ -19,6 +18,7 @@ import {
   SingleFnDecorator,
   TypedMethodDecorator,
 } from './method.types'
+import { isPromiseLike } from './promise'
 import {
   acquireLease,
   DEFAULT_LEASE_MS,
@@ -40,11 +40,11 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
   if (isSharedLock(DECORATOR, args)) {
     const { shared, ttl_ms = DEFAULT_LEASE_MS } = args
 
-    return method => {
+    return (method, scope) => {
       let running = false
 
-      return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
-        checkSignal(signalOf(params))
+      return async call => {
+        checkSignal(call.context.signal)
 
         if (running) return skip()
 
@@ -53,7 +53,7 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
         try {
           const lease = await acquireLease({
             decorator: DECORATOR,
-            method: method.name,
+            method: scope.name,
             shared,
             store: lockStoreOf(DECORATOR, shared),
             ttl_ms,
@@ -62,7 +62,7 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
           if (!lease) return skip()
 
           try {
-            const result = method.apply(this, params)
+            const result = method(call)
 
             if (!isPromiseLike(result)) {
               throw new TypeFailure({ message: `${ DECORATOR }({ shared }) needs a method that returns a promise` })
@@ -84,17 +84,17 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
   return (method, scope) => {
     const running = new WeakSet<object>()
 
-    return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
-      checkSignal(signalOf(params))
+    return async call => {
+      checkSignal(call.context.signal)
 
-      const owner = scope.ownerOf(this)
+      const owner = scope.ownerOf(call.self)
 
       if (running.has(owner)) return skip()
 
       running.add(owner)
 
       try {
-        return await method.apply(this, params)
+        return await method(call)
       }
       finally {
         running.delete(owner)

@@ -80,6 +80,7 @@ describe('Fn', () => {
         ['Retry', Fn.Retry()],
         ['Single', Fn.Single()],
         ['Throttle', Fn.Throttle()],
+        ['Timeout', Fn.Timeout({ timeout_ms: 2 * PER_MS })],
         ['TryCatch', Fn.TryCatch()],
       ])('should keep its name with %s', (_name, factory) => {
         // When:
@@ -99,6 +100,7 @@ describe('Fn', () => {
         ['Retry', Fn.Retry()],
         ['Single', Fn.Single()],
         ['Throttle', Fn.Throttle()],
+        ['Timeout', Fn.Timeout({ timeout_ms: 2 * PER_MS })],
         ['TryCatch', Fn.TryCatch()],
       ])('should pass this and the arguments to it with %s', async (_name, factory) => {
         // Given:

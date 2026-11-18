@@ -75,6 +75,10 @@ export type DelayArgs = {
   delay_ms: number
 }
 
+export type TimeoutArgs = {
+  timeout_ms: number
+}
+
 export type ThrottleArgs = {
   concurrency: number
   limit: number

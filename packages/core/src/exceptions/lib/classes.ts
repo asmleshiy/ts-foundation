@@ -61,6 +61,16 @@ export class OperationThrottledIssue extends RejectIssue {
 
 }
 
+export class OperationTimedOutIssue extends RejectIssue {
+
+  readonly name: string = 'OperationTimedOutIssue'
+
+  constructor (args?: Checkbox<IssueInstanceConstructorArgs>) {
+    super(issueArgs(IssueCode, 'OperationTimedOut', HttpStatus.GatewayTimeout, args))
+  }
+
+}
+
 /**
  * @description A failure of a check on a value: invalid, missing, empty, already existing.
  */

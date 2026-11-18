@@ -1,7 +1,7 @@
 import { registerDisposer } from '../../lifecycle/lib/registry'
 import { Checkbox } from '../../types'
 
-import { checkSignal, signalOf } from './abort'
+import { checkSignal } from './abort'
 import {
   decorate,
   decorateFn,
@@ -67,7 +67,11 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
 
       Promise
         .resolve()
-        .then(() => method.call(self, batch.entries))
+        .then(() => method({
+          context: {},
+          params: [batch.entries],
+          self,
+        }))
         .then(() => batch.resolve(), batch.reject)
     }
 
@@ -101,22 +105,22 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
       return batch
     }
 
-    return async function (this: unknown, ...params: unknown[]): Promise<void> {
-      checkSignal(signalOf(params))
+    return async call => {
+      checkSignal(call.context.signal)
 
-      const [entries] = params as [T[]]
-      const owner = scope.ownerOf(this)
+      const [entries] = call.params as [T[]]
+      const owner = scope.ownerOf(call.self)
       const batches = batchesOf(owner)
       const touched = new Set<Batch>()
 
       entries.forEach(entry => {
         const key = group_by ? group_by(entry) : ALL_ENTRIES
-        const batch = batches.get(key) ?? open(this, owner, batches, key)
+        const batch = batches.get(key) ?? open(call.self, owner, batches, key)
 
         batch.entries.push(entry)
         touched.add(batch)
 
-        if (batch.entries.length >= size) send(this, batches, key)
+        if (batch.entries.length >= size) send(call.self, batches, key)
       })
 
       await Promise.all([...touched].map(({ done }) => done))

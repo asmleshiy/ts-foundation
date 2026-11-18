@@ -1,4 +1,4 @@
-import { isPromiseLike } from './decorate'
+import { isPromiseLike } from './promise'
 
 export type Entry = {
   cached_at: number | undefined

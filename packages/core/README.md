@@ -221,7 +221,7 @@ failure.http_status // 404
 
 | Base            | Kind                                                        | Members                                                                                                                               |
 |-----------------|-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| `RejectIssue`   | an expected outcome, not an error                           | `OperationFailed`, `OperationCanceled`, `OperationAborted`, `OperationThrottled` (`…Issue`)                                           |
+| `RejectIssue`   | an expected outcome, not an error                           | `OperationFailed`, `OperationCanceled`, `OperationAborted`, `OperationThrottled`, `OperationTimedOut` (`…Issue`)                      |
 | `CommonFailure` | a failed check on a value                                   | `Invalid`, `NilResult`, `Condition`, `NotFound`, `Exists`, `Empty` (+ `String`, `Array`, `Object`), `Runtime` (+ `Type`) (`…Failure`) |
 | `HttpFailure`   | an HTTP failure, `http_status` is the status to answer with | 400 (+ validation), 401 (+ 11 kinds), 403 (+ access, permission), 404, 408, 409, 429, 500, 502, 503, 504                              |
 | `SdkFailure`    | an infrastructure client failure                            | `Connection`, `Database` (+ schema, index, unique, query, transaction) (`…Failure`)                                                   |

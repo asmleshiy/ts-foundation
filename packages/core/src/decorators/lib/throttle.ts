@@ -4,7 +4,7 @@ import { storeOf } from '../../lifecycle/lib/stores-registry'
 import { RateTakeResult } from '../../stores'
 import { Checkbox } from '../../types'
 
-import { canceledBy, signalOf } from './abort'
+import { canceledBy } from './abort'
 import {
   decorate,
   decorateFn,
@@ -118,7 +118,7 @@ const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap
     const admit = shared
       ? rateAdmission({
         limit,
-        method: method.name,
+        method: scope.name,
         per_ms,
         shared: shared.shared,
       })
@@ -282,11 +282,11 @@ const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap
       drain()
     })
 
-    return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
-      await acquire(signalOf(params))
+    return async call => {
+      await acquire(call.context.signal)
 
       try {
-        return await method.apply(this, params)
+        return await method(call)
       }
       finally {
         running--

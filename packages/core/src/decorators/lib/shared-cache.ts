@@ -9,14 +9,14 @@ import {
   prepareRun,
   trackRun,
 } from './abort'
-import { isPromiseLike, Method } from './decorate'
+import { Call, Invoke } from './decorate'
 import { SharedCacheArgs } from './method.types'
+import { isPromiseLike } from './promise'
 import { checkSharedKey } from './shared-lock'
 
 type SharedCall = {
+  call: Call
   id?: string
-  params: unknown[]
-  self: unknown
 }
 
 export type SharedCache = (call: SharedCall) => Promise<unknown>
@@ -69,11 +69,11 @@ const write = async (cache: CacheStore, key: StoreKey, ttl_ms: number, value: st
  * and returns the decoded copy. A store error counts as a miss or a skipped write; no store at all, or a
  * method that returns a non-promise, rejects with `TypeFailure`.
  */
-export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Method): SharedCache => {
+export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Invoke): SharedCache => {
   const { shared, ttl_ms } = args
   const pending = new Map<string, Promise<unknown>>()
 
-  const resolve = async ({ id, params, self }: SharedCall): Promise<unknown> => {
+  const resolve = async ({ call, id }: SharedCall): Promise<unknown> => {
     const cache = storeOf('cache')
 
     if (!cache) {
@@ -90,7 +90,7 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Me
 
     if (hit) return hit.value
 
-    const result = method.apply(self, params)
+    const result = method(call)
 
     if (!isPromiseLike(result)) {
       throw new TypeFailure({ message: `${ decorator }({ shared }) needs a method that returns a promise` })
@@ -106,20 +106,24 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Me
     return decodeValue(encoded)?.value
   }
 
-  return call => {
-    const aborted = abortedCall(call.params)
+  return ({ call, id }) => {
+    const { signal } = call.context
+    const aborted = abortedCall(signal)
 
     if (aborted) return aborted
 
-    const flight = call.id ?? ''
+    const flight = id ?? ''
     const known = pending.get(flight)
 
-    if (known) return followPromise(known, call.params)
+    if (known) return followPromise(known, signal)
 
-    const prepared = prepareRun(call.params)
+    const prepared = prepareRun(call.context)
     const promise = resolve({
-      ...call,
-      params: prepared.params,
+      call: {
+        ...call,
+        context: prepared.context,
+      },
+      id,
     })
     const settle = (): void => { pending.delete(flight) }
 
@@ -127,6 +131,6 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Me
     pending.set(flight, promise)
     promise.then(settle, settle)
 
-    return followPromise(promise, call.params)
+    return followPromise(promise, signal)
   }
 }

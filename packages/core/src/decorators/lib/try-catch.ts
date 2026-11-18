@@ -11,7 +11,6 @@ import { isCanceled, messageOf } from '../../operators/lib/caught'
 import {
   decorate,
   decorateFn,
-  isPromiseLike,
   Wrap,
 } from './decorate'
 import {
@@ -19,6 +18,7 @@ import {
   TryCatchDecorator,
   TryCatchFnDecorator,
 } from './method.types'
+import { isPromiseLike } from './promise'
 
 const DECORATOR = 'Method.TryCatch'
 
@@ -157,18 +157,18 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
     throw issue
   }
 
-  return method => function (this: unknown, ...params: unknown[]): unknown {
+  return (method, scope) => call => {
     const fail = (caught: unknown): unknown => handle({
       caught,
-      method: method.name,
-      params,
-      self: this,
+      method: scope.name,
+      params: call.params,
+      self: call.self,
     })
 
     let result: unknown
 
     try {
-      result = method.apply(this, params)
+      result = method(call)
     }
     catch (e: unknown) {
       return fail(e)

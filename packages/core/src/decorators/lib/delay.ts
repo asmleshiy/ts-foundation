@@ -1,10 +1,6 @@
 import { Checkbox } from '../../types'
 
-import {
-  abortableSleep,
-  checkSignal,
-  signalOf,
-} from './abort'
+import { abortableSleep, checkSignal } from './abort'
 import {
   decorate,
   decorateFn,
@@ -21,14 +17,14 @@ const buildDelay = (args?: Checkbox<DelayArgs>): Wrap => {
   const { delay_ms } = args || {}
   const delay = typeof delay_ms === 'number' && delay_ms > 0 ? delay_ms : 0
 
-  return method => async function (this: unknown, ...params: unknown[]): Promise<unknown> {
-    const signal = signalOf(params)
+  return method => async call => {
+    const { signal } = call.context
 
     checkSignal(signal)
 
     if (delay) await abortableSleep(delay, signal)
 
-    return await method.apply(this, params)
+    return await method(call)
   }
 }
 

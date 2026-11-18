@@ -1,37 +1,93 @@
+import { contextOf, paramsWithSignal } from './abort'
+
 export type Method = (this: unknown, ...args: unknown[]) => unknown
+
+/**
+ * @description What a call carries through the decorators stacked on it, never through its arguments. A
+ * decorator passes a new context to change it.
+ */
+export type CallContext = {
+  signal?: AbortSignal
+}
+
+export type Call = {
+  context: CallContext
+  params: unknown[]
+  self: unknown
+}
+
+export type Invoke = (call: Call) => unknown
 
 /**
  * @description Who owns a wrapper's state: `ownerOf(self)` the state of one call's owner, `unit()` the state every
  * call shares. For a decorated method, the instance (the class for a static method, a shared object for a call
- * without `this`) and one object per method; for a wrapped function, the wrapper for both.
+ * without `this`) and one object per method; for a wrapped function, the wrapper for both. `name` is the
+ * method's or the function's name.
  */
 export type Scope = {
+  name: string
   ownerOf: (self: unknown) => object
   unit: () => object
 }
 
-export type Wrap = (method: Method, scope: Scope) => Method
+export type Wrap = (method: Invoke, scope: Scope) => Invoke
 
 type StandardContext = {
   kind: string
   name: string | symbol
 }
 
+const INVOKE: unique symbol = Symbol.for('@ts-foundation/core/invoke')
+
+type Wrapper = Method & {
+  [INVOKE]?: Invoke
+}
+
 const isStandardContext = (value: unknown): value is StandardContext =>
   typeof value === 'object' && value !== null && 'kind' in value
 
-const named = (method: Method, key: string | symbol): Method => Object.defineProperty(method, 'name', {
-  value: typeof key === 'symbol' ? `[${ key.description ?? '' }]` : key,
-})
+const nameOf = (key: string | symbol): string => typeof key === 'symbol' ? `[${ key.description ?? '' }]` : key
 
-const methodScope = (): Scope => {
+/**
+ * @description The call of `method`: a library wrapper takes the context as is; any other function gets the
+ * arguments, the context's signal in place of the one they hold.
+ */
+const invokerOf = (method: Method): Invoke => (method as Wrapper)[INVOKE]
+  ?? (call => method.apply(call.self, paramsWithSignal(call.params, call.context.signal)))
+
+/**
+ * @description The function a wrapped `invoke` is called through: a call made to it builds the context from
+ * its arguments.
+ */
+const wrapperOf = (invoke: Invoke, name: string): Method => {
+  const wrapper = function (this: unknown, ...params: unknown[]): unknown {
+    return invoke({
+      context: contextOf(params),
+      params,
+      self: this,
+    })
+  }
+
+  Object.defineProperty(wrapper, INVOKE, { value: invoke })
+
+  return Object.defineProperty(wrapper, 'name', { value: name })
+}
+
+const methodScope = (name: string): Scope => {
   const detached = {}
   const unit = {}
 
   return {
+    name,
     ownerOf: self => ownerOf(self, detached),
     unit: () => unit,
   }
+}
+
+const wrapMethod = (wrap: Wrap, method: Method, key: string | symbol): Method => {
+  const name = nameOf(key)
+
+  return wrapperOf(wrap(invokerOf(method), methodScope(name)), name)
 }
 
 /**
@@ -40,13 +96,11 @@ const methodScope = (): Scope => {
  */
 export const decorate = <D> (wrap: Wrap): D => {
   const decorator = (first: unknown, second: unknown, third?: unknown): unknown => {
-    if (isStandardContext(second)) {
-      return named(wrap(first as Method, methodScope()), second.name)
-    }
+    if (isStandardContext(second)) return wrapMethod(wrap, first as Method, second.name)
 
     const descriptor = third as PropertyDescriptor
 
-    descriptor.value = named(wrap(descriptor.value as Method, methodScope()), second as string | symbol)
+    descriptor.value = wrapMethod(wrap, descriptor.value as Method, second as string | symbol)
 
     return descriptor
   }
@@ -63,7 +117,8 @@ export const decorateFn = <D> (wrap: Wrap): D => {
     const holder: { wrapper?: Method } = {}
     const owner = (): object => holder.wrapper ?? holder
 
-    holder.wrapper = named(wrap(fn, {
+    holder.wrapper = wrapperOf(wrap(invokerOf(fn), {
+      name: fn.name,
       ownerOf: owner,
       unit: owner,
     }), fn.name)
@@ -84,6 +139,3 @@ export const ownerOf = (self: unknown, detached: object): object => {
 
   return detached
 }
-
-export const isPromiseLike = (value: unknown): value is PromiseLike<unknown> =>
-  typeof value === 'object' && value !== null && 'then' in value && typeof value.then === 'function'

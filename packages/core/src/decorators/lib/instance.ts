@@ -33,14 +33,9 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
     const shared = args
 
     return method => {
-      const call = sharedCache('Method.Instance', shared, method)
+      const resolve = sharedCache('Method.Instance', shared, method)
 
-      return function (this: unknown, ...params: unknown[]): unknown {
-        return call({
-          params,
-          self: this,
-        })
-      }
+      return call => resolve({ call })
     }
   }
 
@@ -50,23 +45,27 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
   return (method, scope) => {
     const cache = new WeakMap<object, Entry>()
 
-    return function (this: unknown, ...params: unknown[]): unknown {
-      const aborted = abortedCall(params)
+    return call => {
+      const { signal } = call.context
+      const aborted = abortedCall(signal)
 
       if (aborted) return aborted
 
-      const owner = scope.ownerOf(this)
+      const owner = scope.ownerOf(call.self)
       const cached = cache.get(owner)
 
-      if (cached && isFresh(cached, ttl)) return follow(cached.value, params)
+      if (cached && isFresh(cached, ttl)) return follow(cached.value, signal)
 
-      const prepared = prepareRun(params)
-      const value = method.apply(this, prepared.params)
+      const prepared = prepareRun(call.context)
+      const value = method({
+        ...call,
+        context: prepared.context,
+      })
 
       trackRun(value, prepared.run)
       store(cache, owner, value)
 
-      return follow(value, params)
+      return follow(value, signal)
     }
   }
 }

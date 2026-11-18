@@ -6,6 +6,7 @@ import { Once } from './once'
 import { Retry } from './retry'
 import { Single } from './single'
 import { Throttle } from './throttle'
+import { Timeout } from './timeout'
 import { TryCatch } from './try-catch'
 
 type MethodDecorators = {
@@ -17,6 +18,7 @@ type MethodDecorators = {
   Retry: typeof Retry
   Single: typeof Single
   Throttle: typeof Throttle
+  Timeout: typeof Timeout
   TryCatch: typeof TryCatch
 }
 
@@ -29,7 +31,8 @@ type MethodDecorators = {
  * queue, a `Delay`, a `Retry` backoff or a run shared with other callers (`Instance`, `HashTable`, `Once`), and a
  * signal aborted before the call rejects without running the method. The method still receives its arguments,
  * signal included. A shared run gets a signal of its own, aborted only once every caller waiting on it has
- * aborted; `HashTable` keys the arguments without the signal. `TryCatch` ignores signals.
+ * aborted, and a `Timeout` one that also aborts at its deadline; either takes the caller's place in the
+ * arguments. `HashTable` keys the arguments without the signal. `TryCatch` ignores signals.
  */
 export const Method: Readonly<MethodDecorators> = Object.freeze({
   BulkEmitter,
@@ -40,5 +43,6 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Retry,
   Single,
   Throttle,
+  Timeout,
   TryCatch,
 })

@@ -1,7 +1,8 @@
 import { OperationCanceledIssue } from '../../exceptions'
 import { sleep } from '../../utils'
 
-import { isPromiseLike } from './decorate'
+import { CallContext } from './decorate'
+import { isPromiseLike } from './promise'
 
 type Located = {
   field: boolean
@@ -10,7 +11,7 @@ type Located = {
 }
 
 type Prepared = {
-  params: unknown[]
+  context: CallContext
   run: RunSignal | undefined
 }
 
@@ -48,7 +49,14 @@ const locateSignal = (params: unknown[]): Located | undefined => {
   return undefined
 }
 
-export const signalOf = (params: unknown[]): AbortSignal | undefined => locateSignal(params)?.signal
+/**
+ * @description The context a call starts with: the signal its arguments hold, if any.
+ */
+export const contextOf = (params: unknown[]): CallContext => {
+  const signal = locateSignal(params)?.signal
+
+  return signal ? { signal } : {}
+}
 
 export const canceledBy = (signal: AbortSignal): OperationCanceledIssue => new OperationCanceledIssue({
   cause: signal.reason,
@@ -65,11 +73,8 @@ export const checkSignal = (signal: AbortSignal | undefined): void => {
  * @description A rejected promise when the call's signal has already aborted, for a decorator whose wrapper is
  * not async; `undefined` otherwise.
  */
-export const abortedCall = (params: unknown[]): Promise<never> | undefined => {
-  const signal = signalOf(params)
-
-  return signal?.aborted ? Promise.reject(canceledBy(signal)) : undefined
-}
+export const abortedCall = (signal: AbortSignal | undefined): Promise<never> | undefined =>
+  signal?.aborted ? Promise.reject(canceledBy(signal)) : undefined
 
 const withSignal = (params: unknown[], located: Located, signal: AbortSignal | undefined): unknown[] => {
   const copy = [...params]
@@ -102,6 +107,18 @@ export const withoutSignal = (params: unknown[]): unknown[] => {
   const located = locateSignal(params)
 
   return located ? withSignal(params, located, undefined) : params
+}
+
+/**
+ * @description The arguments a method gets: `signal` in place of the one they hold; arguments holding none, or
+ * holding `signal` itself, unchanged.
+ */
+export const paramsWithSignal = (params: unknown[], signal: AbortSignal | undefined): unknown[] => {
+  if (!signal) return params
+
+  const located = locateSignal(params)
+
+  return located && located.signal !== signal ? withSignal(params, located, signal) : params
 }
 
 /**
@@ -199,15 +216,13 @@ class RunSignal {
 const RUNS = new WeakMap<object, RunSignal>()
 
 /**
- * @description The arguments a shared run starts with: the caller's signal replaced by the run's own, when the
- * caller passed one.
+ * @description The context a shared run starts with: its own, holding only the run's signal when the starter has
+ * one, empty otherwise.
  */
-export const prepareRun = (params: unknown[]): Prepared => {
-  const located = locateSignal(params)
-
-  if (!located) {
+export const prepareRun = ({ signal }: CallContext): Prepared => {
+  if (!signal) {
     return {
-      params,
+      context: {},
       run: undefined,
     }
   }
@@ -215,7 +230,7 @@ export const prepareRun = (params: unknown[]): Prepared => {
   const run = new RunSignal()
 
   return {
-    params: withSignal(params, located, run.signal),
+    context: { signal: run.signal },
     run,
   }
 }
@@ -243,9 +258,7 @@ export const trackRun = (value: unknown, run: RunSignal | undefined): void => {
  * @description What a caller of a shared promise gets: the caller joins the promise's run, keeping it alive
  * without a signal; with one, it stops waiting once its own signal aborts.
  */
-export const followPromise = <T> (promise: Promise<T>, params: unknown[]): Promise<T> => {
-  const signal = signalOf(params)
-
+export const followPromise = <T> (promise: Promise<T>, signal: AbortSignal | undefined): Promise<T> => {
   RUNS.get(promise)?.join(signal)
 
   return signal ? untilAborted(promise, signal) : promise
@@ -254,10 +267,8 @@ export const followPromise = <T> (promise: Promise<T>, params: unknown[]): Promi
 /**
  * @description `followPromise` for a value that may not be a promise; a value is returned as is.
  */
-export const follow = (value: unknown, params: unknown[]): unknown => {
+export const follow = (value: unknown, signal: AbortSignal | undefined): unknown => {
   if (!isPromiseLike(value)) return value
-
-  const signal = signalOf(params)
 
   RUNS.get(value)?.join(signal)
 

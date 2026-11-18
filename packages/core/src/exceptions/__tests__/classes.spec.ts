@@ -55,6 +55,7 @@ import {
   OperationCanceledIssue,
   OperationFailedIssue,
   OperationThrottledIssue,
+  OperationTimedOutIssue,
   RejectIssue,
   RuntimeFailure,
   SdkFailure,
@@ -68,6 +69,7 @@ const REJECT_ISSUES = [
   { Class: OperationCanceledIssue, Parent: RejectIssue, key: 'OperationCanceled', http_status: HttpStatus.BadRequest },
   { Class: OperationAbortedIssue, Parent: RejectIssue, key: 'OperationAborted', http_status: HttpStatus.BadRequest },
   { Class: OperationThrottledIssue, Parent: RejectIssue, key: 'OperationThrottled', http_status: HttpStatus.TooManyRequests },
+  { Class: OperationTimedOutIssue, Parent: RejectIssue, key: 'OperationTimedOut', http_status: HttpStatus.GatewayTimeout },
 ] as const
 
 const FAILURES = [

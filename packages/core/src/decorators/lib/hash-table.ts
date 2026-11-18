@@ -35,22 +35,21 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
     const shared = args
 
     return method => {
-      const call = sharedCache('Method.HashTable', shared, method)
+      const resolve = sharedCache('Method.HashTable', shared, method)
 
-      return function (this: unknown, ...params: unknown[]): unknown {
+      return call => {
         let id: string
 
         try {
-          id = keyOf(withoutSignal(params), 'shared')
+          id = keyOf(withoutSignal(call.params), 'shared')
         }
         catch (error) {
           return Promise.reject(error)
         }
 
-        return call({
+        return resolve({
+          call,
           id,
-          params,
-          self: this,
         })
       }
     }
@@ -82,26 +81,30 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
       return created
     }
 
-    return function (this: unknown, ...params: unknown[]): unknown {
-      const aborted = abortedCall(params)
+    return call => {
+      const { signal } = call.context
+      const aborted = abortedCall(signal)
 
       if (aborted) return aborted
 
-      const key = keyOf(withoutSignal(params))
-      const cache = cacheOf(scope.ownerOf(this))
+      const key = keyOf(withoutSignal(call.params))
+      const cache = cacheOf(scope.ownerOf(call.self))
       const cached = cache.get(key)
 
-      if (cached && isFresh(cached, ttl)) return follow(cached.value, params)
+      if (cached && isFresh(cached, ttl)) return follow(cached.value, signal)
 
       sweep(cache)
 
-      const prepared = prepareRun(params)
-      const value = method.apply(this, prepared.params)
+      const prepared = prepareRun(call.context)
+      const value = method({
+        ...call,
+        context: prepared.context,
+      })
 
       trackRun(value, prepared.run)
       store(cache, key, value)
 
-      return follow(value, params)
+      return follow(value, signal)
     }
   }
 }

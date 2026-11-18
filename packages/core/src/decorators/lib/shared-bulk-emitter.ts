@@ -4,8 +4,8 @@ import { storeOf } from '../../lifecycle/lib/stores-registry'
 import { QueueEntry, QueueStore, StoreKey } from '../../stores'
 import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
-import { checkSignal, signalOf } from './abort'
-import { Method, Scope } from './decorate'
+import { checkSignal } from './abort'
+import { Invoke, Scope } from './decorate'
 import { SharedBulkEmitterArgs } from './method.types'
 import {
   checkPositive,
@@ -78,7 +78,7 @@ const groupsOf = (claimed: QueueEntry[]): unknown[][] => {
  * Claims are extended every `ttl_ms / 3` while the method runs and acknowledged once it settles, resolved or
  * rejected. A store error while sending leaves the entries for a later claim.
  */
-export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Method, scope: Scope): Method => {
+export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Invoke, scope: Scope): Invoke => {
   const {
     amount = 100,
     group_by,
@@ -134,7 +134,11 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Me
     try {
       await Promise.allSettled(groupsOf(claimed).map(entries => Promise
         .resolve()
-        .then(() => method.call(self, entries))))
+        .then(() => method({
+          context: {},
+          params: [entries],
+          self,
+        }))))
     }
     finally {
       renewal.stop()
@@ -230,10 +234,10 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Me
     track()
   }
 
-  return async function (this: unknown, ...params: unknown[]): Promise<void> {
-    checkSignal(signalOf(params))
+  return async call => {
+    checkSignal(call.context.signal)
 
-    const [entries] = params as [T[]]
+    const [entries] = call.params as [T[]]
     const values = entries
       .map(entry => encodeValue({
         entry,
@@ -259,12 +263,12 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Me
       throw toStoreFailure({
         cause,
         decorator: DECORATOR,
-        method: method.name,
+        method: scope.name,
         shared,
       })
     }
 
-    latest = this
+    latest = call.self
     schedule(values.length)
   }
 }
