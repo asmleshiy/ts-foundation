@@ -1,3 +1,4 @@
+import { BroadcastFn, BroadcastListenerFn } from './broadcast'
 import { BulkEmitterFn } from './bulk-emitter'
 import { DelayFn } from './delay'
 import { HashTableFn } from './hash-table'
@@ -10,6 +11,8 @@ import { TimeoutFn } from './timeout'
 import { TryCatchFn } from './try-catch'
 
 type FnDecorators = {
+  Broadcast: typeof BroadcastFn
+  BroadcastListener: typeof BroadcastListenerFn
   BulkEmitter: typeof BulkEmitterFn
   Delay: typeof DelayFn
   HashTable: typeof HashTableFn
@@ -50,6 +53,8 @@ type FnDecorators = {
  * ```
  */
 export const Fn: Readonly<FnDecorators> = Object.freeze({
+  Broadcast: BroadcastFn,
+  BroadcastListener: BroadcastListenerFn,
   BulkEmitter: BulkEmitterFn,
   Delay: DelayFn,
   HashTable: HashTableFn,

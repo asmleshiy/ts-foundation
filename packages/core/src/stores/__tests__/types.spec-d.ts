@@ -1,6 +1,9 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
 import {
+  BusStore,
+  BusSubscribeArgs,
+  BusUnsubscribe,
   CacheSetArgs,
   CacheStore,
   LockAcquireArgs,
@@ -21,6 +24,7 @@ describe('stores', () => {
     expectTypeOf<LockStore['acquire']>().parameters.toEqualTypeOf<[LockAcquireArgs]>()
     expectTypeOf<RateStore['take']>().parameters.toEqualTypeOf<[RateTakeArgs]>()
     expectTypeOf<QueueStore['claim']>().parameters.toEqualTypeOf<[QueueClaimArgs]>()
+    expectTypeOf<BusStore['subscribe']>().parameters.toEqualTypeOf<[BusSubscribeArgs]>()
   })
 
   it('should return promises', () => {
@@ -28,6 +32,7 @@ describe('stores', () => {
     expectTypeOf<LockStore['extend']>().returns.toEqualTypeOf<Promise<boolean>>()
     expectTypeOf<RateStore['take']>().returns.toEqualTypeOf<Promise<RateTakeResult>>()
     expectTypeOf<QueueStore['claim']>().returns.toEqualTypeOf<Promise<QueueEntry[]>>()
+    expectTypeOf<BusStore['subscribe']>().returns.toEqualTypeOf<Promise<BusUnsubscribe>>()
   })
 
   it('should key by a name and an optional id', () => {

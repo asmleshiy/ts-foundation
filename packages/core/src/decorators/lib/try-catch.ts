@@ -73,7 +73,11 @@ const mergeArgs = (entry: object | undefined, args: object | undefined): object 
   }
 }
 
-const report = ({ entry, issue, method, sender }: Report): void => {
+/**
+ * @description Reports an issue to the registered logger, once, never for a canceled operation; a failing logger
+ * is ignored.
+ */
+export const report = ({ entry, issue, method, sender }: Report): void => {
   const logger = loggerOf()
 
   if (!logger || isCanceled(issue) || reported().has(issue)) return

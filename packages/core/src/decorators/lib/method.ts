@@ -1,3 +1,4 @@
+import { Broadcast, BroadcastListener } from './broadcast'
 import { BulkEmitter } from './bulk-emitter'
 import { Delay } from './delay'
 import { HashTable } from './hash-table'
@@ -10,6 +11,8 @@ import { Timeout } from './timeout'
 import { TryCatch } from './try-catch'
 
 type MethodDecorators = {
+  Broadcast: typeof Broadcast
+  BroadcastListener: typeof BroadcastListener
   BulkEmitter: typeof BulkEmitter
   Delay: typeof Delay
   HashTable: typeof HashTable
@@ -35,6 +38,8 @@ type MethodDecorators = {
  * arguments. `HashTable` keys the arguments without the signal. `TryCatch` ignores signals.
  */
 export const Method: Readonly<MethodDecorators> = Object.freeze({
+  Broadcast,
+  BroadcastListener,
   BulkEmitter,
   Delay,
   HashTable,

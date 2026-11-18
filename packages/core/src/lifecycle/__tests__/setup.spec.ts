@@ -9,6 +9,7 @@ import {
 
 import { Logger, TsFoundation } from '..'
 import {
+  MemoryBusStore,
   MemoryCacheStore,
   MemoryLockStore,
   MemoryQueueStore,
@@ -19,6 +20,7 @@ import { storeOf, STORES } from '../lib/stores-registry'
 
 describe(TsFoundation.name, () => {
 
+  let bus: MemoryBusStore
   let cache: MemoryCacheStore
   let lock: MemoryLockStore
   let logger: Logger
@@ -27,6 +29,7 @@ describe(TsFoundation.name, () => {
 
   beforeEach(() => {
     logger = { log: vi.fn() }
+    bus = new MemoryBusStore()
     cache = new MemoryCacheStore()
     lock = new MemoryLockStore()
     queue = new MemoryQueueStore()
@@ -37,6 +40,7 @@ describe(TsFoundation.name, () => {
     TsFoundation.setup({
       logger: undefined,
       stores: {
+        bus: undefined,
         cache: undefined,
         lock: undefined,
         queue: undefined,
@@ -53,6 +57,7 @@ describe(TsFoundation.name, () => {
         // When:
         TsFoundation.setup({
           stores: {
+            bus,
             cache,
             lock,
             queue,
@@ -61,6 +66,7 @@ describe(TsFoundation.name, () => {
         })
 
         // Then:
+        expect(storeOf('bus')).toBe(bus)
         expect(storeOf('cache')).toBe(cache)
         expect(storeOf('lock')).toBe(lock)
         expect(storeOf('queue')).toBe(queue)

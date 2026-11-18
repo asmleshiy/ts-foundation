@@ -25,6 +25,15 @@ export const registrations = (): Set<Registration> => {
 /**
  * @description Registers `dispose` for state held on behalf of `owner`; returns the function that removes it.
  */
+/**
+ * @description Hands the disposers of `from` to `to`, for a class decorator that returns a new class.
+ */
+export const moveDisposers = (from: object, to: object): void => {
+  registrations().forEach(registration => {
+    if (registration.owner === from) registration.owner = to
+  })
+}
+
 export const registerDisposer = (owner: object, dispose: Disposer): () => void => {
   const registration: Registration = {
     dispose,

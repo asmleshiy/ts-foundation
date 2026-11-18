@@ -1,5 +1,7 @@
 import { Issue } from '../../exceptions'
 
+import { BroadcastChannel } from './channel'
+
 /**
  * @description Any method.
  */
@@ -74,6 +76,25 @@ export type SharedSingleErrorArgs = {
 export type DelayArgs = {
   delay_ms: number
 }
+
+export type BroadcastArgs<T> = {
+  channel: BroadcastChannel<T>
+}
+
+export type BroadcastListenerArgs<T> = {
+  channel: BroadcastChannel<T>
+  group?: string
+}
+
+/**
+ * @description A method `Method.Broadcast` takes: async, resolving to the channel's message type.
+ */
+export type BroadcastMethod<T> = (...args: any[]) => Promise<T>
+
+/**
+ * @description A method `Method.BroadcastListener` takes: called with the channel's message.
+ */
+export type ListenerMethod<T> = (message: T) => unknown
 
 export type TimeoutArgs = {
   timeout_ms: number

@@ -1,4 +1,5 @@
 import {
+  BusStore,
   CacheStore,
   LockStore,
   QueueStore,
@@ -9,6 +10,7 @@ import {
  * @description The default stores decorators use for `shared` state; a store named as `undefined` is removed.
  */
 export type TsFoundationStores = {
+  bus?: BusStore | undefined
   cache?: CacheStore | undefined
   lock?: LockStore | undefined
   queue?: QueueStore | undefined

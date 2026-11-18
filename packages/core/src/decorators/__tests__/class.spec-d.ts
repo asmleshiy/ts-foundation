@@ -32,3 +32,17 @@ describe('Class.StaticInterface', () => {
   })
 
 })
+
+describe('Class.BroadcastListeners', () => {
+
+  it('should return the class with its own type', () => {
+    class Mailer {
+
+      constructor (readonly sender: string) {}
+
+    }
+
+    expectTypeOf(Class.BroadcastListeners()(Mailer)).toEqualTypeOf<typeof Mailer>()
+  })
+
+})
