@@ -1,6 +1,8 @@
 import { faker } from '@faker-js/faker'
-import { StoreKey } from '@ts-foundation/core/stores'
+import { BusSubscribeArgs, BusUnsubscribe, StoreKey } from '@ts-foundation/core/stores'
+import { sleep } from '@ts-foundation/core/utils'
 import {
+  describeBusStoreContract,
   describeCacheStoreContract,
   describeLockStoreContract,
   describeQueueStoreContract,
@@ -18,6 +20,7 @@ import {
 } from 'vitest'
 
 import {
+  RedisBusStore,
   RedisCacheStore,
   RedisLockStore,
   RedisQueueStore,
@@ -34,16 +37,28 @@ const TTL_MS = 5_000
 const PER_MS = 5_000
 const LIMIT = 3
 const CLOCK_SLACK_MS = 5_000
+const CLAIM_TTL_MS = 300
+const POLL_MS = 100
+const SETTLE_MS = 300
+const SLOW_MS = 10_000
+const WAKE_MS = 1_000
 
 describe.each(REDIS_TARGETS)('Redis stores on %s', (_name, start) => {
 
   let redis: StartedRedis
+  let bus: RedisBusStore
   let prefix: string
   let key: StoreKey
   let value: string
 
   beforeAll(async () => {
     redis = await start()
+    bus = new RedisBusStore({
+      claim_ttl_ms: CLAIM_TTL_MS,
+      client: redis.client,
+      poll_ms: POLL_MS,
+      subscriber: redis.subscriber,
+    })
   }, CONTAINER_TIMEOUT_MS)
 
   afterAll(async () => {
@@ -57,6 +72,11 @@ describe.each(REDIS_TARGETS)('Redis stores on %s', (_name, start) => {
       name: `accounts.${ faker.string.alpha(8) }`,
     }
     value = faker.string.alpha(10)
+  })
+
+  describeBusStoreContract(RedisBusStore.name, () => bus, {
+    deliver_ms: SETTLE_MS,
+    redeliver_ms: CLAIM_TTL_MS + POLL_MS + SETTLE_MS,
   })
 
   describeCacheStoreContract(RedisCacheStore.name, () => new RedisCacheStore({
@@ -280,6 +300,224 @@ describe.each(REDIS_TARGETS)('Redis stores on %s', (_name, start) => {
 
       // Then:
       expect(sut2).toEqual([expect.objectContaining({ value })])
+    })
+
+  })
+
+  describe(RedisBusStore.name, () => {
+
+    let channel: string
+    let message: string
+    let group: string
+    let stops: BusUnsubscribe[]
+    let gate: Promise<void>
+    let release: () => void
+
+    const slowStore = (args: { claim_ttl_ms?: number, poll_ms?: number }): RedisBusStore => new RedisBusStore({
+      claim_ttl_ms: SLOW_MS,
+      client: redis.client,
+      poll_ms: SLOW_MS,
+      subscriber: redis.subscriber,
+      ...args,
+    })
+
+    const subscribe = async (store: RedisBusStore, args: Omit<BusSubscribeArgs, 'channel'>): Promise<BusUnsubscribe> => {
+      const stop = await store.subscribe({
+        channel,
+        ...args,
+      })
+
+      stops.push(stop)
+
+      return stop
+    }
+
+    beforeEach(() => {
+      channel = `users.${ faker.string.alpha(10) }`
+      message = faker.string.alpha(10)
+      group = faker.string.alpha(10)
+      stops = []
+      gate = new Promise(resolve => { release = resolve })
+    })
+
+    afterEach(async () => {
+      release()
+      await Promise.all(stops.map(stop => stop()))
+      vi.restoreAllMocks()
+    })
+
+    it('should wake a subscription at once on a publish', async () => {
+      // Given:
+      const handler = vi.fn()
+      const sut = slowStore({})
+
+      await subscribe(sut, { handler })
+      await sleep(SETTLE_MS)
+
+      // When:
+      await sut.publish({
+        channel,
+        message,
+      })
+
+      // Then:
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledExactlyOnceWith(message), { timeout: WAKE_MS })
+    })
+
+    it('should hand the message of a stopped group subscription over at once', async () => {
+      // Given:
+      const handler = vi.fn()
+      const sut = slowStore({ poll_ms: POLL_MS })
+      const stop = await subscribe(sut, {
+        group,
+        handler: () => gate,
+      })
+
+      await sut.publish({
+        channel,
+        message,
+      })
+      await sleep(SETTLE_MS)
+
+      // When:
+      await stop()
+      await subscribe(sut, {
+        group,
+        handler,
+      })
+
+      // Then:
+      await vi.waitFor(() => expect(handler).toHaveBeenCalledExactlyOnceWith(message), { timeout: WAKE_MS })
+    })
+
+    it('should keep the claim of a message while its handler runs', async () => {
+      // Given:
+      const handler = vi.fn()
+      const sut = slowStore({
+        claim_ttl_ms: CLAIM_TTL_MS,
+        poll_ms: POLL_MS,
+      })
+
+      await subscribe(sut, {
+        group,
+        handler: () => gate,
+      })
+      await sut.publish({
+        channel,
+        message,
+      })
+      await sleep(SETTLE_MS)
+
+      // When:
+      await subscribe(sut, {
+        group,
+        handler,
+      })
+      await sleep(3 * CLAIM_TTL_MS)
+
+      // Then:
+      expect(handler).not.toHaveBeenCalled()
+    })
+
+    it('should leave a message handed over pending once the stopped handler settles', async () => {
+      // Given:
+      const sut = slowStore({ poll_ms: POLL_MS })
+      const stop = await subscribe(sut, {
+        group,
+        handler: () => gate,
+      })
+
+      await sut.publish({
+        channel,
+        message,
+      })
+      await sleep(SETTLE_MS)
+      await stop()
+      await subscribe(sut, {
+        group,
+        handler: () => new Promise(() => undefined),
+      })
+      await sleep(SETTLE_MS)
+
+      // When:
+      release()
+      await sleep(SETTLE_MS)
+
+      // Then:
+      const [count] = await redis.client.call('XPENDING', `broadcast:{${ channel }}:stream`, group) as [number]
+
+      expect(count).toBe(1)
+    })
+
+    it('should unsubscribe once the last subscription of a channel stops', async () => {
+      // Given:
+      const unsubscribe = vi.spyOn(redis.subscriber, 'unsubscribe')
+      const first = await subscribe(bus, { handler: vi.fn() })
+      const second = await subscribe(bus, {
+        group,
+        handler: vi.fn(),
+      })
+
+      // When:
+      await first()
+      await second()
+
+      // Then:
+      expect(unsubscribe).toHaveBeenCalledExactlyOnceWith(`broadcast:{${ channel }}`)
+    })
+
+    it('should keep the messages in a stream under <namespace>:{<channel>}:stream', async () => {
+      // When:
+      await bus.publish({
+        channel,
+        message,
+      })
+
+      // Then:
+      await expect(redis.client.xlen(`broadcast:{${ channel }}:stream`)).resolves.toBe(1)
+    })
+
+    it('should trim the stream to about max_length', async () => {
+      // Given:
+      const sut = new RedisBusStore({
+        client: redis.client,
+        max_length: 1,
+        subscriber: redis.subscriber,
+      })
+
+      // When:
+      await Promise.all(faker.helpers.multiple(() => sut.publish({
+        channel,
+        message,
+      }), { count: 300 }))
+
+      // Then:
+      await expect(redis.client.xlen(`broadcast:{${ channel }}:stream`)).resolves.toBeLessThan(300)
+    })
+
+    it('should NOT deliver across namespaces', async () => {
+      // Given:
+      const handler = vi.fn()
+      const other = new RedisBusStore({
+        client: redis.client,
+        namespace: 'staging',
+        subscriber: redis.subscriber,
+      })
+      const stop = await bus.subscribe({
+        channel,
+        handler,
+      })
+
+      // When:
+      await other.publish({
+        channel,
+        message,
+      })
+      await new Promise(resolve => { setTimeout(resolve, SETTLE_MS) })
+
+      // Then:
+      expect(handler).not.toHaveBeenCalled()
+      await stop()
     })
 
   })

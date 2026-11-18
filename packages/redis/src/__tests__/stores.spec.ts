@@ -8,6 +8,7 @@ import {
 } from 'vitest'
 
 import {
+  RedisBusStore,
   RedisCacheStore,
   RedisLockStore,
   RedisQueueStore,
@@ -62,6 +63,62 @@ describe('Redis stores', () => {
         queue: expect.any(RedisQueueStore),
         rate: expect.any(RedisRateStore),
       })
+    })
+
+  })
+
+  describe(RedisBusStore.name, () => {
+
+    it('should take a client and a subscriber', () => {
+      expect(new RedisBusStore({
+        client,
+        subscriber: client,
+      })).toBeInstanceOf(RedisBusStore)
+    })
+
+    it.each(['', 'broadcast{', 'broadcast}'])('should throw TypeFailure for the namespace \'%s\'', namespace => {
+      expect(() => new RedisBusStore({
+        client,
+        namespace,
+        subscriber: client,
+      })).toThrow(TypeFailure)
+    })
+
+    it.each(['claim_ttl_ms', 'max_length', 'poll_ms'])('should throw TypeFailure for a %s of 0', field => {
+      expect(() => new RedisBusStore({
+        client,
+        subscriber: client,
+        [field]: 0,
+      })).toThrow(TypeFailure)
+    })
+
+    it.each(['', 'users.{created}'])('should reject a publish on the channel \'%s\'', async channel => {
+      // Given:
+      const sut = new RedisBusStore({
+        client,
+        subscriber: client,
+      })
+
+      // Then:
+      await expect(sut.publish({
+        channel,
+        message: 'message',
+      })).rejects.toBeInstanceOf(TypeFailure)
+    })
+
+    it('should reject a subscription to an empty group', async () => {
+      // Given:
+      const sut = new RedisBusStore({
+        client,
+        subscriber: client,
+      })
+
+      // Then:
+      await expect(sut.subscribe({
+        channel: 'users.created',
+        group: '',
+        handler: () => undefined,
+      })).rejects.toBeInstanceOf(TypeFailure)
     })
 
   })

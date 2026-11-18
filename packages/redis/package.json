@@ -1,7 +1,7 @@
 {
   "name": "@ts-foundation/redis",
   "version": "0.0.0",
-  "description": "Redis adapters for the @ts-foundation/core stores: cache, lock, rate and queue, cluster-safe",
+  "description": "Redis adapters for the @ts-foundation/core stores: cache, lock, rate, queue and bus, cluster-safe",
   "license": "MIT",
   "author": "asmleshiy",
   "repository": {
@@ -18,7 +18,8 @@
     "cache",
     "lock",
     "rate-limit",
-    "queue"
+    "queue",
+    "message-bus"
   ],
   "type": "module",
   "sideEffects": false,

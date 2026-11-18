@@ -10,12 +10,13 @@ const STANDALONE_PORT = 6379
 export type StartedRedis = {
   client: RedisClient
   stop: () => Promise<void>
+  subscriber: RedisClient
 }
 
 export type RedisTarget = [name: string, start: () => Promise<StartedRedis>]
 
-const stopping = (client: RedisClient, container: StartedTestContainer) => async (): Promise<void> => {
-  client.disconnect()
+const stopping = (container: StartedTestContainer, ...clients: RedisClient[]) => async (): Promise<void> => {
+  clients.forEach(client => client.disconnect())
   await container.stop()
 }
 
@@ -31,10 +32,12 @@ export const startRedis = async (): Promise<StartedRedis> => {
     host: container.getHost(),
     port: container.getMappedPort(STANDALONE_PORT),
   })
+  const subscriber = client.duplicate()
 
   return {
     client,
-    stop: stopping(client, container),
+    stop: stopping(container, client, subscriber),
+    subscriber,
   }
 }
 
@@ -72,9 +75,12 @@ export const startCluster = async (): Promise<StartedRedis> => {
     await new Promise(resolve => { setTimeout(resolve, 100) })
   }
 
+  const subscriber = client.duplicate()
+
   return {
     client,
-    stop: stopping(client, container),
+    stop: stopping(container, client, subscriber),
+    subscriber,
   }
 }
 
