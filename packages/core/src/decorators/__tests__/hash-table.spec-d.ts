@@ -65,6 +65,25 @@ describe('Method.HashTable', () => {
       expectTypeOf(new Target().find).toBeFunction()
     })
 
+    it('should reject a sync method with its args in a variable', () => {
+      const args = {
+        shared: 'target.find',
+        ttl_ms: 1_000,
+      }
+
+      class Target {
+
+        // @ts-expect-error args holding shared resolve to the shared overload, which needs an async method
+        @Method.HashTable(args)
+        find (): string {
+          return ''
+        }
+
+      }
+
+      expectTypeOf(new Target().find).toBeFunction()
+    })
+
     it('should require ttl_ms', () => {
       // @ts-expect-error a shared result needs an expiry
       Method.HashTable({ shared: 'target.load' })

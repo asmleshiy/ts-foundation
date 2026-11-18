@@ -4,11 +4,18 @@ import { CacheStore, LockStore, StoreKey } from '../../stores'
 
 import {
   decorate,
+  decorateFn,
   isPromiseLike,
   Method,
-  ownerOf,
+  Wrap,
 } from './decorate'
-import { OnceDecorator, SharedOnceArgs, SharedOnceDecorator } from './method.types'
+import {
+  OnceDecorator,
+  OnceFnDecorator,
+  SharedOnceArgs,
+  SharedOnceDecorator,
+  SharedOnceFnDecorator,
+} from './method.types'
 import {
   acquireLease,
   checkPositive,
@@ -155,6 +162,51 @@ const sharedOnce = (args: SharedOnceArgs, method: Method): Method => {
   }
 }
 
+const buildOnce = (args?: SharedOnceArgs): Wrap => {
+  if (isSharedOnce(args)) {
+    const shared = args
+
+    return method => sharedOnce(shared, method)
+  }
+
+  return (method, scope) => {
+    const states = new WeakMap<object, State>()
+
+    return function (this: unknown, ...params: unknown[]): unknown {
+      const owner = scope.ownerOf(this)
+      const state = states.get(owner)
+
+      if (state?.pending) return state.pending
+      if (state) return state.async ? Promise.resolve() : undefined
+
+      const result = method.apply(this, params)
+
+      if (!isPromiseLike(result)) {
+        states.set(owner, { async: false })
+
+        return undefined
+      }
+
+      const pending = Promise
+        .resolve(result)
+        .then(
+          () => { states.set(owner, { async: true }) },
+          (e: unknown) => {
+            states.delete(owner)
+            throw e
+          },
+        )
+
+      states.set(owner, {
+        async: true,
+        pending,
+      })
+
+      return pending
+    }
+  }
+}
+
 /**
  * @description Runs the method until a call succeeds, per instance (per class for a static method); later
  * calls do nothing and return `undefined`, or a resolved promise for an async method. Concurrent calls of an
@@ -186,47 +238,15 @@ const sharedOnce = (args: SharedOnceArgs, method: Method): Method => {
 export function Once (): OnceDecorator
 export function Once (args: SharedOnceArgs): SharedOnceDecorator
 export function Once (args?: SharedOnceArgs): OnceDecorator | SharedOnceDecorator {
-  if (isSharedOnce(args)) {
-    const shared = args
+  return decorate(buildOnce(args))
+}
 
-    return decorate(method => sharedOnce(shared, method))
-  }
-
-  return decorate(method => {
-    const states = new WeakMap<object, State>()
-    const detached = {}
-
-    return function (this: unknown, ...params: unknown[]): unknown {
-      const owner = ownerOf(this, detached)
-      const state = states.get(owner)
-
-      if (state?.pending) return state.pending
-      if (state) return state.async ? Promise.resolve() : undefined
-
-      const result = method.apply(this, params)
-
-      if (!isPromiseLike(result)) {
-        states.set(owner, { async: false })
-
-        return undefined
-      }
-
-      const pending = Promise
-        .resolve(result)
-        .then(
-          () => { states.set(owner, { async: true }) },
-          (e: unknown) => {
-            states.delete(owner)
-            throw e
-          },
-        )
-
-      states.set(owner, {
-        async: true,
-        pending,
-      })
-
-      return pending
-    }
-  })
+/**
+ * @description The function form of `Method.Once`: `Fn.Once(args)(fn)` returns a wrapper of `fn`'s
+ * type that owns its state.
+ */
+export function OnceFn (): OnceFnDecorator
+export function OnceFn (args: SharedOnceArgs): SharedOnceFnDecorator
+export function OnceFn (args?: SharedOnceArgs): OnceFnDecorator | SharedOnceFnDecorator {
+  return decorateFn(buildOnce(args))
 }

@@ -4,7 +4,7 @@ import { storeOf } from '../../lifecycle/lib/stores-registry'
 import { QueueEntry, QueueStore, StoreKey } from '../../stores'
 import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
-import { Method } from './decorate'
+import { Method, Scope } from './decorate'
 import { SharedBulkEmitterArgs } from './method.types'
 import {
   checkPositive,
@@ -77,7 +77,7 @@ const groupsOf = (claimed: QueueEntry[]): unknown[][] => {
  * Claims are extended every `ttl_ms / 3` while the method runs and acknowledged once it settles, resolved or
  * rejected. A store error while sending leaves the entries for a later claim.
  */
-export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Method): Method => {
+export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Method, scope: Scope): Method => {
   const {
     amount = 100,
     group_by,
@@ -87,7 +87,6 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Me
   } = args
   const size = Math.max(1, amount)
   const key: StoreKey = { name: shared }
-  const owner = {}
 
   let latest: unknown
   let pushed = 0
@@ -184,7 +183,7 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Me
 
   const track = (): void => {
     if (timer !== undefined || sending) {
-      unregister ??= registerDisposer(owner, stop)
+      unregister ??= registerDisposer(scope.unit(), stop)
 
       return
     }

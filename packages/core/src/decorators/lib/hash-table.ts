@@ -6,16 +6,92 @@ import {
   store,
   ttlOf,
 } from './cache'
-import { decorate, ownerOf } from './decorate'
+import {
+  decorate,
+  decorateFn,
+  Wrap,
+} from './decorate'
 import { keyOf } from './key'
 import {
   AnyMethod,
   AsyncMethod,
+  FnDecorator,
   HashTableArgs,
+  NotShared,
   SharedCacheArgs,
   TypedMethodDecorator,
 } from './method.types'
 import { isShared, sharedCache } from './shared-cache'
+
+const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap => {
+  if (isShared('Method.HashTable', args)) {
+    const shared = args
+
+    return method => {
+      const call = sharedCache('Method.HashTable', shared, method)
+
+      return function (this: unknown, ...params: unknown[]): unknown {
+        let id: string
+
+        try {
+          id = keyOf(params, 'shared')
+        }
+        catch (error) {
+          return Promise.reject(error)
+        }
+
+        return call({
+          id,
+          params,
+          self: this,
+        })
+      }
+    }
+  }
+
+  const { ttl_ms } = args || {}
+  const ttl = ttlOf(ttl_ms)
+
+  const sweep = (cache: Map<string, Entry>): void => {
+    if (ttl === Infinity) return
+
+    cache.forEach((entry, key) => {
+      if (!isFresh(entry, ttl)) cache.delete(key)
+    })
+  }
+
+  return (method, scope) => {
+    const caches = new WeakMap<object, Map<string, Entry>>()
+
+    const cacheOf = (owner: object): Map<string, Entry> => {
+      const known = caches.get(owner)
+
+      if (known) return known
+
+      const created = new Map<string, Entry>()
+
+      caches.set(owner, created)
+
+      return created
+    }
+
+    return function (this: unknown, ...params: unknown[]): unknown {
+      const key = keyOf(params)
+      const cache = cacheOf(scope.ownerOf(this))
+      const cached = cache.get(key)
+
+      if (cached && isFresh(cached, ttl)) return cached.value
+
+      sweep(cache)
+
+      const value = method.apply(this, params)
+
+      store(cache, key, value)
+
+      return value
+    }
+  }
+}
 
 /**
  * @description Caches the method's results by its arguments, per instance (per class for a static method).
@@ -49,75 +125,18 @@ import { isShared, sharedCache } from './shared-cache'
  * }
  * ```
  */
-export function HashTable (args?: Checkbox<HashTableArgs>): TypedMethodDecorator<AnyMethod>
+export function HashTable (args?: Checkbox<HashTableArgs> & NotShared): TypedMethodDecorator<AnyMethod>
 export function HashTable (args: SharedCacheArgs): TypedMethodDecorator<AsyncMethod>
 export function HashTable (args?: Checkbox<HashTableArgs> | SharedCacheArgs): TypedMethodDecorator<AnyMethod> {
-  if (isShared('Method.HashTable', args)) {
-    const shared = args
+  return decorate(buildHashTable(args))
+}
 
-    return decorate(method => {
-      const call = sharedCache('Method.HashTable', shared, method)
-
-      return function (this: unknown, ...params: unknown[]): unknown {
-        let id: string
-
-        try {
-          id = keyOf(params, 'shared')
-        }
-        catch (error) {
-          return Promise.reject(error)
-        }
-
-        return call({
-          id,
-          params,
-          self: this,
-        })
-      }
-    })
-  }
-
-  const { ttl_ms } = args || {}
-  const ttl = ttlOf(ttl_ms)
-
-  const sweep = (cache: Map<string, Entry>): void => {
-    if (ttl === Infinity) return
-
-    cache.forEach((entry, key) => {
-      if (!isFresh(entry, ttl)) cache.delete(key)
-    })
-  }
-
-  return decorate(method => {
-    const caches = new WeakMap<object, Map<string, Entry>>()
-    const detached = {}
-
-    const cacheOf = (owner: object): Map<string, Entry> => {
-      const known = caches.get(owner)
-
-      if (known) return known
-
-      const created = new Map<string, Entry>()
-
-      caches.set(owner, created)
-
-      return created
-    }
-
-    return function (this: unknown, ...params: unknown[]): unknown {
-      const key = keyOf(params)
-      const cache = cacheOf(ownerOf(this, detached))
-      const cached = cache.get(key)
-
-      if (cached && isFresh(cached, ttl)) return cached.value
-
-      sweep(cache)
-
-      const value = method.apply(this, params)
-
-      store(cache, key, value)
-
-      return value
-    }
-  })
+/**
+ * @description The function form of `Method.HashTable`: `Fn.HashTable(args)(fn)` returns a wrapper of `fn`'s
+ * type that owns its state.
+ */
+export function HashTableFn (args?: Checkbox<HashTableArgs> & NotShared): FnDecorator<AnyMethod>
+export function HashTableFn (args: SharedCacheArgs): FnDecorator<AsyncMethod>
+export function HashTableFn (args?: Checkbox<HashTableArgs> | SharedCacheArgs): FnDecorator<AnyMethod> {
+  return decorateFn(buildHashTable(args))
 }

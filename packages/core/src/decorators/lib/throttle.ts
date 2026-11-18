@@ -4,9 +4,14 @@ import { storeOf } from '../../lifecycle/lib/stores-registry'
 import { RateTakeResult } from '../../stores'
 import { Checkbox } from '../../types'
 
-import { decorate } from './decorate'
+import {
+  decorate,
+  decorateFn,
+  Wrap,
+} from './decorate'
 import {
   AsyncMethod,
+  FnDecorator,
   SharedThrottleArgs,
   ThrottleArgs,
   TypedMethodDecorator,
@@ -99,45 +104,7 @@ const isSharedRate = (args: object | undefined): args is SharedThrottleArgs => {
   return true
 }
 
-/**
- * @description Starts at most `limit` calls of the method in any `per_ms` window (1 second by default), and,
- * with `concurrency`, keeps at most that many running at once. The limits are shared by every instance. A
- * call over a limit waits in a queue, first in first out, and throws `OperationThrottledIssue` if it does not
- * start within `timeout_ms`; `timeout_ms: 0` throws at once. `TsFoundation.dispose()` cancels the queued calls
- * with `OperationCanceledIssue`; running calls finish.
- *
- * With `shared`, starts are counted in the `RateStore` key `{ name: shared }`, so `limit` per `per_ms` holds
- * across every instance in every process; each process must pass the same `limit` and `per_ms` for one key.
- * The queue and `concurrency` stay per process: only the call at the head of the queue asks the store, and a
- * denied call waits the `retry_in_ms` the store returns. A failing store rejects that call with
- * `StoreFailure` and the method does not run; no store registered with `TsFoundation.setup` rejects with
- * `TypeFailure`.
- *
- * @example
- *
- * ```ts
- * class Api {
- *
- *   @Method.Throttle({
- *     concurrency: 3,
- *     limit: 10,
- *     per_ms: 1_000,
- *     timeout_ms: 5_000,
- *   })
- *   async send (event: Event): Promise<void> { … }
- *
- *   @Method.Throttle({
- *     limit: 50,
- *     shared: 'api.reports',
- *   })
- *   async pull (id: string): Promise<Report> { … }
- *
- * }
- * ```
- */
-export function Throttle (args?: Checkbox<ThrottleArgs>): TypedMethodDecorator<AsyncMethod>
-export function Throttle (args: SharedThrottleArgs): TypedMethodDecorator<AsyncMethod>
-export function Throttle (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): TypedMethodDecorator<AsyncMethod> {
+const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap => {
   const shared = isSharedRate(args) ? args : undefined
   const {
     concurrency = Infinity,
@@ -146,7 +113,7 @@ export function Throttle (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): T
     timeout_ms = 500,
   } = args || {}
 
-  return decorate(method => {
+  return (method, scope) => {
     const admit = shared
       ? rateAdmission({
         limit,
@@ -159,7 +126,6 @@ export function Throttle (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): T
         per_ms,
       })
     const queue: Waiter[] = []
-    const owner = {}
 
     let running = 0
     let asking = false
@@ -183,7 +149,7 @@ export function Throttle (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): T
 
     const track = (): void => {
       if (queue.length) {
-        unregister ??= registerDisposer(owner, cancelQueue)
+        unregister ??= registerDisposer(scope.unit(), cancelQueue)
 
         return
       }
@@ -305,5 +271,57 @@ export function Throttle (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): T
         drain()
       }
     }
-  })
+  }
+}
+
+/**
+ * @description Starts at most `limit` calls of the method in any `per_ms` window (1 second by default), and,
+ * with `concurrency`, keeps at most that many running at once. The limits are shared by every instance. A
+ * call over a limit waits in a queue, first in first out, and throws `OperationThrottledIssue` if it does not
+ * start within `timeout_ms`; `timeout_ms: 0` throws at once. `TsFoundation.dispose()` cancels the queued calls
+ * with `OperationCanceledIssue`; running calls finish.
+ *
+ * With `shared`, starts are counted in the `RateStore` key `{ name: shared }`, so `limit` per `per_ms` holds
+ * across every instance in every process; each process must pass the same `limit` and `per_ms` for one key.
+ * The queue and `concurrency` stay per process: only the call at the head of the queue asks the store, and a
+ * denied call waits the `retry_in_ms` the store returns. A failing store rejects that call with
+ * `StoreFailure` and the method does not run; no store registered with `TsFoundation.setup` rejects with
+ * `TypeFailure`.
+ *
+ * @example
+ *
+ * ```ts
+ * class Api {
+ *
+ *   @Method.Throttle({
+ *     concurrency: 3,
+ *     limit: 10,
+ *     per_ms: 1_000,
+ *     timeout_ms: 5_000,
+ *   })
+ *   async send (event: Event): Promise<void> { … }
+ *
+ *   @Method.Throttle({
+ *     limit: 50,
+ *     shared: 'api.reports',
+ *   })
+ *   async pull (id: string): Promise<Report> { … }
+ *
+ * }
+ * ```
+ */
+export function Throttle (args?: Checkbox<ThrottleArgs>): TypedMethodDecorator<AsyncMethod>
+export function Throttle (args: SharedThrottleArgs): TypedMethodDecorator<AsyncMethod>
+export function Throttle (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): TypedMethodDecorator<AsyncMethod> {
+  return decorate(buildThrottle(args))
+}
+
+/**
+ * @description The function form of `Method.Throttle`: `Fn.Throttle(args)(fn)` returns a wrapper of `fn`'s
+ * type that owns its state.
+ */
+export function ThrottleFn (args?: Checkbox<ThrottleArgs>): FnDecorator<AsyncMethod>
+export function ThrottleFn (args: SharedThrottleArgs): FnDecorator<AsyncMethod>
+export function ThrottleFn (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): FnDecorator<AsyncMethod> {
+  return decorateFn(buildThrottle(args))
 }

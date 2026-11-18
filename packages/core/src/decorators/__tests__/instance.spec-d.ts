@@ -65,6 +65,25 @@ describe('Method.Instance', () => {
       expectTypeOf(new Target().client).toBeFunction()
     })
 
+    it('should reject a sync method with its args in a variable', () => {
+      const args = {
+        shared: 'target.client',
+        ttl_ms: 1_000,
+      }
+
+      class Target {
+
+        // @ts-expect-error args holding shared resolve to the shared overload, which needs an async method
+        @Method.Instance(args)
+        client (): string {
+          return ''
+        }
+
+      }
+
+      expectTypeOf(new Target().client).toBeFunction()
+    })
+
     it('should require ttl_ms', () => {
       // @ts-expect-error a shared result needs an expiry
       Method.Instance({ shared: 'target.token' })

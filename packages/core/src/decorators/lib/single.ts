@@ -1,14 +1,21 @@
 import { OperationAbortedIssue, TypeFailure } from '../../exceptions'
 import { Checkbox } from '../../types'
 
-import { decorate, isPromiseLike, ownerOf } from './decorate'
+import {
+  decorate,
+  decorateFn,
+  isPromiseLike,
+  Wrap,
+} from './decorate'
 import {
   AsyncMethod,
+  FnDecorator,
   SharedSingleArgs,
   SharedSingleErrorArgs,
   SingleArgs,
   SingleDecorator,
   SingleErrorArgs,
+  SingleFnDecorator,
   TypedMethodDecorator,
 } from './method.types'
 import {
@@ -19,6 +26,77 @@ import {
 } from './shared-lock'
 
 const DECORATOR = 'Method.Single'
+
+const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSingleErrorArgs): Wrap => {
+  const { error } = args || {}
+
+  const skip = (): undefined => {
+    if (error) throw new OperationAbortedIssue()
+
+    return undefined
+  }
+
+  if (isSharedLock(DECORATOR, args)) {
+    const { shared, ttl_ms = DEFAULT_LEASE_MS } = args
+
+    return method => {
+      let running = false
+
+      return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
+        if (running) return skip()
+
+        running = true
+
+        try {
+          const lease = await acquireLease({
+            decorator: DECORATOR,
+            method: method.name,
+            shared,
+            store: lockStoreOf(DECORATOR, shared),
+            ttl_ms,
+          })
+
+          if (!lease) return skip()
+
+          try {
+            const result = method.apply(this, params)
+
+            if (!isPromiseLike(result)) {
+              throw new TypeFailure({ message: `${ DECORATOR }({ shared }) needs a method that returns a promise` })
+            }
+
+            return await result
+          }
+          finally {
+            await lease.release()
+          }
+        }
+        finally {
+          running = false
+        }
+      }
+    }
+  }
+
+  return (method, scope) => {
+    const running = new WeakSet<object>()
+
+    return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
+      const owner = scope.ownerOf(this)
+
+      if (running.has(owner)) return skip()
+
+      running.add(owner)
+
+      try {
+        return await method.apply(this, params)
+      }
+      finally {
+        running.delete(owner)
+      }
+    }
+  }
+}
 
 /**
  * @description Runs one call of the method at a time, per instance. A call made while another runs on the
@@ -60,73 +138,19 @@ export function Single (args: SharedSingleArgs): SingleDecorator
 export function Single (
   args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSingleErrorArgs,
 ): SingleDecorator | TypedMethodDecorator<AsyncMethod> {
-  const { error } = args || {}
+  return decorate(buildSingle(args))
+}
 
-  const skip = (): undefined => {
-    if (error) throw new OperationAbortedIssue()
-
-    return undefined
-  }
-
-  if (isSharedLock(DECORATOR, args)) {
-    const { shared, ttl_ms = DEFAULT_LEASE_MS } = args
-
-    return decorate(method => {
-      let running = false
-
-      return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
-        if (running) return skip()
-
-        running = true
-
-        try {
-          const lease = await acquireLease({
-            decorator: DECORATOR,
-            method: method.name,
-            shared,
-            store: lockStoreOf(DECORATOR, shared),
-            ttl_ms,
-          })
-
-          if (!lease) return skip()
-
-          try {
-            const result = method.apply(this, params)
-
-            if (!isPromiseLike(result)) {
-              throw new TypeFailure({ message: `${ DECORATOR }({ shared }) needs a method that returns a promise` })
-            }
-
-            return await result
-          }
-          finally {
-            await lease.release()
-          }
-        }
-        finally {
-          running = false
-        }
-      }
-    })
-  }
-
-  return decorate(method => {
-    const running = new WeakSet<object>()
-    const detached = {}
-
-    return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
-      const owner = ownerOf(this, detached)
-
-      if (running.has(owner)) return skip()
-
-      running.add(owner)
-
-      try {
-        return await method.apply(this, params)
-      }
-      finally {
-        running.delete(owner)
-      }
-    }
-  })
+/**
+ * @description The function form of `Method.Single`: `Fn.Single(args)(fn)` returns a wrapper of `fn`'s
+ * type that owns its state.
+ */
+export function SingleFn (args: SingleErrorArgs): FnDecorator<AsyncMethod>
+export function SingleFn (args?: Checkbox<SingleArgs>): SingleFnDecorator
+export function SingleFn (args: SharedSingleErrorArgs): FnDecorator<AsyncMethod>
+export function SingleFn (args: SharedSingleArgs): SingleFnDecorator
+export function SingleFn (
+  args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSingleErrorArgs,
+): SingleFnDecorator | FnDecorator<AsyncMethod> {
+  return decorateFn(buildSingle(args))
 }

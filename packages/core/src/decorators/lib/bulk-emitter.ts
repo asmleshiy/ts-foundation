@@ -1,8 +1,17 @@
 import { registerDisposer } from '../../lifecycle/lib/registry'
 import { Checkbox } from '../../types'
 
-import { decorate, ownerOf } from './decorate'
-import { BulkEmitterArgs, BulkEmitterDecorator, SharedBulkEmitterArgs } from './method.types'
+import {
+  decorate,
+  decorateFn,
+  Wrap,
+} from './decorate'
+import {
+  BulkEmitterArgs,
+  BulkEmitterDecorator,
+  BulkEmitterFnDecorator,
+  SharedBulkEmitterArgs,
+} from './method.types'
 import { isSharedBulk, sharedBulkEmitter } from './shared-bulk-emitter'
 
 type Batch = {
@@ -16,62 +25,11 @@ type Batch = {
 
 const ALL_ENTRIES: unique symbol = Symbol('all-entries')
 
-/**
- * @description Collects the entries of every call into batches and calls the method once per batch: when a
- * batch reaches `amount` entries, or `per_ms` after its first entry. With `group_by`, each key gets its own
- * batches; without it, all entries share one. State is per instance (per class for a static method). A call
- * resolves once every batch holding its entries is sent, and rejects with the error of a batch that failed.
- * `TsFoundation.dispose()` (or `dispose(instance)`) sends the open batches at once; entries still buffered when
- * the process exits without it are lost.
- *
- * With `shared`, entries go to the `QueueStore` registered with `TsFoundation.setup`, under `{ name: shared }`,
- * so they survive any exit and every process sends batches of them. A call resolves once its entries are
- * pushed; a push that fails rejects with `StoreFailure`, entries JSON cannot encode or no store registered
- * reject with `TypeFailure`. A process sends `per_ms` after its first push since its last send, or at once when
- * its pushes reach `amount`; a send claims up to `amount` entries pushed by any process, entries of a dead
- * process included, and sends them in batches per group. The claim lasts `ttl_ms` (30 s by default) and is
- * extended while the method runs. Entries are removed once the method settles: a rejection is neither
- * reported nor retried, so stack `Method.TryCatch` and `Method.Retry` under `BulkEmitter`. Delivery is at
- * least once (a process that dies mid-send, or a failed acknowledgement, lets the batch be sent again) and
- * unordered across processes, so the method must accept a repeated entry. The method is called with the
- * instance of the latest call in the process. Leftovers wait for the next send of any process.
- * `TsFoundation.dispose()` stops the timers and waits for a send in flight; queued entries stay.
- *
- * @example
- *
- * ```ts
- * class Analytics {
- *
- *   @Method.BulkEmitter<Event>({
- *     amount: 100,
- *     group_by: event => event.app_id,
- *     per_ms: 1_000,
- *   })
- *   async send (events: Event[]): Promise<void> { … }
- *
- *   @Method.BulkEmitter<Event>({
- *     amount: 500,
- *     shared: 'analytics.events',
- *   })
- *   @Method.TryCatch({
- *     entry: (events: Event[]) => ({ count: events.length }),
- *     logging: true,
- *   })
- *   @Method.Retry({ count: 3 })
- *   async store (events: Event[]): Promise<void> { … }
- *
- * }
- * ```
- */
-export function BulkEmitter<T = never> (args?: Checkbox<BulkEmitterArgs<T>>): BulkEmitterDecorator<T>
-export function BulkEmitter<T = never> (args: SharedBulkEmitterArgs<T>): BulkEmitterDecorator<T>
-export function BulkEmitter<T = never> (
-  args?: Checkbox<BulkEmitterArgs<T>> | SharedBulkEmitterArgs<T>,
-): BulkEmitterDecorator<T> {
+const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | SharedBulkEmitterArgs<T>): Wrap => {
   if (isSharedBulk<T>(args)) {
     const shared = args
 
-    return decorate(method => sharedBulkEmitter(shared, method))
+    return (method, scope) => sharedBulkEmitter(shared, method, scope)
   }
 
   const {
@@ -82,9 +40,8 @@ export function BulkEmitter<T = never> (
 
   const size = Math.max(1, amount)
 
-  return decorate(method => {
+  return (method, scope) => {
     const groups = new WeakMap<object, Map<PropertyKey, Batch>>()
-    const detached = {}
 
     const batchesOf = (owner: object): Map<PropertyKey, Batch> => {
       const known = groups.get(owner)
@@ -145,7 +102,7 @@ export function BulkEmitter<T = never> (
 
     return async function (this: unknown, ...params: unknown[]): Promise<void> {
       const [entries] = params as [T[]]
-      const owner = ownerOf(this, detached)
+      const owner = scope.ownerOf(this)
       const batches = batchesOf(owner)
       const touched = new Set<Batch>()
 
@@ -161,5 +118,72 @@ export function BulkEmitter<T = never> (
 
       await Promise.all([...touched].map(({ done }) => done))
     }
-  })
+  }
+}
+
+/**
+ * @description Collects the entries of every call into batches and calls the method once per batch: when a
+ * batch reaches `amount` entries, or `per_ms` after its first entry. With `group_by`, each key gets its own
+ * batches; without it, all entries share one. State is per instance (per class for a static method). A call
+ * resolves once every batch holding its entries is sent, and rejects with the error of a batch that failed.
+ * `TsFoundation.dispose()` (or `dispose(instance)`) sends the open batches at once; entries still buffered when
+ * the process exits without it are lost.
+ *
+ * With `shared`, entries go to the `QueueStore` registered with `TsFoundation.setup`, under `{ name: shared }`,
+ * so they survive any exit and every process sends batches of them. A call resolves once its entries are
+ * pushed; a push that fails rejects with `StoreFailure`, entries JSON cannot encode or no store registered
+ * reject with `TypeFailure`. A process sends `per_ms` after its first push since its last send, or at once when
+ * its pushes reach `amount`; a send claims up to `amount` entries pushed by any process, entries of a dead
+ * process included, and sends them in batches per group. The claim lasts `ttl_ms` (30 s by default) and is
+ * extended while the method runs. Entries are removed once the method settles: a rejection is neither
+ * reported nor retried, so stack `Method.TryCatch` and `Method.Retry` under `BulkEmitter`. Delivery is at
+ * least once (a process that dies mid-send, or a failed acknowledgement, lets the batch be sent again) and
+ * unordered across processes, so the method must accept a repeated entry. The method is called with the
+ * instance of the latest call in the process. Leftovers wait for the next send of any process.
+ * `TsFoundation.dispose()` stops the timers and waits for a send in flight; queued entries stay.
+ *
+ * @example
+ *
+ * ```ts
+ * class Analytics {
+ *
+ *   @Method.BulkEmitter<Event>({
+ *     amount: 100,
+ *     group_by: event => event.app_id,
+ *     per_ms: 1_000,
+ *   })
+ *   async send (events: Event[]): Promise<void> { … }
+ *
+ *   @Method.BulkEmitter<Event>({
+ *     amount: 500,
+ *     shared: 'analytics.events',
+ *   })
+ *   @Method.TryCatch({
+ *     entry: (events: Event[]) => ({ count: events.length }),
+ *     logging: true,
+ *   })
+ *   @Method.Retry({ count: 3 })
+ *   async store (events: Event[]): Promise<void> { … }
+ *
+ * }
+ * ```
+ */
+export function BulkEmitter<T = never> (args?: Checkbox<BulkEmitterArgs<T>>): BulkEmitterDecorator<T>
+export function BulkEmitter<T = never> (args: SharedBulkEmitterArgs<T>): BulkEmitterDecorator<T>
+export function BulkEmitter<T = never> (
+  args?: Checkbox<BulkEmitterArgs<T>> | SharedBulkEmitterArgs<T>,
+): BulkEmitterDecorator<T> {
+  return decorate(buildBulkEmitter(args))
+}
+
+/**
+ * @description The function form of `Method.BulkEmitter`: `Fn.BulkEmitter(args)(fn)` returns a wrapper of `fn`'s
+ * type that owns its state.
+ */
+export function BulkEmitterFn<T = never> (args?: Checkbox<BulkEmitterArgs<T>>): BulkEmitterFnDecorator<T>
+export function BulkEmitterFn<T = never> (args: SharedBulkEmitterArgs<T>): BulkEmitterFnDecorator<T>
+export function BulkEmitterFn<T = never> (
+  args?: Checkbox<BulkEmitterArgs<T>> | SharedBulkEmitterArgs<T>,
+): BulkEmitterFnDecorator<T> {
+  return decorateFn(buildBulkEmitter(args))
 }

@@ -121,6 +121,14 @@ export type RetryFilter =
   | { if?: never, where?: never, where_not?: readonly ErrorClass[] }
   | { if?: (e: unknown) => boolean, where?: never, where_not?: never }
 
+/**
+ * @description Keeps local-mode args from taking `shared`, so args holding it, even through a variable, resolve to
+ * the shared overload and its checks.
+ */
+export type NotShared = {
+  shared?: never
+}
+
 export type InstanceArgs = {
   ttl_ms: number
 }
@@ -256,3 +264,35 @@ export interface TryCatchDecorator<P extends unknown[], T> {
   ): TypedPropertyDescriptor<F>
   <This, F extends AnyMethod>(method: F & Catchable<F, P, T>, context: ClassMethodDecoratorContext<This, F>): F
 }
+
+/**
+ * @description A function wrapper (`Fn`): `M` is the kind of function it accepts; the wrapper has the function's
+ * type.
+ */
+export type FnDecorator<M extends (...args: any[]) => unknown> = <F extends M>(fn: F) => F
+
+/**
+ * @description `Fn.Single()` without `error: true`: the function's promise must be able to resolve to
+ * `undefined`.
+ */
+export type SingleFnDecorator = <F extends AsyncMethod>(fn: F & Skippable<F>) => F
+
+/**
+ * @description `Fn.Once()`: the function must return `void` or `Promise<void>`.
+ */
+export type OnceFnDecorator = <F extends AnyMethod>(fn: F & VoidResult<F>) => F
+
+/**
+ * @description `Fn.Once({ shared })`: the function must be async and return `Promise<void>`.
+ */
+export type SharedOnceFnDecorator = <F extends AsyncMethod>(fn: F & VoidResult<F>) => F
+
+/**
+ * @description `Fn.BulkEmitter()`: the function takes the entries array and returns `Promise<void>`.
+ */
+export type BulkEmitterFnDecorator<T> = <F extends BulkMethod<T>>(fn: F & VoidResult<F>) => F
+
+/**
+ * @description `Fn.TryCatch()`: `entry` takes the function's arguments and `resolve` returns its result type.
+ */
+export type TryCatchFnDecorator<P extends unknown[], T> = <F extends AnyMethod>(fn: F & Catchable<F, P, T>) => F

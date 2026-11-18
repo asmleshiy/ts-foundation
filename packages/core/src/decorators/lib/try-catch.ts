@@ -8,8 +8,17 @@ import {
 import { loggerOf } from '../../lifecycle/lib/logger-registry'
 import { isCanceled, messageOf } from '../../operators/lib/caught'
 
-import { decorate, isPromiseLike } from './decorate'
-import { TryCatchArgs, TryCatchDecorator } from './method.types'
+import {
+  decorate,
+  decorateFn,
+  isPromiseLike,
+  Wrap,
+} from './decorate'
+import {
+  TryCatchArgs,
+  TryCatchDecorator,
+  TryCatchFnDecorator,
+} from './method.types'
 
 const DECORATOR = 'Method.TryCatch'
 
@@ -107,46 +116,7 @@ const checkArgs = (args: UncheckedArgs): void => {
   }
 }
 
-/**
- * @description Catches what the method throws, or what its promise rejects with. An issue of the library is
- * kept as thrown; anything else becomes a `FailureInstance` with its message, the class and method names as
- * `sender` and `method`, `entry`'s result as `args` and the caught value as `cause`. With `logging: true`, the
- * issue is reported to the logger registered with `TsFoundation.setup` (none registered reports nothing; a
- * throwing logger is ignored), once across nested or stacked `TryCatch` decorators and never for a canceled
- * operation. `entry` picks what of the arguments goes into the report and runs only on an error. With `resolve`,
- * the issue becomes the call's result (or `resolve` throws its own); without it, the issue is thrown.
- *
- * A decorator stacked above `TryCatch` sees the issue, not the original error: match the original with
- * `Retry({ if: e => isFailure(e) && e.cause instanceof VendorError })`.
- *
- * @example
- *
- * ```ts
- * class Analytics {
- *
- *   @Method.BulkEmitter<Event>({
- *     amount: 100,
- *     shared: 'analytics.events',
- *   })
- *   @Method.TryCatch({
- *     entry: (events: Event[]) => ({ count: events.length }),
- *     logging: true,
- *   })
- *   @Method.Retry({ count: 3 })
- *   async send (events: Event[]): Promise<void> { … }
- *
- *   @Method.TryCatch({
- *     logging: true,
- *     resolve: () => undefined,
- *   })
- *   async profile (id: string): Promise<Profile | undefined> { … }
- *
- * }
- * ```
- */
-export function TryCatch<P extends unknown[] = unknown[], T = never> (
-  args?: TryCatchArgs<P, T>,
-): TryCatchDecorator<P, T> {
+const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCatchArgs<P, T>): Wrap => {
   checkArgs(args || {})
 
   const { entry, logging, resolve } = args || {}
@@ -187,7 +157,7 @@ export function TryCatch<P extends unknown[] = unknown[], T = never> (
     throw issue
   }
 
-  return decorate(method => function (this: unknown, ...params: unknown[]): unknown {
+  return method => function (this: unknown, ...params: unknown[]): unknown {
     const fail = (caught: unknown): unknown => handle({
       caught,
       method: method.name,
@@ -207,5 +177,58 @@ export function TryCatch<P extends unknown[] = unknown[], T = never> (
     if (isPromiseLike(result)) return Promise.resolve(result).catch(fail)
 
     return result
-  })
+  }
+}
+
+/**
+ * @description Catches what the method throws, or what its promise rejects with. An issue of the library is
+ * kept as thrown; anything else becomes a `FailureInstance` with its message, the class and method names as
+ * `sender` and `method`, `entry`'s result as `args` and the caught value as `cause`. With `logging: true`, the
+ * issue is reported to the logger registered with `TsFoundation.setup` (none registered reports nothing; a
+ * throwing logger is ignored), once across nested or stacked `TryCatch` decorators and never for a canceled
+ * operation. `entry` picks what of the arguments goes into the report and runs only on an error. With `resolve`,
+ * the issue becomes the call's result (or `resolve` throws its own); without it, the issue is thrown.
+ *
+ * A decorator stacked above `TryCatch` sees the issue, not the original error: match the original with
+ * `Retry({ if: e => isFailure(e) && e.cause instanceof VendorError })`.
+ *
+ * @example
+ *
+ * ```ts
+ * class Analytics {
+ *
+ *   @Method.BulkEmitter<Event>({
+ *     amount: 100,
+ *     shared: 'analytics.events',
+ *   })
+ *   @Method.TryCatch({
+ *     entry: (events: Event[]) => ({ count: events.length }),
+ *     logging: true,
+ *   })
+ *   @Method.Retry({ count: 3 })
+ *   async send (events: Event[]): Promise<void> { … }
+ *
+ *   @Method.TryCatch({
+ *     logging: true,
+ *     resolve: () => undefined,
+ *   })
+ *   async profile (id: string): Promise<Profile | undefined> { … }
+ *
+ * }
+ * ```
+ */
+export function TryCatch<P extends unknown[] = unknown[], T = never> (
+  args?: TryCatchArgs<P, T>,
+): TryCatchDecorator<P, T> {
+  return decorate(buildTryCatch(args))
+}
+
+/**
+ * @description The function form of `Method.TryCatch`: `Fn.TryCatch(args)(fn)` returns a wrapper of `fn`'s
+ * type that owns its state.
+ */
+export function TryCatchFn<P extends unknown[] = unknown[], T = never> (
+  args?: TryCatchArgs<P, T>,
+): TryCatchFnDecorator<P, T> {
+  return decorateFn(buildTryCatch(args))
 }

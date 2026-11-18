@@ -3,10 +3,15 @@ import { isCanceled } from '../../operators/lib/caught'
 import { Checkbox } from '../../types'
 import { sleep } from '../../utils'
 
-import { decorate } from './decorate'
+import {
+  decorate,
+  decorateFn,
+  Wrap,
+} from './decorate'
 import {
   AsyncMethod,
   ErrorClass,
+  FnDecorator,
   RetryArgs,
   RetryFilter,
   TypedMethodDecorator,
@@ -14,29 +19,7 @@ import {
 
 const isOneOf = (classes: readonly ErrorClass[], e: unknown): boolean => classes.some(Class => e instanceof Class)
 
-/**
- * @description Calls the method again after a failure, up to `count` retries (`count + 1` attempts), waiting
- * `delay_ms` between attempts, and rethrows the last error. With `exponential`, the wait doubles on each retry
- * with full jitter, capped by `max_delay_ms`. `where` retries only errors of the listed classes, `where_not`
- * all but them; `if` the errors the predicate accepts. At most one filter is set. A cancel
- * (`OperationCanceledIssue`) is never retried.
- *
- * @example
- *
- * ```ts
- * class Api {
- *
- *   @Method.Retry({
- *     count: 3,
- *     delay_ms: 500,
- *     where_not: [Http404NotFoundFailure],
- *   })
- *   async fetch (): Promise<Data> { … }
- *
- * }
- * ```
- */
-export function Retry (args?: Checkbox<RetryArgs> & RetryFilter): TypedMethodDecorator<AsyncMethod> {
+const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
   const {
     count = 3,
     delay_ms = 1_000,
@@ -72,7 +55,7 @@ export function Retry (args?: Checkbox<RetryArgs> & RetryFilter): TypedMethodDec
     return Math.round(Math.random() * Math.min(base * growth, cap))
   }
 
-  return decorate(method => async function (this: unknown, ...params: unknown[]): Promise<unknown> {
+  return method => async function (this: unknown, ...params: unknown[]): Promise<unknown> {
     for (let retry = 0; ; retry++) {
       try {
         return await method.apply(this, params)
@@ -83,5 +66,39 @@ export function Retry (args?: Checkbox<RetryArgs> & RetryFilter): TypedMethodDec
         await sleep(delayOf(retry))
       }
     }
-  })
+  }
+}
+
+/**
+ * @description Calls the method again after a failure, up to `count` retries (`count + 1` attempts), waiting
+ * `delay_ms` between attempts, and rethrows the last error. With `exponential`, the wait doubles on each retry
+ * with full jitter, capped by `max_delay_ms`. `where` retries only errors of the listed classes, `where_not`
+ * all but them; `if` the errors the predicate accepts. At most one filter is set. A cancel
+ * (`OperationCanceledIssue`) is never retried.
+ *
+ * @example
+ *
+ * ```ts
+ * class Api {
+ *
+ *   @Method.Retry({
+ *     count: 3,
+ *     delay_ms: 500,
+ *     where_not: [Http404NotFoundFailure],
+ *   })
+ *   async fetch (): Promise<Data> { … }
+ *
+ * }
+ * ```
+ */
+export function Retry (args?: Checkbox<RetryArgs> & RetryFilter): TypedMethodDecorator<AsyncMethod> {
+  return decorate(buildRetry(args))
+}
+
+/**
+ * @description The function form of `Method.Retry`: `Fn.Retry(args)(fn)` returns a wrapper of `fn`'s
+ * type that owns its state.
+ */
+export function RetryFn (args?: Checkbox<RetryArgs> & RetryFilter): FnDecorator<AsyncMethod> {
+  return decorateFn(buildRetry(args))
 }

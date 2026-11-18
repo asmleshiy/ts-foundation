@@ -6,15 +6,58 @@ import {
   store,
   ttlOf,
 } from './cache'
-import { decorate, ownerOf } from './decorate'
+import {
+  decorate,
+  decorateFn,
+  Wrap,
+} from './decorate'
 import {
   AnyMethod,
   AsyncMethod,
+  FnDecorator,
   InstanceArgs,
+  NotShared,
   SharedCacheArgs,
   TypedMethodDecorator,
 } from './method.types'
 import { isShared, sharedCache } from './shared-cache'
+
+const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap => {
+  if (isShared('Method.Instance', args)) {
+    const shared = args
+
+    return method => {
+      const call = sharedCache('Method.Instance', shared, method)
+
+      return function (this: unknown, ...params: unknown[]): unknown {
+        return call({
+          params,
+          self: this,
+        })
+      }
+    }
+  }
+
+  const { ttl_ms } = args || {}
+  const ttl = ttlOf(ttl_ms)
+
+  return (method, scope) => {
+    const cache = new WeakMap<object, Entry>()
+
+    return function (this: unknown, ...params: unknown[]): unknown {
+      const owner = scope.ownerOf(this)
+      const cached = cache.get(owner)
+
+      if (cached && isFresh(cached, ttl)) return cached.value
+
+      const value = method.apply(this, params)
+
+      store(cache, owner, value)
+
+      return value
+    }
+  }
+}
 
 /**
  * @description Caches the method's first result per instance (per class for a static method) and returns it
@@ -48,42 +91,18 @@ import { isShared, sharedCache } from './shared-cache'
  * }
  * ```
  */
-export function Instance (args?: Checkbox<InstanceArgs>): TypedMethodDecorator<AnyMethod>
+export function Instance (args?: Checkbox<InstanceArgs> & NotShared): TypedMethodDecorator<AnyMethod>
 export function Instance (args: SharedCacheArgs): TypedMethodDecorator<AsyncMethod>
 export function Instance (args?: Checkbox<InstanceArgs> | SharedCacheArgs): TypedMethodDecorator<AnyMethod> {
-  if (isShared('Method.Instance', args)) {
-    const shared = args
+  return decorate(buildInstance(args))
+}
 
-    return decorate(method => {
-      const call = sharedCache('Method.Instance', shared, method)
-
-      return function (this: unknown, ...params: unknown[]): unknown {
-        return call({
-          params,
-          self: this,
-        })
-      }
-    })
-  }
-
-  const { ttl_ms } = args || {}
-  const ttl = ttlOf(ttl_ms)
-
-  return decorate(method => {
-    const cache = new WeakMap<object, Entry>()
-    const detached = {}
-
-    return function (this: unknown, ...params: unknown[]): unknown {
-      const owner = ownerOf(this, detached)
-      const cached = cache.get(owner)
-
-      if (cached && isFresh(cached, ttl)) return cached.value
-
-      const value = method.apply(this, params)
-
-      store(cache, owner, value)
-
-      return value
-    }
-  })
+/**
+ * @description The function form of `Method.Instance`: `Fn.Instance(args)(fn)` returns a wrapper of `fn`'s
+ * type that owns its state.
+ */
+export function InstanceFn (args?: Checkbox<InstanceArgs> & NotShared): FnDecorator<AnyMethod>
+export function InstanceFn (args: SharedCacheArgs): FnDecorator<AsyncMethod>
+export function InstanceFn (args?: Checkbox<InstanceArgs> | SharedCacheArgs): FnDecorator<AnyMethod> {
+  return decorateFn(buildInstance(args))
 }
