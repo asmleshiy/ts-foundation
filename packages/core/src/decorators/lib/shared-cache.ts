@@ -3,6 +3,12 @@ import { storeOf } from '../../lifecycle/lib/stores-registry'
 import { CacheStore, StoreKey } from '../../stores'
 import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
+import {
+  abortedCall,
+  followPromise,
+  prepareRun,
+  trackRun,
+} from './abort'
 import { isPromiseLike, Method } from './decorate'
 import { SharedCacheArgs } from './method.types'
 import { checkSharedKey } from './shared-lock'
@@ -101,17 +107,26 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Me
   }
 
   return call => {
+    const aborted = abortedCall(call.params)
+
+    if (aborted) return aborted
+
     const flight = call.id ?? ''
     const known = pending.get(flight)
 
-    if (known) return known
+    if (known) return followPromise(known, call.params)
 
-    const promise = resolve(call)
+    const prepared = prepareRun(call.params)
+    const promise = resolve({
+      ...call,
+      params: prepared.params,
+    })
     const settle = (): void => { pending.delete(flight) }
 
+    trackRun(promise, prepared.run)
     pending.set(flight, promise)
     promise.then(settle, settle)
 
-    return promise
+    return followPromise(promise, call.params)
   }
 }

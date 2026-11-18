@@ -1,8 +1,12 @@
 import { TypeFailure } from '../../exceptions'
 import { isCanceled } from '../../operators/lib/caught'
 import { Checkbox } from '../../types'
-import { sleep } from '../../utils'
 
+import {
+  abortableSleep,
+  checkSignal,
+  signalOf,
+} from './abort'
 import {
   decorate,
   decorateFn,
@@ -56,14 +60,20 @@ const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
   }
 
   return method => async function (this: unknown, ...params: unknown[]): Promise<unknown> {
+    const signal = signalOf(params)
+
+    checkSignal(signal)
+
     for (let retry = 0; ; retry++) {
       try {
         return await method.apply(this, params)
       }
       catch (e: unknown) {
+        checkSignal(signal)
+
         if (retry >= retries || !isRetried(e)) throw e
 
-        await sleep(delayOf(retry))
+        await abortableSleep(delayOf(retry), signal)
       }
     }
   }

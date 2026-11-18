@@ -1,6 +1,13 @@
 import { Checkbox } from '../../types'
 
 import {
+  abortedCall,
+  follow,
+  prepareRun,
+  trackRun,
+  withoutSignal,
+} from './abort'
+import {
   Entry,
   isFresh,
   store,
@@ -34,7 +41,7 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
         let id: string
 
         try {
-          id = keyOf(params, 'shared')
+          id = keyOf(withoutSignal(params), 'shared')
         }
         catch (error) {
           return Promise.reject(error)
@@ -76,19 +83,25 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
     }
 
     return function (this: unknown, ...params: unknown[]): unknown {
-      const key = keyOf(params)
+      const aborted = abortedCall(params)
+
+      if (aborted) return aborted
+
+      const key = keyOf(withoutSignal(params))
       const cache = cacheOf(scope.ownerOf(this))
       const cached = cache.get(key)
 
-      if (cached && isFresh(cached, ttl)) return cached.value
+      if (cached && isFresh(cached, ttl)) return follow(cached.value, params)
 
       sweep(cache)
 
-      const value = method.apply(this, params)
+      const prepared = prepareRun(params)
+      const value = method.apply(this, prepared.params)
 
+      trackRun(value, prepared.run)
       store(cache, key, value)
 
-      return value
+      return follow(value, params)
     }
   }
 }

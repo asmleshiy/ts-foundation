@@ -23,6 +23,13 @@ type MethodDecorators = {
 /**
  * @description Method decorators. Each one works with `experimentalDecorators` and with standard
  * decorators.
+ *
+ * A call is canceled by an `AbortSignal` among its arguments, bare or as `{ signal }`: once it aborts, the call
+ * rejects with `OperationCanceledIssue` (the signal's `reason` as `cause`) instead of waiting in a `Throttle`
+ * queue, a `Delay`, a `Retry` backoff or a run shared with other callers (`Instance`, `HashTable`, `Once`), and a
+ * signal aborted before the call rejects without running the method. The method still receives its arguments,
+ * signal included. A shared run gets a signal of its own, aborted only once every caller waiting on it has
+ * aborted; `HashTable` keys the arguments without the signal. `TryCatch` ignores signals.
  */
 export const Method: Readonly<MethodDecorators> = Object.freeze({
   BulkEmitter,

@@ -4,6 +4,7 @@ import { storeOf } from '../../lifecycle/lib/stores-registry'
 import { QueueEntry, QueueStore, StoreKey } from '../../stores'
 import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
+import { checkSignal, signalOf } from './abort'
 import { Method, Scope } from './decorate'
 import { SharedBulkEmitterArgs } from './method.types'
 import {
@@ -230,6 +231,8 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Me
   }
 
   return async function (this: unknown, ...params: unknown[]): Promise<void> {
+    checkSignal(signalOf(params))
+
     const [entries] = params as [T[]]
     const values = entries
       .map(entry => encodeValue({

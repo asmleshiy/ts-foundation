@@ -4,6 +4,7 @@ import { storeOf } from '../../lifecycle/lib/stores-registry'
 import { RateTakeResult } from '../../stores'
 import { Checkbox } from '../../types'
 
+import { canceledBy, signalOf } from './abort'
 import {
   decorate,
   decorateFn,
@@ -236,32 +237,53 @@ const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap
       track()
     }
 
-    const acquire = (): Promise<void> => new Promise((resolve, reject) => {
+    const acquire = (signal: AbortSignal | undefined): Promise<void> => new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(canceledBy(signal))
+
+        return
+      }
+
       if (timeout_ms <= 0 && (queue.length || running >= concurrency)) {
         reject(new OperationThrottledIssue())
 
         return
       }
 
+      const abort = (): void => {
+        if (!signal || !leave(waiter)) return
+
+        track()
+        reject(canceledBy(signal))
+      }
+      const stop = (): void => signal?.removeEventListener('abort', abort)
       const waiter: Waiter = {
-        cancel: reject,
-        start: resolve,
+        cancel: e => {
+          stop()
+          reject(e)
+        },
+        start: () => {
+          stop()
+          resolve()
+        },
       }
 
       if (timeout_ms > 0) {
         waiter.timer = setTimeout(() => {
+          stop()
           leave(waiter)
           track()
           reject(new OperationThrottledIssue())
         }, timeout_ms)
       }
 
+      signal?.addEventListener('abort', abort, { once: true })
       queue.push(waiter)
       drain()
     })
 
     return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
-      await acquire()
+      await acquire(signalOf(params))
 
       try {
         return await method.apply(this, params)

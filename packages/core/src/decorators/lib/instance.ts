@@ -1,6 +1,12 @@
 import { Checkbox } from '../../types'
 
 import {
+  abortedCall,
+  follow,
+  prepareRun,
+  trackRun,
+} from './abort'
+import {
   Entry,
   isFresh,
   store,
@@ -45,16 +51,22 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
     const cache = new WeakMap<object, Entry>()
 
     return function (this: unknown, ...params: unknown[]): unknown {
+      const aborted = abortedCall(params)
+
+      if (aborted) return aborted
+
       const owner = scope.ownerOf(this)
       const cached = cache.get(owner)
 
-      if (cached && isFresh(cached, ttl)) return cached.value
+      if (cached && isFresh(cached, ttl)) return follow(cached.value, params)
 
-      const value = method.apply(this, params)
+      const prepared = prepareRun(params)
+      const value = method.apply(this, prepared.params)
 
+      trackRun(value, prepared.run)
       store(cache, owner, value)
 
-      return value
+      return follow(value, params)
     }
   }
 }

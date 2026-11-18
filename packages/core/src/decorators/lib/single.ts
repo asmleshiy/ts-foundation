@@ -1,6 +1,7 @@
 import { OperationAbortedIssue, TypeFailure } from '../../exceptions'
 import { Checkbox } from '../../types'
 
+import { checkSignal, signalOf } from './abort'
 import {
   decorate,
   decorateFn,
@@ -43,6 +44,8 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
       let running = false
 
       return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
+        checkSignal(signalOf(params))
+
         if (running) return skip()
 
         running = true
@@ -82,6 +85,8 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
     const running = new WeakSet<object>()
 
     return async function (this: unknown, ...params: unknown[]): Promise<unknown> {
+      checkSignal(signalOf(params))
+
       const owner = scope.ownerOf(this)
 
       if (running.has(owner)) return skip()

@@ -1,6 +1,7 @@
 import { registerDisposer } from '../../lifecycle/lib/registry'
 import { Checkbox } from '../../types'
 
+import { checkSignal, signalOf } from './abort'
 import {
   decorate,
   decorateFn,
@@ -101,6 +102,8 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
     }
 
     return async function (this: unknown, ...params: unknown[]): Promise<void> {
+      checkSignal(signalOf(params))
+
       const [entries] = params as [T[]]
       const owner = scope.ownerOf(this)
       const batches = batchesOf(owner)

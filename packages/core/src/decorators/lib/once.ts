@@ -3,6 +3,14 @@ import { storeOf } from '../../lifecycle/lib/stores-registry'
 import { CacheStore, LockStore, StoreKey } from '../../stores'
 
 import {
+  abortableSleep,
+  abortedCall,
+  followPromise,
+  prepareRun,
+  signalOf,
+  trackRun,
+} from './abort'
+import {
   decorate,
   decorateFn,
   isPromiseLike,
@@ -64,8 +72,6 @@ const storesOf = (shared: string): Stores => {
     lock,
   }
 }
-
-const pause = (ms: number): Promise<void> => new Promise(resolve => { setTimeout(resolve, ms) })
 
 const sharedOnce = (args: SharedOnceArgs, method: Method): Method => {
   const { done_ttl_ms, shared, ttl_ms = DEFAULT_LEASE_MS } = args
@@ -142,23 +148,28 @@ const sharedOnce = (args: SharedOnceArgs, method: Method): Method => {
     const stores = storesOf(shared)
 
     while (!await hasMarker(stores) && !await runLocked(stores, self, params)) {
-      await pause(POLL_MS)
+      await abortableSleep(POLL_MS, signalOf(params))
     }
 
     doneAt = Date.now()
   }
 
   return function (this: unknown, ...params: unknown[]): Promise<void> {
-    if (isDone()) return Promise.resolve()
-    if (pending) return pending
+    const aborted = abortedCall(params)
 
-    const started = run(this, params)
+    if (aborted) return aborted
+    if (isDone()) return Promise.resolve()
+    if (pending) return followPromise(pending, params)
+
+    const prepared = prepareRun(params)
+    const started = run(this, prepared.params)
     const settle = (): void => { pending = undefined }
 
+    trackRun(started, prepared.run)
     pending = started
     started.then(settle, settle)
 
-    return started
+    return followPromise(started, params)
   }
 }
 
@@ -173,15 +184,21 @@ const buildOnce = (args?: SharedOnceArgs): Wrap => {
     const states = new WeakMap<object, State>()
 
     return function (this: unknown, ...params: unknown[]): unknown {
+      const aborted = abortedCall(params)
+
+      if (aborted) return aborted
+
       const owner = scope.ownerOf(this)
       const state = states.get(owner)
 
-      if (state?.pending) return state.pending
+      if (state?.pending) return followPromise(state.pending, params)
       if (state) return state.async ? Promise.resolve() : undefined
 
-      const result = method.apply(this, params)
+      const prepared = prepareRun(params)
+      const result = method.apply(this, prepared.params)
 
       if (!isPromiseLike(result)) {
+        trackRun(result, prepared.run)
         states.set(owner, { async: false })
 
         return undefined
@@ -197,12 +214,13 @@ const buildOnce = (args?: SharedOnceArgs): Wrap => {
           },
         )
 
+      trackRun(pending, prepared.run)
       states.set(owner, {
         async: true,
         pending,
       })
 
-      return pending
+      return followPromise(pending, params)
     }
   }
 }
