@@ -59,7 +59,7 @@ describe.each(REDIS_TARGETS)('shared decorators on %s', (_name, start) => {
         await run(this)
       }
 
-      @Method.BulkEmitter<string>({
+      @Method.Bulk<string>({
         per_ms: PER_MS,
         shared: 'e2e.events',
       })
@@ -141,7 +141,7 @@ describe.each(REDIS_TARGETS)('shared decorators on %s', (_name, start) => {
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(PER_MS - 50)
   })
 
-  it('should let BulkEmitter send the entries of two processes in one batch', async () => {
+  it('should let Bulk send the entries of two processes in one batch', async () => {
     // Given:
     const [first, second] = [faker.string.alpha(8), faker.string.alpha(8)]
 

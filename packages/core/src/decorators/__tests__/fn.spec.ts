@@ -66,7 +66,7 @@ describe('Fn', () => {
     describe('when a function is wrapped', () => {
 
       it.each<[string, (fn: Send) => Send]>([
-        ['BulkEmitter', Fn.BulkEmitter<string>({ per_ms: PER_MS })],
+        ['Bulk', Fn.Bulk<string>({ per_ms: PER_MS })],
         ['Delay', Fn.Delay({ delay_ms: PER_MS })],
         ['HashTable', Fn.HashTable()],
         ['Instance', Fn.Instance()],
@@ -86,7 +86,7 @@ describe('Fn', () => {
       })
 
       it.each<[string, (fn: Send) => Send]>([
-        ['BulkEmitter', Fn.BulkEmitter<string>({ per_ms: PER_MS })],
+        ['Bulk', Fn.Bulk<string>({ per_ms: PER_MS })],
         ['Delay', Fn.Delay({ delay_ms: PER_MS })],
         ['HashTable', Fn.HashTable()],
         ['Instance', Fn.Instance()],
@@ -168,9 +168,9 @@ describe('Fn', () => {
         await expect(skipped).rejects.toBeInstanceOf(OperationAbortedIssue)
       })
 
-      it('should send BulkEmitter entries in one batch', async () => {
+      it('should send Bulk entries in one batch', async () => {
         // Given:
-        const sut = Fn.BulkEmitter<string>({ per_ms: PER_MS })(send)
+        const sut = Fn.Bulk<string>({ per_ms: PER_MS })(send)
         const first = faker.string.alpha(5)
         const second = faker.string.alpha(5)
 
@@ -285,9 +285,9 @@ describe('Fn', () => {
         await expect(kept).resolves.toBe(value)
       })
 
-      it('should send the BulkEmitter buffer', async () => {
+      it('should send the Bulk buffer', async () => {
         // Given:
-        const sut = Fn.BulkEmitter<string>({ per_ms: PER_MS })(send)
+        const sut = Fn.Bulk<string>({ per_ms: PER_MS })(send)
         const call = sut(entries)
 
         // When:
@@ -298,14 +298,14 @@ describe('Fn', () => {
         expect(body).toHaveBeenCalledExactlyOnceWith(undefined, entries)
       })
 
-      it('should stop the shared BulkEmitter timer', async () => {
+      it('should stop the shared Bulk timer', async () => {
         // Given:
         const queue = new MemoryQueueStore()
         const claim = vi.spyOn(queue, 'claim')
 
         TsFoundation.setStore({ queue })
 
-        const sut = Fn.BulkEmitter<string>({
+        const sut = Fn.Bulk<string>({
           per_ms: PER_MS,
           shared: 'fn.send',
         })(send)

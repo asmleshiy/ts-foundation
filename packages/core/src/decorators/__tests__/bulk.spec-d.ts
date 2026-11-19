@@ -6,17 +6,17 @@ type Event = {
   app: string
 }
 
-describe('Method.BulkEmitter', () => {
+describe('Method.Bulk', () => {
 
   it('should accept an async method taking the entries', () => {
     class Target {
 
-      @Method.BulkEmitter<Event>({ group_by: event => event.app })
+      @Method.Bulk<Event>({ group_by: event => event.app })
       async track (events: Event[]): Promise<void> {
         await Promise.resolve(events)
       }
 
-      @Method.BulkEmitter({ amount: 10 })
+      @Method.Bulk({ amount: 10 })
       async send (entries: number[]): Promise<void> {
         await Promise.resolve(entries)
       }
@@ -30,7 +30,7 @@ describe('Method.BulkEmitter', () => {
     class Target {
 
       // @ts-expect-error the method returns Promise<void>
-      @Method.BulkEmitter({ amount: 10 })
+      @Method.Bulk({ amount: 10 })
       async send (entries: number[]): Promise<number> {
         return entries.length
       }
@@ -44,7 +44,7 @@ describe('Method.BulkEmitter', () => {
     class Target {
 
       // @ts-expect-error the method returns Promise<void>
-      @Method.BulkEmitter({ amount: 10 })
+      @Method.Bulk({ amount: 10 })
       send (entries: number[]): void {
         void entries
       }
@@ -58,7 +58,7 @@ describe('Method.BulkEmitter', () => {
     class Target {
 
       // @ts-expect-error the entries are Event[]
-      @Method.BulkEmitter<Event>({ group_by: event => event.app })
+      @Method.Bulk<Event>({ group_by: event => event.app })
       async send (entries: number[]): Promise<void> {
         await Promise.resolve(entries)
       }
@@ -73,7 +73,7 @@ describe('Method.BulkEmitter', () => {
     it('should accept an async method taking the entries', () => {
       class Target {
 
-        @Method.BulkEmitter<Event>({
+        @Method.Bulk<Event>({
           group_by: event => event.app,
           shared: 'target.track',
           ttl_ms: 60_000,
@@ -91,7 +91,7 @@ describe('Method.BulkEmitter', () => {
       class Target {
 
         // @ts-expect-error the method returns Promise<void>
-        @Method.BulkEmitter({ shared: 'target.send' })
+        @Method.Bulk({ shared: 'target.send' })
         async send (entries: number[]): Promise<number> {
           return entries.length
         }

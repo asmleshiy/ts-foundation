@@ -238,7 +238,7 @@ export interface OnceDecorator {
   <This, F extends AnyMethod>(method: F & VoidResult<F>, context: ClassMethodDecoratorContext<This, F>): F
 }
 
-export type BulkEmitterArgs<T> = {
+export type BulkArgs<T> = {
   amount: number
   group_by: (entry: T) => string
   per_ms: number
@@ -246,11 +246,11 @@ export type BulkEmitterArgs<T> = {
 }
 
 /**
- * @description Shared mode of `BulkEmitter`: entries go to the `QueueStore` set with
+ * @description Shared mode of `Bulk`: entries go to the `QueueStore` set with
  * `TsFoundation.setStore` under the `shared` key, and every process sends batches from it, each entry claimed for
  * `ttl_ms` (30 s by default) while it is sent.
  */
-export type SharedBulkEmitterArgs<T> = {
+export type SharedBulkArgs<T> = {
   amount?: number
   group_by?: (entry: T) => string
   per_ms?: number
@@ -265,9 +265,9 @@ export type SharedBulkEmitterArgs<T> = {
 export type BulkMethod<T> = (entries: T[]) => Promise<void>
 
 /**
- * @description `Method.BulkEmitter()`: the method takes the entries array and returns `Promise<void>`.
+ * @description `Method.Bulk()`: the method takes the entries array and returns `Promise<void>`.
  */
-export interface BulkEmitterDecorator<T> {
+export interface BulkDecorator<T> {
   <F extends BulkMethod<T>>(
     target: object,
     key: string | symbol,
@@ -339,9 +339,9 @@ export type OnceFnDecorator = <F extends AnyMethod>(fn: F & VoidResult<F>) => F
 export type SharedOnceFnDecorator = <F extends AsyncMethod>(fn: F & VoidResult<F>) => F
 
 /**
- * @description `Fn.BulkEmitter()`: the function takes the entries array and returns `Promise<void>`.
+ * @description `Fn.Bulk()`: the function takes the entries array and returns `Promise<void>`.
  */
-export type BulkEmitterFnDecorator<T> = <F extends BulkMethod<T>>(fn: F & VoidResult<F>) => F
+export type BulkFnDecorator<T> = <F extends BulkMethod<T>>(fn: F & VoidResult<F>) => F
 
 /**
  * @description `Fn.TryCatch()`: `entry` takes the function's arguments and `resolve` returns its result type.

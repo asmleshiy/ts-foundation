@@ -13,7 +13,7 @@ import { Method } from '..'
 import { StoreFailure, TypeFailure } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
 import { MemoryQueueStore } from '../../stores'
-import { SharedBulkEmitterArgs } from '../lib/method.types'
+import { SharedBulkArgs } from '../lib/method.types'
 
 type Event = {
   app: string
@@ -25,7 +25,7 @@ const AMOUNT = 3
 const PER_MS = 1_000
 const TTL_MS = 3_000
 
-describe('Method.BulkEmitter({ shared })', () => {
+describe('Method.Bulk({ shared })', () => {
 
   let sent: Mock
   let queue: MemoryQueueStore
@@ -46,7 +46,7 @@ describe('Method.BulkEmitter({ shared })', () => {
 
     class Target {
 
-      @Method.BulkEmitter<Event>({
+      @Method.Bulk<Event>({
         amount: AMOUNT,
         per_ms: PER_MS,
         shared: SHARED,
@@ -56,7 +56,7 @@ describe('Method.BulkEmitter({ shared })', () => {
         await sent(this, events)
       }
 
-      @Method.BulkEmitter<Event>({
+      @Method.Bulk<Event>({
         amount: AMOUNT,
         group_by: event => event.app,
         per_ms: PER_MS,
@@ -67,12 +67,12 @@ describe('Method.BulkEmitter({ shared })', () => {
         await sent(this, events)
       }
 
-      @Method.BulkEmitter<Event>({ shared: 'target.defaults' })
+      @Method.Bulk<Event>({ shared: 'target.defaults' })
       async defaults (events: Event[]): Promise<void> {
         await sent(this, events)
       }
 
-      @Method.BulkEmitter<bigint>({ shared: 'target.numbers' })
+      @Method.Bulk<bigint>({ shared: 'target.numbers' })
       async numbers (values: bigint[]): Promise<void> {
         await sent(this, values)
       }
@@ -523,14 +523,14 @@ describe('Method.BulkEmitter({ shared })', () => {
       /**
        * Args the overloads reject at compile time, called past the types to check the runtime guard.
        */
-      it.each<[string, Partial<SharedBulkEmitterArgs<Event>>]>([
+      it.each<[string, Partial<SharedBulkArgs<Event>>]>([
         ['an empty shared key', { shared: '' }],
         ['a zero ttl_ms', {
           shared: SHARED,
           ttl_ms: 0,
         }],
       ])('should throw TypeFailure for %s', (_name, args) => {
-        expect(() => Reflect.apply(Method.BulkEmitter, undefined, [args])).toThrow(TypeFailure)
+        expect(() => Reflect.apply(Method.Bulk, undefined, [args])).toThrow(TypeFailure)
       })
 
     })

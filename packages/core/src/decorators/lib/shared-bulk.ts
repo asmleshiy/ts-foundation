@@ -6,7 +6,7 @@ import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
 import { checkSignal } from './abort'
 import { Invoke, Scope } from './decorate'
-import { SharedBulkEmitterArgs } from './method.types'
+import { SharedBulkArgs } from './method.types'
 import {
   checkPositive,
   checkSharedKey,
@@ -14,7 +14,7 @@ import {
   toStoreFailure,
 } from './shared-lock'
 
-const DECORATOR = 'Method.BulkEmitter'
+const DECORATOR = 'Method.Bulk'
 const ALL_ENTRIES = ''
 
 type Payload = {
@@ -30,10 +30,10 @@ type Renewal = {
  * @description `true` when the args ask for shared mode (`shared` given); then they are checked: `shared` must
  * be a non-empty string and `ttl_ms`, when given, a positive number, else `TypeFailure`.
  */
-export const isSharedBulk = <T> (args: object | undefined): args is SharedBulkEmitterArgs<T> => {
+export const isSharedBulk = <T> (args: object | undefined): args is SharedBulkArgs<T> => {
   if (!args || !('shared' in args)) return false
 
-  const { shared, ttl_ms } = args as Partial<SharedBulkEmitterArgs<T>>
+  const { shared, ttl_ms } = args as Partial<SharedBulkArgs<T>>
 
   checkSharedKey(DECORATOR, shared)
   checkPositive(DECORATOR, 'ttl_ms', ttl_ms)
@@ -78,7 +78,7 @@ const groupsOf = (claimed: QueueEntry[]): unknown[][] => {
  * Claims are extended every `ttl_ms / 3` while the method runs and acknowledged once it settles, resolved or
  * rejected. A store error while sending leaves the entries for a later claim.
  */
-export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: Invoke, scope: Scope): Invoke => {
+export const sharedBulk = <T> (args: SharedBulkArgs<T>, method: Invoke, scope: Scope): Invoke => {
   const {
     amount = 100,
     group_by,

@@ -76,7 +76,7 @@ describe('AbortSignal cancellation', () => {
       return body(signal)
     }
 
-    @Method.BulkEmitter<string>({ per_ms: DELAY_MS })
+    @Method.Bulk<string>({ per_ms: DELAY_MS })
     async send (entries: string[], signal?: AbortSignal): Promise<void> {
       body(entries, signal)
     }
@@ -130,7 +130,7 @@ describe('AbortSignal cancellation', () => {
       await gate
     }
 
-    @Method.BulkEmitter<string>({ shared: 'target.send' })
+    @Method.Bulk<string>({ shared: 'target.send' })
     async sendShared (entries: string[], signal?: AbortSignal): Promise<void> {
       body(entries, signal)
     }
@@ -191,7 +191,7 @@ describe('AbortSignal cancellation', () => {
         ['Delay', (target, signal) => target.delayed(signal)],
         ['Throttle', (target, signal) => target.throttled(signal)],
         ['Single', (target, signal) => target.single(signal)],
-        ['BulkEmitter', (target, signal) => target.send([value], signal)],
+        ['Bulk', (target, signal) => target.send([value], signal)],
         ['Once', (target, signal) => target.init(signal)],
         ['Instance', (target, signal) => target.config(signal)],
         ['HashTable', (target, signal) => target.find({
@@ -200,7 +200,7 @@ describe('AbortSignal cancellation', () => {
         })],
         ['a shared Instance', (target, signal) => target.configShared(signal)],
         ['a shared Once', (target, signal) => target.initShared(signal)],
-        ['a shared BulkEmitter', (target, signal) => target.sendShared([value], signal)],
+        ['a shared Bulk', (target, signal) => target.sendShared([value], signal)],
       ])('should reject with OperationCanceledIssue without running with %s', async (_name, call) => {
         // Given:
         controller.abort(reason)

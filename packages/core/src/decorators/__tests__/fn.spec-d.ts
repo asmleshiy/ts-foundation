@@ -54,11 +54,11 @@ describe('Fn', () => {
     Fn.Single()(find)
   })
 
-  it('should take in BulkEmitter only a function sending an array of entries', () => {
-    expectTypeOf(Fn.BulkEmitter<string>()(send)).toEqualTypeOf<(entries: string[]) => Promise<void>>()
+  it('should take in Bulk only a function sending an array of entries', () => {
+    expectTypeOf(Fn.Bulk<string>()(send)).toEqualTypeOf<(entries: string[]) => Promise<void>>()
 
-    // @ts-expect-error BulkEmitter<number> sends numbers
-    Fn.BulkEmitter<number>()(send)
+    // @ts-expect-error Bulk<number> sends numbers
+    Fn.Bulk<number>()(send)
   })
 
   it('should check entry and resolve of TryCatch against the function', () => {

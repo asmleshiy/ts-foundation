@@ -29,14 +29,14 @@ const eventOf = (app: string, id: number): Event => ({
   id,
 })
 
-describe('Method.BulkEmitter', () => {
+describe('Method.Bulk', () => {
 
   let sent: Mock
   let error: Error
 
   class Target {
 
-    @Method.BulkEmitter({
+    @Method.Bulk({
       amount: AMOUNT,
       per_ms: PER_MS,
     })
@@ -44,7 +44,7 @@ describe('Method.BulkEmitter', () => {
       await sent(this, entries)
     }
 
-    @Method.BulkEmitter<Event>({
+    @Method.Bulk<Event>({
       amount: AMOUNT,
       group_by: event => event.app,
       per_ms: PER_MS,
@@ -53,7 +53,7 @@ describe('Method.BulkEmitter', () => {
       await sent(this, events)
     }
 
-    @Method.BulkEmitter()
+    @Method.Bulk()
     async defaults (entries: number[]): Promise<void> {
       await sent(this, entries)
     }
@@ -332,7 +332,7 @@ describe('Method.BulkEmitter', () => {
         await sent(this, entries)
       }
 
-      sut = Method.BulkEmitter({ amount: 2 })(run, contextOf('run', run))
+      sut = Method.Bulk({ amount: 2 })(run, contextOf('run', run))
     })
 
     it('should send a batch once it reaches amount', async () => {

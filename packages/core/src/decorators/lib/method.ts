@@ -1,5 +1,5 @@
 import { Broadcast, BroadcastListener } from './broadcast'
-import { BulkEmitter } from './bulk-emitter'
+import { Bulk } from './bulk'
 import { Delay } from './delay'
 import { HashTable } from './hash-table'
 import { Instance } from './instance'
@@ -13,7 +13,7 @@ import { TryCatch } from './try-catch'
 type MethodDecorators = {
   Broadcast: typeof Broadcast
   BroadcastListener: typeof BroadcastListener
-  BulkEmitter: typeof BulkEmitter
+  Bulk: typeof Bulk
   Delay: typeof Delay
   HashTable: typeof HashTable
   Instance: typeof Instance
@@ -44,7 +44,7 @@ type MethodDecorators = {
 export const Method: Readonly<MethodDecorators> = Object.freeze({
   Broadcast,
   BroadcastListener,
-  BulkEmitter,
+  Bulk,
   Delay,
   HashTable,
   Instance,

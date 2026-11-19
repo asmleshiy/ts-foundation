@@ -19,13 +19,13 @@ describe('Fn.compose', () => {
     // @ts-expect-error Retry takes an async function
     Fn.compose(Fn.TryCatch(), Fn.Retry(), read)
 
-    // @ts-expect-error BulkEmitter<number> sends numbers
-    Fn.compose(Fn.BulkEmitter<number>(), send)
+    // @ts-expect-error Bulk<number> sends numbers
+    Fn.compose(Fn.Bulk<number>(), send)
 
     // @ts-expect-error Once takes a void function
     Fn.compose(Fn.Once(), find)
 
-    expectTypeOf(Fn.compose(Fn.BulkEmitter<string>(), send)).toEqualTypeOf<(entries: string[]) => Promise<void>>()
+    expectTypeOf(Fn.compose(Fn.Bulk<string>(), send)).toEqualTypeOf<(entries: string[]) => Promise<void>>()
   })
 
   it('should require a wrapper', () => {

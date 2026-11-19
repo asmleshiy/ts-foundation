@@ -1,5 +1,5 @@
 import { BroadcastFn, BroadcastListenerFn } from './broadcast'
-import { BulkEmitterFn } from './bulk-emitter'
+import { BulkFn } from './bulk'
 import { compose } from './compose'
 import { DelayFn } from './delay'
 import { HashTableFn } from './hash-table'
@@ -14,7 +14,7 @@ import { TryCatchFn } from './try-catch'
 type FnDecorators = {
   Broadcast: typeof BroadcastFn
   BroadcastListener: typeof BroadcastListenerFn
-  BulkEmitter: typeof BulkEmitterFn
+  Bulk: typeof BulkFn
   compose: typeof compose
   Delay: typeof DelayFn
   HashTable: typeof HashTableFn
@@ -49,7 +49,7 @@ type FnDecorators = {
  *
  * class Analytics {
  *
- *   send = Fn.BulkEmitter<Event>({ amount: 100 })(
+ *   send = Fn.Bulk<Event>({ amount: 100 })(
  *     async (events: Event[]): Promise<void> => { … },
  *   )
  *
@@ -59,7 +59,7 @@ type FnDecorators = {
 export const Fn: Readonly<FnDecorators> = Object.freeze({
   Broadcast: BroadcastFn,
   BroadcastListener: BroadcastListenerFn,
-  BulkEmitter: BulkEmitterFn,
+  Bulk: BulkFn,
   compose,
   Delay: DelayFn,
   HashTable: HashTableFn,

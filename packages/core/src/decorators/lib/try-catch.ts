@@ -205,7 +205,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * ```ts
  * class Analytics {
  *
- *   @Method.BulkEmitter<Event>({
+ *   @Method.Bulk<Event>({
  *     amount: 100,
  *     shared: 'analytics.events',
  *   })

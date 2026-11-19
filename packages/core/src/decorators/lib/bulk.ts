@@ -9,12 +9,12 @@ import {
   Wrap,
 } from './decorate'
 import {
-  BulkEmitterArgs,
-  BulkEmitterDecorator,
-  BulkEmitterFnDecorator,
-  SharedBulkEmitterArgs,
+  BulkArgs,
+  BulkDecorator,
+  BulkFnDecorator,
+  SharedBulkArgs,
 } from './method.types'
-import { isSharedBulk, sharedBulkEmitter } from './shared-bulk-emitter'
+import { isSharedBulk, sharedBulk } from './shared-bulk'
 
 type Batch = {
   done: Promise<void>
@@ -27,11 +27,11 @@ type Batch = {
 
 const ALL_ENTRIES: unique symbol = Symbol('all-entries')
 
-const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | SharedBulkEmitterArgs<T>): Wrap => {
+const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>): Wrap => {
   if (isSharedBulk<T>(args)) {
     const shared = args
 
-    return (method, scope) => sharedBulkEmitter(shared, method, scope)
+    return (method, scope) => sharedBulk(shared, method, scope)
   }
 
   const {
@@ -39,7 +39,7 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
     group_by,
     per_ms = 1_000,
   } = args || {}
-  const foundationScope = scopeOf('Method.BulkEmitter', args?.scope)
+  const foundationScope = scopeOf('Method.Bulk', args?.scope)
 
   const size = Math.max(1, amount)
 
@@ -145,7 +145,7 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
  * its pushes reach `amount`; a send claims up to `amount` entries pushed by any process, entries of a dead
  * process included, and sends them in batches per group. The claim lasts `ttl_ms` (30 s by default) and is
  * extended while the method runs. Entries are removed once the method settles: a rejection is neither
- * reported nor retried, so stack `Method.TryCatch` and `Method.Retry` under `BulkEmitter`. Delivery is at
+ * reported nor retried, so stack `Method.TryCatch` and `Method.Retry` under `Bulk`. Delivery is at
  * least once (a process that dies mid-send, or a failed acknowledgement, lets the batch be sent again) and
  * unordered across processes, so the method must accept a repeated entry. The method is called with the
  * instance of the latest call in the process. Leftovers wait for the next send of any process.
@@ -156,14 +156,14 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
  * ```ts
  * class Analytics {
  *
- *   @Method.BulkEmitter<Event>({
+ *   @Method.Bulk<Event>({
  *     amount: 100,
  *     group_by: event => event.app_id,
  *     per_ms: 1_000,
  *   })
  *   async send (events: Event[]): Promise<void> { … }
  *
- *   @Method.BulkEmitter<Event>({
+ *   @Method.Bulk<Event>({
  *     amount: 500,
  *     shared: 'analytics.events',
  *   })
@@ -177,22 +177,22 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
  * }
  * ```
  */
-export function BulkEmitter<T = never> (args?: Checkbox<BulkEmitterArgs<T>>): BulkEmitterDecorator<T>
-export function BulkEmitter<T = never> (args: SharedBulkEmitterArgs<T>): BulkEmitterDecorator<T>
-export function BulkEmitter<T = never> (
-  args?: Checkbox<BulkEmitterArgs<T>> | SharedBulkEmitterArgs<T>,
-): BulkEmitterDecorator<T> {
-  return decorate(buildBulkEmitter(args))
+export function Bulk<T = never> (args?: Checkbox<BulkArgs<T>>): BulkDecorator<T>
+export function Bulk<T = never> (args: SharedBulkArgs<T>): BulkDecorator<T>
+export function Bulk<T = never> (
+  args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>,
+): BulkDecorator<T> {
+  return decorate(buildBulk(args))
 }
 
 /**
- * @description The function form of `Method.BulkEmitter`: `Fn.BulkEmitter(args)(fn)` returns a wrapper of `fn`'s
+ * @description The function form of `Method.Bulk`: `Fn.Bulk(args)(fn)` returns a wrapper of `fn`'s
  * type that owns its state.
  */
-export function BulkEmitterFn<T = never> (args?: Checkbox<BulkEmitterArgs<T>>): BulkEmitterFnDecorator<T>
-export function BulkEmitterFn<T = never> (args: SharedBulkEmitterArgs<T>): BulkEmitterFnDecorator<T>
-export function BulkEmitterFn<T = never> (
-  args?: Checkbox<BulkEmitterArgs<T>> | SharedBulkEmitterArgs<T>,
-): BulkEmitterFnDecorator<T> {
-  return decorateFn(buildBulkEmitter(args))
+export function BulkFn<T = never> (args?: Checkbox<BulkArgs<T>>): BulkFnDecorator<T>
+export function BulkFn<T = never> (args: SharedBulkArgs<T>): BulkFnDecorator<T>
+export function BulkFn<T = never> (
+  args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>,
+): BulkFnDecorator<T> {
+  return decorateFn(buildBulk(args))
 }

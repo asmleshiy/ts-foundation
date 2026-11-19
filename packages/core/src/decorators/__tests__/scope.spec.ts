@@ -212,14 +212,14 @@ describe('the scope option', () => {
         expect(acquire).toHaveBeenCalledOnce()
       })
 
-      it('should push and claim the BulkEmitter entries in the scope\'s queue', async () => {
+      it('should push and claim the Bulk entries in the scope\'s queue', async () => {
         // Given:
         const push = vi.spyOn(queue, 'push')
         const claim = vi.spyOn(queue, 'claim')
-        const sut = Fn.BulkEmitter<string>({
+        const sut = Fn.Bulk<string>({
           per_ms: 1,
           scope,
-          shared: 'scope.emitter',
+          shared: 'scope.bulk',
         })(vi.fn<(entries: string[]) => Promise<void>>().mockResolvedValue(undefined))
 
         // When:
@@ -230,15 +230,15 @@ describe('the scope option', () => {
         await vi.waitFor(() => expect(claim).toHaveBeenCalled())
       })
 
-      it('should stop the shared BulkEmitter timer once the scope is disposed', async () => {
+      it('should stop the shared Bulk timer once the scope is disposed', async () => {
         // Given:
         vi.useFakeTimers()
 
         const claim = vi.spyOn(queue, 'claim')
-        const sut = Fn.BulkEmitter<string>({
+        const sut = Fn.Bulk<string>({
           per_ms: PER_MS,
           scope,
-          shared: 'scope.emitter',
+          shared: 'scope.bulk',
         })(vi.fn<(entries: string[]) => Promise<void>>().mockResolvedValue(undefined))
 
         await sut([value])
@@ -418,11 +418,11 @@ describe('the scope option', () => {
         await expect(kept).resolves.toBe(value)
       })
 
-      it('should send the BulkEmitter buffer of that scope', async () => {
+      it('should send the Bulk buffer of that scope', async () => {
         // Given:
         const send = vi.fn<(entries: string[]) => Promise<void>>().mockResolvedValue(undefined)
         const entries = [faker.string.alpha(5)]
-        const sut = Fn.BulkEmitter<string>({
+        const sut = Fn.Bulk<string>({
           per_ms: TTL_MS,
           scope,
         })(send)
@@ -488,8 +488,8 @@ describe('the scope option', () => {
           scope,
           shared: 'scope.load',
         })(async (): Promise<void> => undefined)],
-        ['BulkEmitter', () => {
-          const send = Fn.BulkEmitter<string>({
+        ['Bulk', () => {
+          const send = Fn.Bulk<string>({
             scope,
             shared: 'scope.load',
           })(vi.fn<(entries: string[]) => Promise<void>>().mockResolvedValue(undefined))
