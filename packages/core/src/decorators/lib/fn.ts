@@ -1,5 +1,6 @@
 import { BroadcastFn, BroadcastListenerFn } from './broadcast'
 import { BulkEmitterFn } from './bulk-emitter'
+import { compose } from './compose'
 import { DelayFn } from './delay'
 import { HashTableFn } from './hash-table'
 import { InstanceFn } from './instance'
@@ -14,6 +15,7 @@ type FnDecorators = {
   Broadcast: typeof BroadcastFn
   BroadcastListener: typeof BroadcastListenerFn
   BulkEmitter: typeof BulkEmitterFn
+  compose: typeof compose
   Delay: typeof DelayFn
   HashTable: typeof HashTableFn
   Instance: typeof InstanceFn
@@ -31,7 +33,8 @@ type FnDecorators = {
  * buffer per wrapper, whatever `this` it is called with), passes `this` to `fn` unchanged and is settled by
  * `TsFoundation.dispose(wrapper)`. Wrappers nest like stacked decorators, the outer one being the upper decorator.
  * An `AbortSignal` among the arguments cancels a call as it does for `Method`, and each takes the same `scope` option;
- * `scope.Fn` holds the same wrappers with the scope passed to each.
+ * `scope.Fn` holds the same wrappers with the scope passed to each. `Fn.compose(a, b, fn)` applies a stack of wrappers
+ * in one call, the first outermost.
  *
  * @example
  *
@@ -57,6 +60,7 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   Broadcast: BroadcastFn,
   BroadcastListener: BroadcastListenerFn,
   BulkEmitter: BulkEmitterFn,
+  compose,
   Delay: DelayFn,
   HashTable: HashTableFn,
   Instance: InstanceFn,

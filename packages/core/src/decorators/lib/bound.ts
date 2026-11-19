@@ -28,6 +28,9 @@ const bind = <D extends object> (decorators: D, scope: object): D => {
  * @description The `Method` decorators and `Fn` wrappers bound to a scope.
  */
 export const boundDecorators = (scope: object): BoundDecorators => ({
-  Fn: bind(Fn, scope),
+  Fn: Object.freeze({
+    ...bind(Fn, scope),
+    compose: Fn.compose,
+  }),
   Method: bind(Method, scope),
 })
