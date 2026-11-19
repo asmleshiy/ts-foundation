@@ -1,6 +1,6 @@
 import { moveDisposers } from '../../lifecycle/lib/registry'
 
-import { listenPending } from './broadcast'
+import { startPending } from './start'
 
 /**
  * @description Checks at compile time that the class's static side implements `T`; does nothing at runtime.
@@ -28,24 +28,27 @@ export function StaticInterface<T> (): <U extends T> (constructor: U, context?: 
 type Constructor = new (...args: any[]) => object
 
 /**
- * @description Makes the instance methods marked `Method.BroadcastListener` listen, per instance, from its
- * creation, under legacy decorators (`experimentalDecorators`); with standard decorators they listen on their own
- * and the class is returned unchanged. A legacy class gets a subclass of the same name that subscribes each new
- * instance once, its parent classes' listeners included; `TsFoundation.dispose(instance)` stops them.
+ * @description Starts the instance methods marked `Method.BroadcastListener` or `Method.Interval`, per instance, from
+ * its creation, under legacy decorators (`experimentalDecorators`); with standard decorators they start on their own
+ * and the class is returned unchanged. A legacy class gets a subclass of the same name that starts each new instance
+ * once, its parent classes' methods included; `TsFoundation.dispose(instance)` stops them.
  *
  * @example
  *
  * ```ts
- * @Class.BroadcastListeners()
+ * @Class.AutoStart()
  * class Mailer {
  *
  *   @Method.BroadcastListener({ channel: UserCreated })
  *   async welcome (user: User): Promise<void> { … }
  *
+ *   @Method.Interval({ every_ms: 60_000 })
+ *   async flush (): Promise<void> { … }
+ *
  * }
  * ```
  */
-export function BroadcastListeners (): <C extends Constructor> (constructor: C, context?: ClassDecoratorContext) => C {
+export function AutoStart (): <C extends Constructor> (constructor: C, context?: ClassDecoratorContext) => C {
   return <C extends Constructor> (constructor: C, context?: ClassDecoratorContext): C => {
     if (context) return constructor
 
@@ -53,7 +56,7 @@ export function BroadcastListeners (): <C extends Constructor> (constructor: C, 
 
       constructor (...args: any[]) {
         super(...args)
-        listenPending(this)
+        startPending(this)
       }
 
     }
@@ -66,7 +69,7 @@ export function BroadcastListeners (): <C extends Constructor> (constructor: C, 
 }
 
 type ClassDecorators = {
-  BroadcastListeners: typeof BroadcastListeners
+  AutoStart: typeof AutoStart
   StaticInterface: typeof StaticInterface
 }
 
@@ -74,6 +77,6 @@ type ClassDecorators = {
  * @description Class decorators.
  */
 export const Class: Readonly<ClassDecorators> = Object.freeze({
-  BroadcastListeners,
+  AutoStart,
   StaticInterface,
 })

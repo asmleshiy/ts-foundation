@@ -33,7 +33,7 @@ describe('Class.StaticInterface', () => {
 
 })
 
-describe('Class.BroadcastListeners', () => {
+describe('Class.AutoStart', () => {
 
   it('should return the class with its own type', () => {
     class Mailer {
@@ -42,7 +42,7 @@ describe('Class.BroadcastListeners', () => {
 
     }
 
-    expectTypeOf(Class.BroadcastListeners()(Mailer)).toEqualTypeOf<typeof Mailer>()
+    expectTypeOf(Class.AutoStart()(Mailer)).toEqualTypeOf<typeof Mailer>()
   })
 
 })

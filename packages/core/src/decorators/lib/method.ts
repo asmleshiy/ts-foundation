@@ -3,6 +3,7 @@ import { Bulk } from './bulk'
 import { Delay } from './delay'
 import { HashTable } from './hash-table'
 import { Instance } from './instance'
+import { Interval } from './interval'
 import { Once } from './once'
 import { Retry } from './retry'
 import { Single } from './single'
@@ -18,6 +19,7 @@ type MethodDecorators = {
   Delay: typeof Delay
   HashTable: typeof HashTable
   Instance: typeof Instance
+  Interval: typeof Interval
   Once: typeof Once
   Retry: typeof Retry
   Single: typeof Single
@@ -51,6 +53,7 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Delay,
   HashTable,
   Instance,
+  Interval,
   Once,
   Retry,
   Single,

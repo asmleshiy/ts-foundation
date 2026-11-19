@@ -4,6 +4,7 @@ import { compose } from './compose'
 import { DelayFn } from './delay'
 import { HashTableFn } from './hash-table'
 import { InstanceFn } from './instance'
+import { IntervalFn } from './interval'
 import { OnceFn } from './once'
 import { RetryFn } from './retry'
 import { SingleFn } from './single'
@@ -20,6 +21,7 @@ type FnDecorators = {
   Delay: typeof DelayFn
   HashTable: typeof HashTableFn
   Instance: typeof InstanceFn
+  Interval: typeof IntervalFn
   Once: typeof OnceFn
   Retry: typeof RetryFn
   Single: typeof SingleFn
@@ -66,6 +68,7 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   Delay: DelayFn,
   HashTable: HashTableFn,
   Instance: InstanceFn,
+  Interval: IntervalFn,
   Once: OnceFn,
   Retry: RetryFn,
   Single: SingleFn,

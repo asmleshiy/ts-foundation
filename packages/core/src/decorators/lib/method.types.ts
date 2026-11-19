@@ -105,6 +105,22 @@ export type BroadcastMethod<T> = (...args: any[]) => Promise<T>
  */
 export type ListenerMethod<T> = (message: T) => unknown
 
+/**
+ * @description `Method.Interval` args: `every_ms` between a run settling and the next one starting, `immediate` for a
+ * first run at once, `shared` the `LockStore` key that lets one process run each time.
+ */
+export type IntervalArgs = {
+  every_ms: number
+  immediate?: boolean
+  scope?: TsFoundationScope
+  shared?: string
+}
+
+/**
+ * @description A method `Method.Interval` takes: callable with an `AbortSignal` as its sole argument.
+ */
+export type IntervalMethod = (signal: AbortSignal) => unknown
+
 export type TimeoutArgs = {
   scope?: TsFoundationScope
   timeout_ms: number

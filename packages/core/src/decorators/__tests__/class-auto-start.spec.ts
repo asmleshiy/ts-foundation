@@ -26,7 +26,7 @@ type User = {
 
 const SETTLE_MS = 20
 
-describe('Class.BroadcastListeners', () => {
+describe('Class.AutoStart', () => {
 
   let bus: MemoryBusStore
   let received: Mock
@@ -61,7 +61,7 @@ describe('Class.BroadcastListeners', () => {
         // Given:
         const target = channel
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -86,7 +86,7 @@ describe('Class.BroadcastListeners', () => {
         // Given:
         const target = channel
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -112,7 +112,7 @@ describe('Class.BroadcastListeners', () => {
         const name = faker.person.fullName()
         const target = channel
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           constructor (readonly sender: string) {}
@@ -141,7 +141,7 @@ describe('Class.BroadcastListeners', () => {
         // Given:
         const target = channel
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -167,7 +167,7 @@ describe('Class.BroadcastListeners', () => {
         // Given:
         const target = channel
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -177,7 +177,7 @@ describe('Class.BroadcastListeners', () => {
 
         }
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class AdminMailer extends Mailer {}
 
         void new AdminMailer()
@@ -203,7 +203,7 @@ describe('Class.BroadcastListeners', () => {
         // Given:
         const target = channel
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -213,7 +213,7 @@ describe('Class.BroadcastListeners', () => {
 
         }
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class AdminMailer extends Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -244,7 +244,7 @@ describe('Class.BroadcastListeners', () => {
         const target = channel
         const sut = Fn.BroadcastListener({ channel })((message: User): unknown => received(message))
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -274,7 +274,7 @@ describe('Class.BroadcastListeners', () => {
         // Given:
         const target = channel
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -305,7 +305,7 @@ describe('Class.BroadcastListeners', () => {
         // Given:
         const target = channel
 
-        @Class.BroadcastListeners()
+        @Class.AutoStart()
         class Mailer {
 
           @Method.BroadcastListener({ channel: target })
@@ -370,7 +370,7 @@ describe('Class.BroadcastListeners', () => {
         }
 
         // When:
-        const sut = Class.BroadcastListeners()(Mailer, context)
+        const sut = Class.AutoStart()(Mailer, context)
 
         // Then:
         expect(sut).toBe(Mailer)

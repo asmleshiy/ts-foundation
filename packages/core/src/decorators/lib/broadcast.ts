@@ -8,13 +8,13 @@ import {
 } from '../../lifecycle/lib/scope'
 import { TelemetryCarrier } from '../../lifecycle/lib/types'
 import { BusStore, BusUnsubscribe } from '../../stores'
+import { Combine } from '../../types'
 import { fromJson, toJson } from '../../utils'
 
 import { BroadcastChannel, isChannel } from './channel'
 import {
   decorate,
   decorateFn,
-  Method,
   qualifiedName,
   Wrap,
 } from './decorate'
@@ -27,6 +27,11 @@ import {
   TypedMethodDecorator,
 } from './method.types'
 import {
+  Started,
+  startingDecorator,
+  startingFn,
+} from './start'
+import {
   carrierOf,
   recordEvent,
   traced,
@@ -35,8 +40,6 @@ import { report } from './try-catch'
 
 const DECORATOR = 'Method.Broadcast'
 const LISTENER = 'Method.BroadcastListener'
-
-const LISTENERS: unique symbol = Symbol.for('@ts-foundation/core/broadcast-listeners')
 
 type Envelope = {
   channel: string
@@ -56,29 +59,10 @@ type Listener = {
   scope: TsFoundationScope
 }
 
-/**
- * @description A listener of an instance method under legacy decorators, subscribed per instance by
- * `Class.BroadcastListeners`.
- */
-type PendingListener = {
-  listener: Listener
-  method: Method
-}
-
-type Holder = {
-  [LISTENERS]?: PendingListener[]
-}
-
-type Listen = {
-  listener: Listener
-  method: Method
-  owner: object
-  self: unknown
-}
-
-type InitializerContext = {
-  addInitializer: (initializer: (this: unknown) => void) => void
-}
+type Listen = Combine<
+  & Started
+  & { listener: Listener }
+>
 
 type BusFailure = {
   cause: unknown
@@ -87,9 +71,6 @@ type BusFailure = {
   method: string
   scope: TsFoundationScope
 }
-
-const isInitializerContext = (value: unknown): value is InitializerContext =>
-  typeof value === 'object' && value !== null && 'addInitializer' in value && typeof value.addInitializer === 'function'
 
 const checkChannel = (decorator: string, channel: unknown): BroadcastChannel<unknown> => {
   if (!isChannel(channel)) {
@@ -219,8 +200,6 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
   }
 }
 
-const LISTENING = new WeakSet<object>()
-
 /**
  * @description Subscribes `method` to the listener's channel once a bus store is registered, until
  * `TsFoundation.dispose(owner)`.
@@ -296,41 +275,6 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
   }, scope)
 }
 
-const pend = (prototype: object, pending: PendingListener): void => {
-  const holder = prototype as Holder
-
-  if (!Object.hasOwn(holder, LISTENERS)) holder[LISTENERS] = []
-
-  holder[LISTENERS]?.push(pending)
-}
-
-const pendingOf = (instance: object): PendingListener[] => {
-  const found: PendingListener[] = []
-
-  for (let prototype: unknown = Object.getPrototypeOf(instance); prototype !== null; prototype = Object.getPrototypeOf(prototype)) {
-    if (Object.hasOwn(prototype as object, LISTENERS)) found.push(...(prototype as Holder)[LISTENERS] ?? [])
-  }
-
-  return found
-}
-
-/**
- * @description Subscribes the listeners of an instance's methods under legacy decorators, once per instance,
- * through its whole prototype chain.
- */
-export const listenPending = (instance: object): void => {
-  if (LISTENING.has(instance)) return
-
-  LISTENING.add(instance)
-
-  pendingOf(instance).forEach(({ listener, method }) => listen({
-    listener,
-    method,
-    owner: instance,
-    self: instance,
-  }))
-}
-
 /**
  * @description Publishes what the method resolves to on `channel`, then resolves to it; a rejection publishes
  * nothing. The message is the JSON of `{ channel, data, sent_at }`: a result JSON cannot encode rejects with
@@ -375,7 +319,7 @@ export function BroadcastFn<T> (args: BroadcastArgs<T>): FnDecorator<BroadcastMe
  * trace the message carries.
  *
  * A static method listens from the class's definition; an instance method from each instance's creation: on its
- * own with standard decorators, and only in a class marked `@Class.BroadcastListeners()` with legacy ones
+ * own with standard decorators, and only in a class marked `@Class.AutoStart()` with legacy ones
  * (`experimentalDecorators`); without the mark, a legacy instance method does not listen. Listening starts once
  * a bus store is set with `TsFoundation.setStore` and stops with `TsFoundation.dispose(instance)` (the class for a
  * static method) or `TsFoundation.dispose()`.
@@ -398,44 +342,10 @@ export function BroadcastFn<T> (args: BroadcastArgs<T>): FnDecorator<BroadcastMe
 export function BroadcastListener<T> (args: BroadcastListenerArgs<T>): TypedMethodDecorator<ListenerMethod<T>> {
   const listener = checkListener(args)
 
-  const decorator = (first: unknown, second: unknown, third?: unknown): unknown => {
-    if (isInitializerContext(second)) {
-      const method = first as Method
-
-      second.addInitializer(function (this: unknown) {
-        listen({
-          listener,
-          method,
-          owner: this as object,
-          self: this,
-        })
-      })
-
-      return method
-    }
-
-    const descriptor = third as PropertyDescriptor
-    const method = descriptor.value as Method
-
-    if (typeof first === 'function') {
-      listen({
-        listener,
-        method,
-        owner: first,
-        self: first,
-      })
-    }
-    else {
-      pend(first as object, {
-        listener,
-        method,
-      })
-    }
-
-    return descriptor
-  }
-
-  return decorator as TypedMethodDecorator<ListenerMethod<T>>
+  return startingDecorator(started => listen({
+    ...started,
+    listener,
+  }))
 }
 
 /**
@@ -445,22 +355,8 @@ export function BroadcastListener<T> (args: BroadcastListenerArgs<T>): TypedMeth
 export function BroadcastListenerFn<T> (args: BroadcastListenerArgs<T>): FnDecorator<ListenerMethod<T>> {
   const listener = checkListener(args)
 
-  const wrapFn = (fn: Method): Method => {
-    const wrapper = function (this: unknown, ...params: unknown[]): unknown {
-      return fn.apply(this, params)
-    }
-
-    Object.defineProperty(wrapper, 'name', { value: fn.name })
-
-    listen({
-      listener,
-      method: fn,
-      owner: wrapper,
-      self: undefined,
-    })
-
-    return wrapper
-  }
-
-  return wrapFn as FnDecorator<ListenerMethod<T>>
+  return startingFn(started => listen({
+    ...started,
+    listener,
+  }))
 }

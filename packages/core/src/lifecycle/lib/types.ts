@@ -100,14 +100,16 @@ export type TelemetryMessage = {
 }
 
 /**
- * @description A span of `Method.Trace`, or of `BroadcastListener` handling a message: `function` is the class and
- * method name, `name` the span's, `message` the message a consumer span handles.
+ * @description A span of `Method.Trace`, of `BroadcastListener` handling a message or of an `Interval` run: `function`
+ * is the class and method name, `name` the span's, `message` the message a consumer span handles, `root` a span that
+ * starts a trace of its own instead of joining the active one.
  */
 export type TelemetrySpanArgs = {
   attributes: TelemetryAttributes
   function: string
   message?: TelemetryMessage
   name: string
+  root?: boolean
   scope: string
 }
 
@@ -124,7 +126,8 @@ type TelemetryEventBase = {
  * by joining a run in flight (`shared`); `throttled` how long a `Throttle` call waited to start; `locked` how long
  * a shared `Single` or `Once` waited for its lease; `skipped` a `Single` call skipped while another runs; `bulk.sent`
  * a `Bulk` batch, its size, send time and error; `timeout` a `Timeout` deadline reached; `broadcast.published` and
- * `broadcast.received` a message on a channel. Durations are in milliseconds.
+ * `broadcast.received` a message on a channel; `interval.run` an `Interval` run, `ok`, `error`, or `skipped` when
+ * another process holds the shared lock. Durations are in milliseconds.
  */
 export type TelemetryEvent = Combine<
   & TelemetryEventBase
@@ -155,6 +158,10 @@ export type TelemetryEvent = Combine<
       attempt: number
       error: unknown
       name: 'retry'
+    }
+    | {
+      name: 'interval.run'
+      result: 'error' | 'ok' | 'skipped'
     }
     | { name: 'skipped' }
     | {
