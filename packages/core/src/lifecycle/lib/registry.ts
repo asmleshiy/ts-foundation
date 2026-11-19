@@ -1,8 +1,12 @@
 export type Disposer = () => Promise<unknown> | unknown
 
+/**
+ * @description `scope` is the scope of the decorator holding the state, the global one when left out.
+ */
 export type Registration = {
   dispose: Disposer
   owner: object
+  scope?: object
 }
 
 export const DISPOSERS: unique symbol = Symbol.for('@ts-foundation/core/disposers')
@@ -34,10 +38,11 @@ export const moveDisposers = (from: object, to: object): void => {
   })
 }
 
-export const registerDisposer = (owner: object, dispose: Disposer): () => void => {
+export const registerDisposer = (owner: object, dispose: Disposer, scope?: object): () => void => {
   const registration: Registration = {
     dispose,
     owner,
+    ...scope === undefined ? {} : { scope },
   }
 
   registrations().add(registration)

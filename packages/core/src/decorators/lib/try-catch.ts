@@ -5,7 +5,7 @@ import {
   Issue,
   TypeFailure,
 } from '../../exceptions'
-import { loggerOf } from '../../lifecycle/lib/logger-registry'
+import { scopeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
 import { isCanceled, messageOf } from '../../operators/lib/caught'
 
 import {
@@ -45,6 +45,7 @@ type Report = {
   entry: object | undefined
   issue: Issue
   method: string
+  scope: TsFoundationScope
   sender: string
 }
 
@@ -74,11 +75,11 @@ const mergeArgs = (entry: object | undefined, args: object | undefined): object 
 }
 
 /**
- * @description Reports an issue to the registered logger, once, never for a canceled operation; a failing logger
- * is ignored.
+ * @description Reports an issue to the scope's logger, once, never for a canceled operation; a failing logger is
+ * ignored.
  */
-export const report = ({ entry, issue, method, sender }: Report): void => {
-  const logger = loggerOf()
+export const report = ({ entry, issue, method, scope, sender }: Report): void => {
+  const { logger } = scope
 
   if (!logger || isCanceled(issue) || reported().has(issue)) return
 
@@ -95,6 +96,7 @@ export const report = ({ entry, issue, method, sender }: Report): void => {
       message: issue.message,
       method: failure?.method ?? method,
       name: issue.name,
+      scope: scope.name,
       sender: failure?.sender ?? sender,
       stack: issue.stack,
     })
@@ -124,6 +126,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
   checkArgs(args || {})
 
   const { entry, logging, resolve } = args || {}
+  const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   const entryOf = (params: unknown[]): object | undefined => {
     try {
@@ -152,6 +155,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
         entry: picked,
         issue,
         method,
+        scope: foundationScope,
         sender,
       })
     }
@@ -188,7 +192,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * @description Catches what the method throws, or what its promise rejects with. An issue of the library is
  * kept as thrown; anything else becomes a `FailureInstance` with its message, the class and method names as
  * `sender` and `method`, `entry`'s result as `args` and the caught value as `cause`. With `logging: true`, the
- * issue is reported to the logger registered with `TsFoundation.setup` (none registered reports nothing; a
+ * issue is reported to the logger set with `TsFoundation.setLogger` (the console unless set, nothing for `null`; a
  * throwing logger is ignored), once across nested or stacked `TryCatch` decorators and never for a canceled
  * operation. `entry` picks what of the arguments goes into the report and runs only on an error. With `resolve`,
  * the issue becomes the call's result (or `resolve` throws its own); without it, the issue is thrown.

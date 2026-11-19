@@ -1,4 +1,5 @@
 import { TypeFailure } from '../../exceptions'
+import { scopeOf } from '../../lifecycle/lib/scope'
 import { isCanceled } from '../../operators/lib/caught'
 import { Checkbox } from '../../types'
 
@@ -29,6 +30,8 @@ const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
     where,
     where_not,
   } = args || {}
+
+  scopeOf('Method.Retry', args?.scope)
 
   if ([where, where_not, predicate].filter(filter => filter !== undefined).length > 1) {
     throw new TypeFailure({ message: 'Method.Retry takes one of where, where_not and if' })

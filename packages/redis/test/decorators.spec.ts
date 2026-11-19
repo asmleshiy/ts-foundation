@@ -84,24 +84,15 @@ describe.each(REDIS_TARGETS)('shared decorators on %s', (_name, start) => {
     run = vi.fn()
     value = faker.string.alpha(10)
 
-    TsFoundation.setup({
-      stores: redisStores({
-        client: redis.client,
-        prefix: `e2e-${ faker.string.alphanumeric(8) }:`,
-      }),
-    })
+    TsFoundation.setStore(redisStores({
+      client: redis.client,
+      prefix: `e2e-${ faker.string.alphanumeric(8) }:`,
+    }))
   })
 
   afterEach(async () => {
     await TsFoundation.dispose()
-    TsFoundation.setup({
-      stores: {
-        cache: undefined,
-        lock: undefined,
-        queue: undefined,
-        rate: undefined,
-      },
-    })
+    TsFoundation.reset()
   })
 
   it('should let Instance read a result another process cached', async () => {

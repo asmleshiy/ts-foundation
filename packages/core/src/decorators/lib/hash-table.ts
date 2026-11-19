@@ -1,3 +1,4 @@
+import { scopeOf } from '../../lifecycle/lib/scope'
 import { Checkbox } from '../../types'
 
 import {
@@ -57,6 +58,8 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
 
   const { ttl_ms } = args || {}
   const ttl = ttlOf(ttl_ms)
+
+  scopeOf('Method.HashTable', args?.scope)
 
   const sweep = (cache: Map<string, Entry>): void => {
     if (ttl === Infinity) return

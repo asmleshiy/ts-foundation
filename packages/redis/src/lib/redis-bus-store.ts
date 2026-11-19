@@ -117,13 +117,11 @@ const wakeOf = (member: Member): Wake => () => {
  * ```ts
  * const client = new Redis(process.env.REDIS_URL)
  *
- * TsFoundation.setup({
- *   stores: {
- *     bus: new RedisBusStore({
- *       client,
- *       subscriber: client.duplicate(),
- *     }),
- *   },
+ * TsFoundation.setStore({
+ *   bus: new RedisBusStore({
+ *     client,
+ *     subscriber: client.duplicate(),
+ *   }),
  * })
  * ```
  */

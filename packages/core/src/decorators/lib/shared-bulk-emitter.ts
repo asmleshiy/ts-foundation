@@ -1,6 +1,6 @@
 import { TypeFailure } from '../../exceptions'
 import { registerDisposer } from '../../lifecycle/lib/registry'
-import { storeOf } from '../../lifecycle/lib/stores-registry'
+import { scopeOf, storeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
 import { QueueEntry, QueueStore, StoreKey } from '../../stores'
 import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
@@ -41,12 +41,12 @@ export const isSharedBulk = <T> (args: object | undefined): args is SharedBulkEm
   return true
 }
 
-const queueOf = (shared: string): QueueStore => {
-  const queue = storeOf('queue')
+const queueOf = (shared: string, scope: TsFoundationScope): QueueStore => {
+  const queue = storeOf('queue', scope)
 
   if (!queue) {
     throw new TypeFailure({
-      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a queue store: register one with TsFoundation.setup`,
+      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a queue store: set one on the scope '${ scope.name }'`,
     })
   }
 
@@ -86,6 +86,7 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: In
     shared,
     ttl_ms = DEFAULT_LEASE_MS,
   } = args
+  const foundationScope = scopeOf(DECORATOR, args.scope)
   const size = Math.max(1, amount)
   const key: StoreKey = { name: shared }
 
@@ -154,7 +155,7 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: In
 
   const drain = async (): Promise<void> => {
     const started = generation
-    const queue = storeOf('queue')
+    const queue = storeOf('queue', foundationScope)
 
     if (!queue) return
 
@@ -188,7 +189,7 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: In
 
   const track = (): void => {
     if (timer !== undefined || sending) {
-      unregister ??= registerDisposer(scope.unit(), stop)
+      unregister ??= registerDisposer(scope.unit(), stop, foundationScope)
 
       return
     }
@@ -251,7 +252,7 @@ export const sharedBulkEmitter = <T> (args: SharedBulkEmitterArgs<T>, method: In
 
     if (!values.length) return
 
-    const queue = queueOf(shared)
+    const queue = queueOf(shared, foundationScope)
 
     try {
       await queue.push({

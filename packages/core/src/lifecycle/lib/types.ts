@@ -30,6 +30,7 @@ export type LogArgs = {
   message: string
   method: string
   name: string
+  scope: string
   sender: string
   stack?: string | undefined
 }
@@ -42,10 +43,13 @@ export interface Logger {
 }
 
 /**
- * @description `logger` replaces the registered logger, `logger: undefined` removes it; `stores` replaces the
- * stores it names.
+ * @description `logger` is the logger to report to; `null` reports nothing; `undefined` uses the parent scope's,
+ * the console for the global scope.
  */
-export type TsFoundationSetupArgs = {
-  logger?: Logger | undefined
-  stores?: TsFoundationStores
+export type TsFoundationLoggerArgs = {
+  logger: Logger | null | undefined
+}
+
+export type TsFoundationScopeArgs = {
+  name: string
 }

@@ -30,7 +30,8 @@ type FnDecorators = {
  * `Method.Retry` and returns a wrapper of `fn`'s type and name. A wrapper owns its state (one cache, queue, lock or
  * buffer per wrapper, whatever `this` it is called with), passes `this` to `fn` unchanged and is settled by
  * `TsFoundation.dispose(wrapper)`. Wrappers nest like stacked decorators, the outer one being the upper decorator.
- * An `AbortSignal` among the arguments cancels a call as it does for `Method`.
+ * An `AbortSignal` among the arguments cancels a call as it does for `Method`, and each takes the same `scope` option;
+ * `scope.Fn` holds the same wrappers with the scope passed to each.
  *
  * @example
  *

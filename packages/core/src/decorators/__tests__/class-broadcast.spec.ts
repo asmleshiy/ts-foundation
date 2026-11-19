@@ -44,12 +44,12 @@ describe('Class.BroadcastListeners', () => {
     received = vi.fn()
     user = { id: faker.string.uuid() }
     channel = Broadcast.channel<User>(`users.${ faker.string.alpha(10) }`)
-    TsFoundation.setup({ stores: { bus } })
+    TsFoundation.setStore({ bus })
   })
 
   afterEach(async () => {
     await TsFoundation.dispose()
-    TsFoundation.setup({ stores: { bus: undefined } })
+    TsFoundation.reset()
     vi.resetAllMocks()
   })
 

@@ -1,6 +1,6 @@
 import { OperationCanceledIssue, OperationThrottledIssue, TypeFailure } from '../../exceptions'
 import { registerDisposer } from '../../lifecycle/lib/registry'
-import { storeOf } from '../../lifecycle/lib/stores-registry'
+import { scopeOf, storeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
 import { RateTakeResult } from '../../stores'
 import { Checkbox } from '../../types'
 
@@ -36,6 +36,7 @@ type RateArgs = {
   limit: number
   method: string
   per_ms: number
+  scope: TsFoundationScope
   shared: string
 }
 
@@ -67,12 +68,12 @@ const windowAdmission = ({ limit, per_ms }: WindowArgs): Admission => {
   }
 }
 
-const rateAdmission = ({ limit, method, per_ms, shared }: RateArgs): Admission => async () => {
-  const rate = storeOf('rate')
+const rateAdmission = ({ limit, method, per_ms, scope, shared }: RateArgs): Admission => async () => {
+  const rate = storeOf('rate', scope)
 
   if (!rate) {
     throw new TypeFailure({
-      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a rate store: register one with TsFoundation.setup`,
+      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a rate store: set one on the scope '${ scope.name }'`,
     })
   }
 
@@ -113,6 +114,7 @@ const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap
     per_ms = 1_000,
     timeout_ms = 500,
   } = args || {}
+  const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   return (method, scope) => {
     const admit = shared
@@ -120,6 +122,7 @@ const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap
         limit,
         method: scope.name,
         per_ms,
+        scope: foundationScope,
         shared: shared.shared,
       })
       : windowAdmission({
@@ -150,7 +153,7 @@ const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap
 
     const track = (): void => {
       if (queue.length) {
-        unregister ??= registerDisposer(scope.unit(), cancelQueue)
+        unregister ??= registerDisposer(scope.unit(), cancelQueue, foundationScope)
 
         return
       }
@@ -307,7 +310,7 @@ const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap
  * across every instance in every process; each process must pass the same `limit` and `per_ms` for one key.
  * The queue and `concurrency` stay per process: only the call at the head of the queue asks the store, and a
  * denied call waits the `retry_in_ms` the store returns. A failing store rejects that call with
- * `StoreFailure` and the method does not run; no store registered with `TsFoundation.setup` rejects with
+ * `StoreFailure` and the method does not run; no store set with `TsFoundation.setStore` rejects with
  * `TypeFailure`.
  *
  * @example

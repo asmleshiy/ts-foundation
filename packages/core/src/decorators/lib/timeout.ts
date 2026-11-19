@@ -1,4 +1,5 @@
 import { OperationTimedOutIssue, TypeFailure } from '../../exceptions'
+import { scopeOf } from '../../lifecycle/lib/scope'
 
 import { canceledBy } from './abort'
 import {
@@ -21,6 +22,8 @@ const buildTimeout = (args: TimeoutArgs): Wrap => {
   if (typeof timeout_ms !== 'number' || !(timeout_ms > 0)) {
     throw new TypeFailure({ message: `${ DECORATOR } takes a positive timeout_ms` })
   }
+
+  scopeOf(DECORATOR, args.scope)
 
   return (method, scope) => call => new Promise((resolve, reject) => {
     const { signal } = call.context

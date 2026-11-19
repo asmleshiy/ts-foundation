@@ -1,0 +1,238 @@
+import { BoundDecorators, boundDecorators } from '../../decorators/lib/bound'
+import { TypeFailure } from '../../exceptions'
+
+import {
+  Logger,
+  TsFoundationLoggerArgs,
+  TsFoundationStores,
+} from './types'
+
+export const GLOBAL_SCOPE: unique symbol = Symbol.for('@ts-foundation/core/scope')
+
+export const STORE_WAITERS: unique symbol = Symbol.for('@ts-foundation/core/store-waiters')
+
+export const GLOBAL_NAME = 'global'
+
+const SCOPE_BRAND: unique symbol = Symbol.for('@ts-foundation/core/scope-brand')
+
+/**
+ * @description Takes the store it waits for once its scope has one; `true` when it did.
+ */
+type Waiter = () => boolean
+
+type ScopeArgs = {
+  name: string
+  parent?: TsFoundationScope
+}
+
+type Holder = {
+  [GLOBAL_SCOPE]?: TsFoundationScope
+  [STORE_WAITERS]?: Set<Waiter>
+}
+
+const waiters = (): Set<Waiter> => {
+  const holder = globalThis as Holder
+
+  holder[STORE_WAITERS] ??= new Set()
+
+  return holder[STORE_WAITERS]
+}
+
+/**
+ * @description The logger of the global scope until another is set: each level to its `console` method, the
+ * record's place and message first.
+ */
+export const consoleLogger: Logger = {
+  log: ({ level, message, method, name, sender, ...details }) => {
+    console[level](`${ sender }.${ method } ${ name }: ${ message }`, details)
+  },
+}
+
+const notifyWaiters = (): void => {
+  waiters().forEach(waiter => {
+    if (waiter()) waiters().delete(waiter)
+  })
+}
+
+/**
+ * @description A named logger and a store of each kind for the decorators using it, set in builder style. A scope
+ * made by `TsFoundation.newScope({ name })` uses the global scope's logger, or store of a kind, when it has none of
+ * its own. The name tells scopes apart in messages and log records; it is not checked for uniqueness and does not
+ * change store keys.
+ *
+ * @example
+ *
+ * ```ts
+ * // billing/scope.ts: one scope per module, imported by its files
+ * export const billing = TsFoundation.newScope({ name: 'billing' })
+ * export const { Method, Fn } = billing
+ *
+ * // billing/billing.module.ts: configured once, before or after the decorated classes load
+ * billing.setStore(redisStores({
+ *   client,
+ *   prefix: 'billing:',
+ * }))
+ * ```
+ */
+export class TsFoundationScope {
+
+  readonly name: string
+
+  readonly #parent: TsFoundationScope | undefined
+
+  readonly #stores: TsFoundationStores = {}
+
+  #bound: BoundDecorators | undefined
+
+  #logger: Logger | null | undefined
+
+  constructor ({ name, parent }: ScopeArgs) {
+    if (typeof name !== 'string' || name === '') {
+      throw new TypeFailure({ message: 'A TsFoundation scope takes a non-empty name' })
+    }
+
+    this.name = name
+    this.#parent = parent
+    Object.defineProperty(this, SCOPE_BRAND, { value: true })
+  }
+
+  /**
+   * @description The scope's logger; without one, its parent's, and the console for the global scope; `undefined`
+   * when it reports nothing (`logger: null`).
+   */
+  get logger (): Logger | undefined {
+    if (this.#logger === null) return undefined
+
+    return this.#logger ?? (this.#parent ? this.#parent.logger : consoleLogger)
+  }
+
+  /**
+   * @description The `Method` decorators bound to this scope: each takes the scope unless its args name another.
+   */
+  get Method (): BoundDecorators['Method'] {
+    return this.#decorators().Method
+  }
+
+  /**
+   * @description The `Fn` wrappers bound to this scope: each takes the scope unless its args name another.
+   */
+  get Fn (): BoundDecorators['Fn'] {
+    return this.#decorators().Fn
+  }
+
+  /**
+   * @description The scope's store of a kind, or else its parent's; `undefined` when neither has one.
+   */
+  store<K extends keyof TsFoundationStores> (kind: K): TsFoundationStores[K] {
+    return this.#stores[kind] ?? this.#parent?.store(kind)
+  }
+
+  /**
+   * @description Replaces the logger decorators report to; `logger: null` reports nothing, `logger: undefined`
+   * goes back to the parent scope's, or the console for the global scope.
+   */
+  setLogger ({ logger }: TsFoundationLoggerArgs): this {
+    this.#logger = logger
+
+    return this
+  }
+
+  /**
+   * @description Replaces the stores it names, a store named as `undefined` being removed, and keeps the others.
+   * Decorators read stores at call time, so a store may be set before or after the modules using it are loaded.
+   */
+  setStore (stores: TsFoundationStores): this {
+    Object.assign(this.#stores, stores)
+    notifyWaiters()
+
+    return this
+  }
+
+  #decorators (): BoundDecorators {
+    this.#bound ??= boundDecorators(this)
+
+    return this.#bound
+  }
+
+  /**
+   * @description Removes the scope's logger and stores, so it uses its parent's again, or the console logger and no
+   * store for the global scope.
+   */
+  reset (): this {
+    this.#logger = undefined
+
+    for (const kind of Object.keys(this.#stores) as (keyof TsFoundationStores)[]) {
+      delete this.#stores[kind]
+    }
+
+    return this
+  }
+
+}
+
+/**
+ * @description The scope of every decorator that names none, shared by every copy of the package.
+ */
+export const globalScope = (): TsFoundationScope => {
+  const holder = globalThis as Holder
+
+  holder[GLOBAL_SCOPE] ??= new TsFoundationScope({ name: GLOBAL_NAME })
+
+  return holder[GLOBAL_SCOPE]
+}
+
+export const isScope = (value: unknown): value is TsFoundationScope =>
+  typeof value === 'object' && value !== null && (value as Partial<Record<typeof SCOPE_BRAND, unknown>>)[SCOPE_BRAND] === true
+
+/**
+ * @description The scope a decorator's `scope` option names, the global one when left out; anything but a scope
+ * throws `TypeFailure`.
+ */
+export const scopeOf = (decorator: string, scope: unknown): TsFoundationScope => {
+  if (scope === undefined) return globalScope()
+
+  if (!isScope(scope)) {
+    throw new TypeFailure({ message: `${ decorator } takes a scope made by TsFoundation.newScope` })
+  }
+
+  return scope
+}
+
+/**
+ * @description The logger of a scope, the global one unless given, read at call time.
+ */
+export const loggerOf = (scope: TsFoundationScope = globalScope()): Logger | undefined => scope.logger
+
+/**
+ * @description The store of a kind of a scope, the global one unless given, read at call time.
+ */
+export const storeOf = <K extends keyof TsFoundationStores> (
+  kind: K,
+  scope: TsFoundationScope = globalScope(),
+): TsFoundationStores[K] => scope.store(kind)
+
+/**
+ * @description Calls `take` with a scope's store of a kind: at once when it has one, otherwise once one is set;
+ * returns the function that stops waiting.
+ */
+export const whenStore = <K extends keyof TsFoundationStores> (
+  kind: K,
+  take: (store: NonNullable<TsFoundationStores[K]>) => void,
+  scope: TsFoundationScope = globalScope(),
+): () => void => {
+  const waiter: Waiter = () => {
+    const store = scope.store(kind)
+
+    if (store === undefined) return false
+
+    take(store)
+
+    return true
+  }
+
+  if (waiter()) return () => undefined
+
+  waiters().add(waiter)
+
+  return () => { waiters().delete(waiter) }
+}

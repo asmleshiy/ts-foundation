@@ -78,21 +78,14 @@ describe('Method.Once({ shared })', () => {
     value = faker.string.alpha(10)
     error = new Error(faker.lorem.word())
 
-    TsFoundation.setup({
-      stores: {
-        cache,
-        lock,
-      },
+    TsFoundation.setStore({
+      cache,
+      lock,
     })
   })
 
   afterEach(() => {
-    TsFoundation.setup({
-      stores: {
-        cache: undefined,
-        lock: undefined,
-      },
-    })
+    TsFoundation.reset()
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.resetAllMocks()
@@ -367,7 +360,7 @@ describe('Method.Once({ shared })', () => {
 
       it.each(['cache', 'lock'])('should reject with TypeFailure without the %s store', async kind => {
         // Given:
-        TsFoundation.setup({ stores: { [kind]: undefined } })
+        TsFoundation.setStore({ [kind]: undefined })
 
         // When:
         const sut = podOf().init()

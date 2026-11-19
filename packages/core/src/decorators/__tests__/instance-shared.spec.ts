@@ -66,11 +66,11 @@ describe('Method.Instance({ shared })', () => {
     value = { name: faker.string.alpha(10) }
     error = new Error(faker.lorem.word())
 
-    TsFoundation.setup({ stores: { cache } })
+    TsFoundation.setStore({ cache })
   })
 
   afterEach(() => {
-    TsFoundation.setup({ stores: { cache: undefined } })
+    TsFoundation.reset()
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.resetAllMocks()
@@ -282,7 +282,7 @@ describe('Method.Instance({ shared })', () => {
 
       it('should reject with TypeFailure without running the method', async () => {
         // Given:
-        TsFoundation.setup({ stores: { cache: undefined } })
+        TsFoundation.setStore({ cache: undefined })
 
         // When:
         const sut = new Target().load()

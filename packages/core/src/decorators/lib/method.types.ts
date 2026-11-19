@@ -1,4 +1,5 @@
 import { Issue } from '../../exceptions'
+import { TsFoundationScope } from '../../lifecycle/lib/scope'
 
 import { BroadcastChannel } from './channel'
 
@@ -43,6 +44,7 @@ export interface SingleDecorator {
 
 export type SingleArgs = {
   error: boolean
+  scope?: TsFoundationScope
 }
 
 /**
@@ -50,16 +52,18 @@ export type SingleArgs = {
  */
 export type SingleErrorArgs = {
   error: true
+  scope?: TsFoundationScope
 }
 
 /**
  * @description Shared mode of `Single`: one run at a time across every instance in every process, through a
  * lease on the `LockStore` key `{ name: shared }`, held for `ttl_ms` (30 s by default) and renewed while the
- * method runs, in the `LockStore` registered with `TsFoundation.setup`, read at call time. A skipped call
+ * method runs, in the `LockStore` set with `TsFoundation.setStore`, read at call time. A skipped call
  * resolves to `undefined`.
  */
 export type SharedSingleArgs = {
   error?: false
+  scope?: TsFoundationScope
   shared: string
   ttl_ms?: number
 }
@@ -69,21 +73,25 @@ export type SharedSingleArgs = {
  */
 export type SharedSingleErrorArgs = {
   error: true
+  scope?: TsFoundationScope
   shared: string
   ttl_ms?: number
 }
 
 export type DelayArgs = {
   delay_ms: number
+  scope?: TsFoundationScope
 }
 
 export type BroadcastArgs<T> = {
   channel: BroadcastChannel<T>
+  scope?: TsFoundationScope
 }
 
 export type BroadcastListenerArgs<T> = {
   channel: BroadcastChannel<T>
   group?: string
+  scope?: TsFoundationScope
 }
 
 /**
@@ -97,6 +105,7 @@ export type BroadcastMethod<T> = (...args: any[]) => Promise<T>
 export type ListenerMethod<T> = (message: T) => unknown
 
 export type TimeoutArgs = {
+  scope?: TsFoundationScope
   timeout_ms: number
 }
 
@@ -104,18 +113,20 @@ export type ThrottleArgs = {
   concurrency: number
   limit: number
   per_ms: number
+  scope?: TsFoundationScope
   timeout_ms: number
 }
 
 /**
  * @description Shared mode of `Throttle`: starts are counted in a `RateStore` under the `shared` key, so
  * `limit` per `per_ms` holds across every process; each process must pass the same `limit` and `per_ms` for
- * one key. The `RateStore` is the one registered with `TsFoundation.setup`, read at call time.
+ * one key. The `RateStore` is the one set with `TsFoundation.setStore`, read at call time.
  */
 export type SharedThrottleArgs = {
   concurrency?: number
   limit?: number
   per_ms?: number
+  scope?: TsFoundationScope
   shared: string
   timeout_ms?: number
 }
@@ -132,6 +143,7 @@ export type RetryArgs = {
   exponential: boolean
   if: (e: unknown) => boolean
   max_delay_ms: number
+  scope?: TsFoundationScope
   where: readonly ErrorClass[]
   where_not: readonly ErrorClass[]
 }
@@ -150,25 +162,35 @@ export type RetryFilter =
  * @description Keeps local-mode args from taking `shared`, so args holding it, even through a variable, resolve to
  * the shared overload and its checks.
  */
+/**
+ * @description `Method.Once()` args: only the scope, as local `Once` reads no store.
+ */
+export type OnceArgs = {
+  scope?: TsFoundationScope
+}
+
 export type NotShared = {
   shared?: never
 }
 
 export type InstanceArgs = {
+  scope?: TsFoundationScope
   ttl_ms: number
 }
 
 /**
  * @description Shared mode of `Instance` and `HashTable`: results go to a `CacheStore` under the `shared`
- * key, so every instance in every process reads them. The `CacheStore` is the one registered with
- * `TsFoundation.setup`, read at call time.
+ * key, so every instance in every process reads them. The `CacheStore` is the one set with
+ * `TsFoundation.setStore`, read at call time.
  */
 export type SharedCacheArgs = {
+  scope?: TsFoundationScope
   shared: string
   ttl_ms: number
 }
 
 export type HashTableArgs = {
+  scope?: TsFoundationScope
   ttl_ms: number
 }
 
@@ -183,10 +205,11 @@ export type VoidResult<F extends AnyMethod> = [Awaited<ReturnType<F>>] extends [
  * @description Shared mode of `Once`: the method succeeds once across every instance in every process. A
  * run holds a lease on the `LockStore` key `{ name: shared }` (`ttl_ms`, 30 s by default, renewed while it
  * runs); success leaves a done marker in the `CacheStore`, forever or for `done_ttl_ms`. Both stores are the
- * ones registered with `TsFoundation.setup`, read at call time.
+ * ones set with `TsFoundation.setStore`, read at call time.
  */
 export type SharedOnceArgs = {
   done_ttl_ms?: number
+  scope?: TsFoundationScope
   shared: string
   ttl_ms?: number
 }
@@ -219,17 +242,19 @@ export type BulkEmitterArgs<T> = {
   amount: number
   group_by: (entry: T) => string
   per_ms: number
+  scope?: TsFoundationScope
 }
 
 /**
- * @description Shared mode of `BulkEmitter`: entries go to the `QueueStore` registered with
- * `TsFoundation.setup` under the `shared` key, and every process sends batches from it, each entry claimed for
+ * @description Shared mode of `BulkEmitter`: entries go to the `QueueStore` set with
+ * `TsFoundation.setStore` under the `shared` key, and every process sends batches from it, each entry claimed for
  * `ttl_ms` (30 s by default) while it is sent.
  */
 export type SharedBulkEmitterArgs<T> = {
   amount?: number
   group_by?: (entry: T) => string
   per_ms?: number
+  scope?: TsFoundationScope
   shared: string
   ttl_ms?: number
 }
@@ -252,14 +277,15 @@ export interface BulkEmitterDecorator<T> {
 }
 
 /**
- * @description `Method.TryCatch` args: `logging: true` reports an error to the logger registered with
- * `TsFoundation.setup`; `entry` picks what of the arguments goes into the report; `resolve` turns the error into
+ * @description `Method.TryCatch` args: `logging: true` reports an error to the logger set with
+ * `TsFoundation.setLogger`; `entry` picks what of the arguments goes into the report; `resolve` turns the error into
  * the call's result, or throws its own.
  */
 export type TryCatchArgs<P extends unknown[], T> = {
   entry?: (...params: P) => object | undefined
   logging?: true
   resolve?: (e: Issue) => T
+  scope?: TsFoundationScope
 }
 
 /**

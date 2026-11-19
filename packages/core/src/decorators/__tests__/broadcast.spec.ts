@@ -61,18 +61,14 @@ describe('Method.Broadcast', () => {
     }
     channel = Broadcast.channel<User>(`users.${ faker.string.alpha(10) }`)
     body.mockResolvedValue(user)
-    TsFoundation.setup({
-      logger: { log },
-      stores: { bus },
-    })
+    TsFoundation
+      .setLogger({ logger: { log } })
+      .setStore({ bus })
   })
 
   afterEach(async () => {
     await TsFoundation.dispose()
-    TsFoundation.setup({
-      logger: undefined,
-      stores: { bus: undefined },
-    })
+    TsFoundation.reset()
     vi.restoreAllMocks()
     vi.resetAllMocks()
   })
@@ -304,11 +300,11 @@ describe('Method.Broadcast', () => {
 
       it('should listen once it is registered', async () => {
         // Given:
-        TsFoundation.setup({ stores: { bus: undefined } })
+        TsFoundation.setStore({ bus: undefined })
         listenFn()
 
         // When:
-        TsFoundation.setup({ stores: { bus } })
+        TsFoundation.setStore({ bus })
         await sleep(SETTLE_MS)
         await publisherOf(channel)()
 
@@ -320,14 +316,14 @@ describe('Method.Broadcast', () => {
         // Given:
         const subscribe = vi.spyOn(bus, 'subscribe')
 
-        TsFoundation.setup({ stores: { bus: undefined } })
+        TsFoundation.setStore({ bus: undefined })
 
         const sut = listenFn()
 
         await TsFoundation.dispose(sut)
 
         // When:
-        TsFoundation.setup({ stores: { bus } })
+        TsFoundation.setStore({ bus })
 
         // Then:
         expect(subscribe).not.toHaveBeenCalled()
@@ -454,7 +450,7 @@ describe('Method.Broadcast', () => {
 
       it('should reject with TypeFailure without running the method', async () => {
         // Given:
-        TsFoundation.setup({ stores: { bus: undefined } })
+        TsFoundation.setStore({ bus: undefined })
 
         // When:
         const result = publisherOf(channel)()

@@ -151,25 +151,17 @@ describe('AbortSignal cancellation', () => {
     gate = new Promise(resolve => { release = resolve })
     lock = new MemoryLockStore()
 
-    TsFoundation.setup({
-      stores: {
-        cache: new MemoryCacheStore(),
-        lock,
-        queue: new MemoryQueueStore(),
-      },
+    TsFoundation.setStore({
+      cache: new MemoryCacheStore(),
+      lock,
+      queue: new MemoryQueueStore(),
     })
   })
 
   afterEach(async () => {
     release()
     await TsFoundation.dispose()
-    TsFoundation.setup({
-      stores: {
-        cache: undefined,
-        lock: undefined,
-        queue: undefined,
-      },
-    })
+    TsFoundation.reset()
     vi.useRealTimers()
     vi.resetAllMocks()
   })

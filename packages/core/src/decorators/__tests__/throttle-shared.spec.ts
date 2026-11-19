@@ -124,13 +124,13 @@ describe('Method.Throttle({ shared })', () => {
     error = new Error(faker.lorem.word())
     gate = new Promise(resolve => { release = resolve })
 
-    TsFoundation.setup({ stores: { rate } })
+    TsFoundation.setStore({ rate })
   })
 
   afterEach(async () => {
     release()
     await TsFoundation.dispose()
-    TsFoundation.setup({ stores: { rate: undefined } })
+    TsFoundation.reset()
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.resetAllMocks()
@@ -449,7 +449,7 @@ describe('Method.Throttle({ shared })', () => {
 
       it('should reject with TypeFailure without running', async () => {
         // Given:
-        TsFoundation.setup({ stores: { rate: undefined } })
+        TsFoundation.setStore({ rate: undefined })
 
         // When:
         const sut = podOf().rate(value)

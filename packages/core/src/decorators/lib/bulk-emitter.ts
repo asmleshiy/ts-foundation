@@ -1,4 +1,5 @@
 import { registerDisposer } from '../../lifecycle/lib/registry'
+import { scopeOf } from '../../lifecycle/lib/scope'
 import { Checkbox } from '../../types'
 
 import { checkSignal } from './abort'
@@ -38,6 +39,7 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
     group_by,
     per_ms = 1_000,
   } = args || {}
+  const foundationScope = scopeOf('Method.BulkEmitter', args?.scope)
 
   const size = Math.max(1, amount)
 
@@ -98,7 +100,7 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
         send(self, batches, key)
 
         return batch.done
-      })
+      }, foundationScope)
 
       batches.set(key, batch)
 
@@ -136,7 +138,7 @@ const buildBulkEmitter = <T = never> (args?: Checkbox<BulkEmitterArgs<T>> | Shar
  * `TsFoundation.dispose()` (or `dispose(instance)`) sends the open batches at once; entries still buffered when
  * the process exits without it are lost.
  *
- * With `shared`, entries go to the `QueueStore` registered with `TsFoundation.setup`, under `{ name: shared }`,
+ * With `shared`, entries go to the `QueueStore` set with `TsFoundation.setStore`, under `{ name: shared }`,
  * so they survive any exit and every process sends batches of them. A call resolves once its entries are
  * pushed; a push that fails rejects with `StoreFailure`, entries JSON cannot encode or no store registered
  * reject with `TypeFailure`. A process sends `per_ms` after its first push since its last send, or at once when

@@ -91,13 +91,13 @@ describe('Method.BulkEmitter({ shared })', () => {
     error = new Error(faker.lorem.word())
     gate = new Promise(resolve => { open = resolve })
 
-    TsFoundation.setup({ stores: { queue } })
+    TsFoundation.setStore({ queue })
   })
 
   afterEach(async () => {
     open()
     await TsFoundation.dispose()
-    TsFoundation.setup({ stores: { queue: undefined } })
+    TsFoundation.reset()
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.resetAllMocks()
@@ -463,7 +463,7 @@ describe('Method.BulkEmitter({ shared })', () => {
 
       it('should reject with TypeFailure', async () => {
         // Given:
-        TsFoundation.setup({ stores: { queue: undefined } })
+        TsFoundation.setStore({ queue: undefined })
 
         // When:
         const sut = new (podOf())().send([eventOf()])

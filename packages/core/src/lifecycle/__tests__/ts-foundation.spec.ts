@@ -86,6 +86,41 @@ describe(TsFoundation.name, () => {
 
     })
 
+    describe('when called with a scope', () => {
+
+      it('should run only the disposers of that scope', async () => {
+        // Given:
+        const scope = TsFoundation.newScope({ name: faker.string.alpha(8) })
+        const other = vi.fn()
+
+        registerDisposer(owner, dispose, scope)
+        registerDisposer(owner, other, TsFoundation.newScope({ name: faker.string.alpha(8) }))
+
+        // When:
+        await TsFoundation.dispose(scope)
+
+        // Then:
+        expect(dispose).toHaveBeenCalledOnce()
+        expect(other).not.toHaveBeenCalled()
+      })
+
+      it('should run the disposers registered without a scope for the global one', async () => {
+        // Given:
+        const scoped = vi.fn()
+
+        registerDisposer(owner, dispose)
+        registerDisposer(owner, scoped, TsFoundation.newScope({ name: faker.string.alpha(8) }))
+
+        // When:
+        await TsFoundation.dispose(TsFoundation.reset())
+
+        // Then:
+        expect(dispose).toHaveBeenCalledOnce()
+        expect(scoped).not.toHaveBeenCalled()
+      })
+
+    })
+
     describe('when a disposer has run', () => {
 
       it('should NOT run it again', async () => {

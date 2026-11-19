@@ -84,7 +84,7 @@ describe('Method.Timeout', () => {
   afterEach(async () => {
     release()
     await TsFoundation.dispose()
-    TsFoundation.setup({ logger: undefined })
+    TsFoundation.reset()
     vi.useRealTimers()
     vi.resetAllMocks()
   })
@@ -272,7 +272,7 @@ describe('Method.Timeout', () => {
 
       it('should report the timeout', async () => {
         // Given:
-        TsFoundation.setup({ logger: { log } })
+        TsFoundation.setLogger({ logger: { log } })
 
         const sut = new Target().reported()
         const timedOut = expect(sut).rejects.toBeInstanceOf(OperationTimedOutIssue)

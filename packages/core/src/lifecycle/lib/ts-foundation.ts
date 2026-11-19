@@ -1,15 +1,33 @@
-import { registerLogger } from './logger-registry'
-import { registrations } from './registry'
-import { registerStores } from './stores-registry'
-import { TsFoundationSetupArgs } from './types'
+import { Registration, registrations } from './registry'
+import { globalScope, isScope, TsFoundationScope } from './scope'
+import {
+  TsFoundationLoggerArgs,
+  TsFoundationScopeArgs,
+  TsFoundationStores,
+} from './types'
+
+const isDue = ({ owner, scope }: Registration, target: object | undefined): boolean => {
+  if (target === undefined) return true
+  if (isScope(target)) return (scope ?? globalScope()) === target
+
+  return owner === target
+}
 
 /**
- * @description Library-wide controls.
+ * @description Library-wide controls. `setLogger`, `setStore` and `reset` configure the global scope, the scope of
+ * every decorator that names none, and return it for the next call; `newScope` makes another scope.
  *
  * @example
  *
  * ```ts
  * import { TsFoundation } from '@ts-foundation/core'
+ *
+ * TsFoundation
+ *   .setLogger({ logger: { log: args => console.error(args) } })
+ *   .setStore(redisStores({
+ *     client: new Redis(process.env.REDIS_URL),
+ *     prefix: 'billing:',
+ *   }))
  *
  * process.once('SIGTERM', async () => {
  *   await TsFoundation.dispose() // sends buffered BulkEmitter batches, settles queued Throttle calls
@@ -20,37 +38,41 @@ import { TsFoundationSetupArgs } from './types'
 export abstract class TsFoundation {
 
   /**
-   * @description Settles the state the library holds in memory, for one instance or for all of them: buffered
-   * batches are sent, queued calls are canceled. Resolves once everything has settled; never rejects.
+   * @description Replaces the global scope's logger, the console until set; `logger: null` reports nothing,
+   * `logger: undefined` goes back to the console.
    */
+  static setLogger = (args: TsFoundationLoggerArgs): TsFoundationScope => globalScope().setLogger(args)
+
   /**
-   * @description Sets library-wide defaults. `logger` replaces the logger decorators report to (`undefined`
-   * removes it); left out, the logger is kept. `stores` replaces the default stores it names (a store named as
-   * `undefined` is removed) and keeps the others; decorators read them at call time, so `setup` may run before
-   * or after the modules that use them are loaded.
-   *
-   * @example
-   *
-   * ```ts
-   * TsFoundation.setup({
-   *   logger: { log: args => console.error(args) },
-   *   stores: {
-   *     cache: new MemoryCacheStore(),
-   *     lock: new MemoryLockStore(),
-   *   },
-   * })
-   * ```
+   * @description Replaces the global scope's stores it names, a store named as `undefined` being removed, and
+   * keeps the others; it also takes a bundle such as `redisStores()`.
    */
-  static setup = (args: TsFoundationSetupArgs): void => {
-    const { stores } = args
+  static setStore = (stores: TsFoundationStores): TsFoundationScope => globalScope().setStore(stores)
 
-    if (Object.hasOwn(args, 'logger')) registerLogger(args.logger)
-    if (stores) registerStores(stores)
-  }
+  /**
+   * @description Removes the global scope's logger and stores: the console logger and no store again.
+   */
+  static reset = (): TsFoundationScope => globalScope().reset()
 
-  static dispose = async (instance?: object): Promise<void> => {
+  /**
+   * @description A new scope named `name`, configured with the same builder, for a library, a module or a test that
+   * needs a configuration of its own; without a logger, or a store of a kind, it uses the global scope's. A name
+   * that is not a non-empty string throws `TypeFailure`.
+   */
+  static newScope = (args: TsFoundationScopeArgs): TsFoundationScope => new TsFoundationScope({
+    ...args,
+    parent: globalScope(),
+  })
+
+  /**
+   * @description Settles the state the library holds in memory: buffered batches are sent, queued calls are
+   * canceled, listeners stop. With an instance (or a class, or an `Fn` wrapper), the state held for it; with a
+   * scope, the state of the decorators using it; without either, all of it. Resolves once everything has
+   * settled; never rejects.
+   */
+  static dispose = async (target?: object): Promise<void> => {
     const all = registrations()
-    const due = [...all].filter(({ owner }) => instance === undefined || owner === instance)
+    const due = [...all].filter(registration => isDue(registration, target))
 
     due.forEach(registration => all.delete(registration))
 

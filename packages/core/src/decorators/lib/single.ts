@@ -1,4 +1,5 @@
 import { OperationAbortedIssue, TypeFailure } from '../../exceptions'
+import { scopeOf } from '../../lifecycle/lib/scope'
 import { Checkbox } from '../../types'
 
 import { checkSignal } from './abort'
@@ -30,6 +31,7 @@ const DECORATOR = 'Method.Single'
 
 const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSingleErrorArgs): Wrap => {
   const { error } = args || {}
+  const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   const skip = (): undefined => {
     if (error) throw new OperationAbortedIssue()
@@ -55,7 +57,7 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
             decorator: DECORATOR,
             method: scope.name,
             shared,
-            store: lockStoreOf(DECORATOR, shared),
+            store: lockStoreOf(DECORATOR, shared, foundationScope),
             ttl_ms,
           })
 
@@ -112,7 +114,7 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
  * key `{ name: shared }`, held for `ttl_ms` (30 s by default) and renewed every `ttl_ms / 3` while the method
  * runs, so a process that dies blocks the key for at most `ttl_ms`. A call made while the key is held, in
  * this process or another, is skipped as above. A failing store rejects with `StoreFailure` and the method
- * does not run; no store registered with `TsFoundation.setup` rejects with `TypeFailure`. A lost
+ * does not run; no store set with `TsFoundation.setStore` rejects with `TypeFailure`. A lost
  * lease does not stop the method. Without fencing, a pause longer than `ttl_ms` (a long GC pause, a store
  * failover) can let two runs overlap.
  *

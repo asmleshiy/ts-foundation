@@ -1,3 +1,4 @@
+import { scopeOf } from '../../lifecycle/lib/scope'
 import { Checkbox } from '../../types'
 
 import { abortableSleep, checkSignal } from './abort'
@@ -15,6 +16,9 @@ import {
 
 const buildDelay = (args?: Checkbox<DelayArgs>): Wrap => {
   const { delay_ms } = args || {}
+
+  scopeOf('Method.Delay', args?.scope)
+
   const delay = typeof delay_ms === 'number' && delay_ms > 0 ? delay_ms : 0
 
   return method => async call => {

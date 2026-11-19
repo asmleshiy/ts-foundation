@@ -1,3 +1,4 @@
+import { faker } from '@faker-js/faker'
 import {
   afterEach,
   beforeEach,
@@ -10,7 +11,7 @@ import {
 
 import { TsFoundation } from '..'
 import { MemoryBusStore } from '../../stores'
-import { whenStore } from '../lib/stores-registry'
+import { whenStore } from '../lib/scope'
 
 describe(whenStore.name, () => {
 
@@ -23,7 +24,7 @@ describe(whenStore.name, () => {
   })
 
   afterEach(() => {
-    TsFoundation.setup({ stores: { bus: undefined } })
+    TsFoundation.reset()
     vi.resetAllMocks()
   })
 
@@ -31,7 +32,7 @@ describe(whenStore.name, () => {
 
     it('should take it at once', () => {
       // Given:
-      TsFoundation.setup({ stores: { bus } })
+      TsFoundation.setStore({ bus })
 
       // When:
       whenStore('bus', take)
@@ -49,7 +50,7 @@ describe(whenStore.name, () => {
       whenStore('bus', take)
 
       // When:
-      TsFoundation.setup({ stores: { bus } })
+      TsFoundation.setStore({ bus })
 
       // Then:
       expect(take).toHaveBeenCalledExactlyOnceWith(bus)
@@ -58,10 +59,10 @@ describe(whenStore.name, () => {
     it('should take it once only', () => {
       // Given:
       whenStore('bus', take)
-      TsFoundation.setup({ stores: { bus } })
+      TsFoundation.setStore({ bus })
 
       // When:
-      TsFoundation.setup({ stores: { bus: new MemoryBusStore() } })
+      TsFoundation.setStore({ bus: new MemoryBusStore() })
 
       // Then:
       expect(take).toHaveBeenCalledOnce()
@@ -70,10 +71,10 @@ describe(whenStore.name, () => {
     it('should keep waiting while other stores are registered', () => {
       // Given:
       whenStore('bus', take)
-      TsFoundation.setup({ stores: { cache: undefined } })
+      TsFoundation.setStore({ cache: undefined })
 
       // When:
-      TsFoundation.setup({ stores: { bus } })
+      TsFoundation.setStore({ bus })
 
       // Then:
       expect(take).toHaveBeenCalledExactlyOnceWith(bus)
@@ -86,7 +87,46 @@ describe(whenStore.name, () => {
       stop()
 
       // When:
-      TsFoundation.setup({ stores: { bus } })
+      TsFoundation.setStore({ bus })
+
+      // Then:
+      expect(take).not.toHaveBeenCalled()
+    })
+
+  })
+
+  describe('when a new scope waits', () => {
+
+    it('should take the global scope\'s store once set', () => {
+      // Given:
+      whenStore('bus', take, TsFoundation.newScope({ name: faker.string.alpha(8) }))
+
+      // When:
+      TsFoundation.setStore({ bus })
+
+      // Then:
+      expect(take).toHaveBeenCalledExactlyOnceWith(bus)
+    })
+
+    it('should take its own store once set', () => {
+      // Given:
+      const scope = TsFoundation.newScope({ name: faker.string.alpha(8) })
+
+      whenStore('bus', take, scope)
+
+      // When:
+      scope.setStore({ bus })
+
+      // Then:
+      expect(take).toHaveBeenCalledExactlyOnceWith(bus)
+    })
+
+    it('should NOT take a store set on another scope', () => {
+      // Given:
+      whenStore('bus', take, TsFoundation.newScope({ name: faker.string.alpha(8) }))
+
+      // When:
+      TsFoundation.newScope({ name: faker.string.alpha(8) }).setStore({ bus })
 
       // Then:
       expect(take).not.toHaveBeenCalled()

@@ -36,6 +36,10 @@ type MethodDecorators = {
  * signal included. A shared run gets a signal of its own, aborted only once every caller waiting on it has
  * aborted, and a `Timeout` one that also aborts at its deadline; either takes the caller's place in the
  * arguments. `HashTable` keys the arguments without the signal. `TryCatch` ignores signals.
+ *
+ * Every decorator takes a `scope` option, a scope from `TsFoundation.newScope`, whose logger and stores it uses and
+ * which `TsFoundation.dispose(scope)` settles; without it, the global scope. `scope.Method` holds the same
+ * decorators with the scope passed to each.
  */
 export const Method: Readonly<MethodDecorators> = Object.freeze({
   Broadcast,

@@ -92,12 +92,12 @@ describe('Method.Single({ shared })', () => {
     error = new Error(faker.lorem.word())
     gate = new Promise(resolve => { open = resolve })
 
-    TsFoundation.setup({ stores: { lock } })
+    TsFoundation.setStore({ lock })
   })
 
   afterEach(() => {
     open()
-    TsFoundation.setup({ stores: { lock: undefined } })
+    TsFoundation.reset()
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.resetAllMocks()
@@ -310,7 +310,7 @@ describe('Method.Single({ shared })', () => {
 
       it('should reject with TypeFailure without running', async () => {
         // Given:
-        TsFoundation.setup({ stores: { lock: undefined } })
+        TsFoundation.setStore({ lock: undefined })
 
         // When:
         const sut = new Target().run()

@@ -12,17 +12,15 @@ export type RedisStores = {
 }
 
 /**
- * @description Every Redis store on one client and prefix, for `TsFoundation.setup`.
+ * @description Every Redis store on one client and prefix, for `TsFoundation.setStore`.
  *
  * @example
  *
  * ```ts
- * TsFoundation.setup({
- *   stores: redisStores({
- *     client: new Redis(process.env.REDIS_URL),
- *     prefix: 'billing:',
- *   }),
- * })
+ * TsFoundation.setStore(redisStores({
+ *   client: new Redis(process.env.REDIS_URL),
+ *   prefix: 'billing:',
+ * }))
  * ```
  */
 export const redisStores = (args: RedisStoreArgs): RedisStores => ({

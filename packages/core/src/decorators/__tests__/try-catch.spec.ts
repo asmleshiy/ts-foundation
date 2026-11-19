@@ -114,11 +114,12 @@ describe('Method.TryCatch', () => {
     value = faker.string.alpha(10)
     error = new Error(faker.lorem.sentence())
 
-    TsFoundation.setup({ logger })
+    TsFoundation.setLogger({ logger })
   })
 
   afterEach(() => {
-    TsFoundation.setup({ logger: undefined })
+    TsFoundation.reset()
+    vi.restoreAllMocks()
     vi.resetAllMocks()
   })
 
@@ -221,6 +222,7 @@ describe('Method.TryCatch', () => {
           message: error.message,
           method: 'fetch',
           name: 'FailureInstance',
+          scope: 'global',
           sender: 'Target',
           stack: expect.any(String),
         })
@@ -264,6 +266,7 @@ describe('Method.TryCatch', () => {
           message: issue.message,
           method: 'fetch',
           name: 'IssueInstance',
+          scope: 'global',
           sender: 'Target',
           stack: issue.stack,
         })
@@ -579,11 +582,13 @@ describe('Method.TryCatch', () => {
 
     })
 
-    describe('when no logger is registered', () => {
+    describe('when logging is turned off with logger: null', () => {
 
       it('should reject with the issue and report nothing', async () => {
         // Given:
-        TsFoundation.setup({ logger: undefined })
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+        TsFoundation.setLogger({ logger: null })
         body.mockRejectedValue(error)
 
         // When:
@@ -592,6 +597,31 @@ describe('Method.TryCatch', () => {
         // Then:
         await expect(sut).rejects.toMatchObject({ cause: error })
         expect(log).not.toHaveBeenCalled()
+        expect(consoleError).not.toHaveBeenCalled()
+      })
+
+    })
+
+    describe('when no logger is set', () => {
+
+      it('should report to the console', async () => {
+        // Given:
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+        TsFoundation.setLogger({ logger: undefined })
+        body.mockRejectedValue(error)
+
+        // When:
+        await new Target().fetch(id).catch(() => undefined)
+
+        // Then:
+        expect(consoleError).toHaveBeenCalledExactlyOnceWith(
+          `Target.fetch FailureInstance: ${ error.message }`,
+          expect.objectContaining({
+            cause: error,
+            scope: 'global',
+          }),
+        )
       })
 
     })

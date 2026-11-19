@@ -56,13 +56,7 @@ describe('Fn', () => {
   afterEach(async () => {
     release()
     await TsFoundation.dispose()
-    TsFoundation.setup({
-      logger: undefined,
-      stores: {
-        cache: undefined,
-        queue: undefined,
-      },
-    })
+    TsFoundation.reset()
     vi.useRealTimers()
     vi.resetAllMocks()
   })
@@ -241,7 +235,7 @@ describe('Fn', () => {
         const cache = new MemoryCacheStore()
         const set = vi.spyOn(cache, 'set')
 
-        TsFoundation.setup({ stores: { cache } })
+        TsFoundation.setStore({ cache })
         body.mockResolvedValue(value)
 
         const sut = Fn.Instance({
@@ -309,7 +303,7 @@ describe('Fn', () => {
         const queue = new MemoryQueueStore()
         const claim = vi.spyOn(queue, 'claim')
 
-        TsFoundation.setup({ stores: { queue } })
+        TsFoundation.setStore({ queue })
 
         const sut = Fn.BulkEmitter<string>({
           per_ms: PER_MS,

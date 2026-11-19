@@ -1,5 +1,5 @@
 import { StoreFailure, TypeFailure } from '../../exceptions'
-import { storeOf } from '../../lifecycle/lib/stores-registry'
+import { storeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
 import { LockStore, StoreKey } from '../../stores'
 
 export const DEFAULT_LEASE_MS = 30_000
@@ -63,14 +63,14 @@ export const isSharedLock = (decorator: string, args: object | undefined): args 
 }
 
 /**
- * @description The registered lock store, read at call time; none rejects with `TypeFailure`.
+ * @description The scope's lock store, read at call time; none rejects with `TypeFailure`.
  */
-export const lockStoreOf = (decorator: string, shared: string): LockStore => {
-  const found = storeOf('lock')
+export const lockStoreOf = (decorator: string, shared: string, scope: TsFoundationScope): LockStore => {
+  const found = storeOf('lock', scope)
 
   if (!found) {
     throw new TypeFailure({
-      message: `${ decorator }({ shared: '${ shared }' }) needs a lock store: register one with TsFoundation.setup`,
+      message: `${ decorator }({ shared: '${ shared }' }) needs a lock store: set one on the scope '${ scope.name }'`,
     })
   }
 

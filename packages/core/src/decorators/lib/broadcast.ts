@@ -1,6 +1,11 @@
 import { StoreFailure, TypeFailure } from '../../exceptions'
 import { registerDisposer } from '../../lifecycle/lib/registry'
-import { storeOf, whenStore } from '../../lifecycle/lib/stores-registry'
+import {
+  scopeOf,
+  storeOf,
+  TsFoundationScope,
+  whenStore,
+} from '../../lifecycle/lib/scope'
 import { BusStore, BusUnsubscribe } from '../../stores'
 import { fromJson, toJson } from '../../utils'
 
@@ -35,6 +40,7 @@ type Envelope = {
 type Listener = {
   channel: BroadcastChannel<unknown>
   group?: string
+  scope: TsFoundationScope
 }
 
 /**
@@ -66,6 +72,7 @@ type BusFailure = {
   channel: string
   decorator: string
   method: string
+  scope: TsFoundationScope
 }
 
 const isInitializerContext = (value: unknown): value is InitializerContext =>
@@ -82,8 +89,14 @@ const checkChannel = (decorator: string, channel: unknown): BroadcastChannel<unk
 const checkListener = (args: BroadcastListenerArgs<unknown> | undefined): Listener => {
   const { channel, group } = args || {}
   const checked = checkChannel(LISTENER, channel)
+  const scope = scopeOf(LISTENER, args?.scope)
 
-  if (group === undefined) return { channel: checked }
+  if (group === undefined) {
+    return {
+      channel: checked,
+      scope,
+    }
+  }
 
   if (typeof group !== 'string' || group === '') {
     throw new TypeFailure({ message: `${ LISTENER } takes a non-empty group` })
@@ -92,10 +105,11 @@ const checkListener = (args: BroadcastListenerArgs<unknown> | undefined): Listen
   return {
     channel: checked,
     group,
+    scope,
   }
 }
 
-const reportBusFailure = ({ cause, channel, decorator, method }: BusFailure): void => report({
+const reportBusFailure = ({ cause, channel, decorator, method, scope }: BusFailure): void => report({
   entry: undefined,
   issue: new StoreFailure({
     cause,
@@ -104,15 +118,16 @@ const reportBusFailure = ({ cause, channel, decorator, method }: BusFailure): vo
     sender: decorator,
   }),
   method,
+  scope,
   sender: decorator,
 })
 
-const busOf = (name: string): BusStore => {
-  const bus = storeOf('bus')
+const busOf = (name: string, scope: TsFoundationScope): BusStore => {
+  const bus = storeOf('bus', scope)
 
   if (!bus) {
     throw new TypeFailure({
-      message: `${ DECORATOR }({ channel: '${ name }' }) needs a bus store: register one with TsFoundation.setup`,
+      message: `${ DECORATOR }({ channel: '${ name }' }) needs a bus store: set one on the scope '${ scope.name }'`,
     })
   }
 
@@ -129,9 +144,10 @@ const dataOf = (message: string): { data: unknown } | undefined => {
 
 const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
   const { name } = checkChannel(DECORATOR, args?.channel)
+  const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   return (method, scope) => async call => {
-    const bus = busOf(name)
+    const bus = busOf(name, foundationScope)
     const result = await method(call)
     const message = toJson<Envelope>({
       channel: name,
@@ -155,6 +171,7 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
         channel: name,
         decorator: DECORATOR,
         method: scope.name,
+        scope: foundationScope,
       })
     }
 
@@ -169,7 +186,7 @@ const LISTENING = new WeakSet<object>()
  * `TsFoundation.dispose(owner)`.
  */
 const listen = ({ listener, method, owner, self }: Listen): void => {
-  const { channel, group } = listener
+  const { channel, group, scope } = listener
 
   let stopped = false
   let unsubscribe: BusUnsubscribe | undefined
@@ -197,17 +214,18 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
           channel: channel.name,
           decorator: LISTENER,
           method: method.name,
+          scope,
         }),
       )
   }
 
-  const cancel = whenStore('bus', subscribe)
+  const cancel = whenStore('bus', subscribe, scope)
 
   registerDisposer(owner, async () => {
     stopped = true
     cancel()
     await unsubscribe?.()
-  })
+  }, scope)
 }
 
 const pend = (prototype: object, pending: PendingListener): void => {
@@ -250,7 +268,7 @@ export const listenPending = (instance: object): void => {
  * nothing. The message is the JSON of `{ channel, data, sent_at }`: a result JSON cannot encode rejects with
  * `TypeFailure`, and a listener gets `data` as JSON gives it back (a `Date` as a string). The call waits for the
  * publish, so messages of one caller keep their order; a failing bus does not fail the call and is reported to
- * the logger registered with `TsFoundation.setup` as a `StoreFailure`. No bus store registered rejects with
+ * the logger set with `TsFoundation.setLogger` as a `StoreFailure`. No bus store registered rejects with
  * `TypeFailure` before the method runs. Async methods only.
  *
  * @example
@@ -287,8 +305,9 @@ export function BroadcastFn<T> (args: BroadcastArgs<T>): FnDecorator<BroadcastMe
  *
  * A static method listens from the class's definition; an instance method from each instance's creation: on its
  * own with standard decorators, and only in a class marked `@Class.BroadcastListeners()` with legacy ones
- * (`experimentalDecorators`); without the mark, a legacy instance method does not listen. Listening starts once a bus store is registered with `TsFoundation.setup` and stops with
- * `TsFoundation.dispose(instance)` (the class for a static method) or `TsFoundation.dispose()`.
+ * (`experimentalDecorators`); without the mark, a legacy instance method does not listen. Listening starts once
+ * a bus store is set with `TsFoundation.setStore` and stops with `TsFoundation.dispose(instance)` (the class for a
+ * static method) or `TsFoundation.dispose()`.
  *
  * @example
  *

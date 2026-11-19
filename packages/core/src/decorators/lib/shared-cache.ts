@@ -1,5 +1,5 @@
 import { TypeFailure } from '../../exceptions'
-import { storeOf } from '../../lifecycle/lib/stores-registry'
+import { scopeOf, storeOf } from '../../lifecycle/lib/scope'
 import { CacheStore, StoreKey } from '../../stores'
 import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
@@ -71,14 +71,15 @@ const write = async (cache: CacheStore, key: StoreKey, ttl_ms: number, value: st
  */
 export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Invoke): SharedCache => {
   const { shared, ttl_ms } = args
+  const foundationScope = scopeOf(decorator, args.scope)
   const pending = new Map<string, Promise<unknown>>()
 
   const resolve = async ({ call, id }: SharedCall): Promise<unknown> => {
-    const cache = storeOf('cache')
+    const cache = storeOf('cache', foundationScope)
 
     if (!cache) {
       throw new TypeFailure({
-        message: `${ decorator }({ shared: '${ shared }' }) needs a cache store: register one with TsFoundation.setup`,
+        message: `${ decorator }({ shared: '${ shared }' }) needs a cache store: set one on the scope '${ foundationScope.name }'`,
       })
     }
 

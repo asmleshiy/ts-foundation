@@ -1,5 +1,5 @@
 import { TypeFailure } from '../../exceptions'
-import { storeOf } from '../../lifecycle/lib/stores-registry'
+import { scopeOf, storeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
 import { CacheStore, LockStore, StoreKey } from '../../stores'
 
 import {
@@ -18,6 +18,8 @@ import {
   Wrap,
 } from './decorate'
 import {
+  NotShared,
+  OnceArgs,
   OnceDecorator,
   OnceFnDecorator,
   SharedOnceArgs,
@@ -46,8 +48,8 @@ type Stores = {
   lock: LockStore
 }
 
-const isSharedOnce = (args: SharedOnceArgs | undefined): args is SharedOnceArgs => {
-  if (!args) return false
+const isSharedOnce = (args: OnceArgs | SharedOnceArgs | undefined): args is SharedOnceArgs => {
+  if (!args || !('shared' in args)) return false
 
   const { done_ttl_ms, shared, ttl_ms } = args
 
@@ -58,13 +60,13 @@ const isSharedOnce = (args: SharedOnceArgs | undefined): args is SharedOnceArgs 
   return true
 }
 
-const storesOf = (shared: string): Stores => {
-  const cache = storeOf('cache')
-  const lock = storeOf('lock')
+const storesOf = (shared: string, scope: TsFoundationScope): Stores => {
+  const cache = storeOf('cache', scope)
+  const lock = storeOf('lock', scope)
 
   if (!cache || !lock) {
     throw new TypeFailure({
-      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a cache and a lock store: register them with TsFoundation.setup`,
+      message: `${ DECORATOR }({ shared: '${ shared }' }) needs a cache and a lock store: set them on the scope '${ scope.name }'`,
     })
   }
 
@@ -76,6 +78,7 @@ const storesOf = (shared: string): Stores => {
 
 const sharedOnce = (args: SharedOnceArgs, method: Invoke, scope: Scope): Invoke => {
   const { done_ttl_ms, shared, ttl_ms = DEFAULT_LEASE_MS } = args
+  const foundationScope = scopeOf(DECORATOR, args.scope)
   const marker: StoreKey = {
     id: 'done',
     name: shared,
@@ -146,7 +149,7 @@ const sharedOnce = (args: SharedOnceArgs, method: Invoke, scope: Scope): Invoke 
   }
 
   const run = async (call: Call): Promise<void> => {
-    const stores = storesOf(shared)
+    const stores = storesOf(shared, foundationScope)
 
     while (!await hasMarker(stores) && !await runLocked(stores, call)) {
       await abortableSleep(POLL_MS, call.context.signal)
@@ -178,12 +181,14 @@ const sharedOnce = (args: SharedOnceArgs, method: Invoke, scope: Scope): Invoke 
   }
 }
 
-const buildOnce = (args?: SharedOnceArgs): Wrap => {
+const buildOnce = (args?: OnceArgs | SharedOnceArgs): Wrap => {
   if (isSharedOnce(args)) {
     const shared = args
 
     return (method, scope) => sharedOnce(shared, method, scope)
   }
+
+  scopeOf(DECORATOR, args?.scope)
 
   return (method, scope) => {
     const states = new WeakMap<object, State>()
@@ -245,8 +250,8 @@ const buildOnce = (args?: SharedOnceArgs): Wrap => {
  * 30 s by default, renewed while it runs); a call made while another process runs it waits, checking every
  * 500 ms, until the marker appears or the lock is free, so it resolves only once the method has succeeded
  * somewhere. Concurrent calls in one process share one run. A rejection leaves no marker, so the next call,
- * in any process, runs again. A failing store rejects with `StoreFailure`; no store registered with
- * `TsFoundation.setup` rejects with `TypeFailure`. Only async methods returning `Promise<void>`.
+ * in any process, runs again. A failing store rejects with `StoreFailure`; no store set with
+ * `TsFoundation.setStore` rejects with `TypeFailure`. Only async methods returning `Promise<void>`.
  *
  * @example
  *
@@ -262,9 +267,9 @@ const buildOnce = (args?: SharedOnceArgs): Wrap => {
  * }
  * ```
  */
-export function Once (): OnceDecorator
+export function Once (args?: OnceArgs & NotShared): OnceDecorator
 export function Once (args: SharedOnceArgs): SharedOnceDecorator
-export function Once (args?: SharedOnceArgs): OnceDecorator | SharedOnceDecorator {
+export function Once (args?: OnceArgs | SharedOnceArgs): OnceDecorator | SharedOnceDecorator {
   return decorate(buildOnce(args))
 }
 
@@ -272,8 +277,8 @@ export function Once (args?: SharedOnceArgs): OnceDecorator | SharedOnceDecorato
  * @description The function form of `Method.Once`: `Fn.Once(args)(fn)` returns a wrapper of `fn`'s
  * type that owns its state.
  */
-export function OnceFn (): OnceFnDecorator
+export function OnceFn (args?: OnceArgs & NotShared): OnceFnDecorator
 export function OnceFn (args: SharedOnceArgs): SharedOnceFnDecorator
-export function OnceFn (args?: SharedOnceArgs): OnceFnDecorator | SharedOnceFnDecorator {
+export function OnceFn (args?: OnceArgs | SharedOnceArgs): OnceFnDecorator | SharedOnceFnDecorator {
   return decorateFn(buildOnce(args))
 }

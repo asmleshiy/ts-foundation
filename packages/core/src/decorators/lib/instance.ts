@@ -1,3 +1,4 @@
+import { scopeOf } from '../../lifecycle/lib/scope'
 import { Checkbox } from '../../types'
 
 import {
@@ -42,6 +43,8 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
   const { ttl_ms } = args || {}
   const ttl = ttlOf(ttl_ms)
 
+  scopeOf('Method.Instance', args?.scope)
+
   return (method, scope) => {
     const cache = new WeakMap<object, Entry>()
 
@@ -80,7 +83,7 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
  * instance in every process reads it. Only async methods; `ttl_ms` is required. Concurrent calls in one
  * process share one promise; a result is returned as the store gives it back (JSON, so a `Date` becomes a
  * string), and a result JSON cannot encode is returned but not stored. A failing store counts as a miss or a
- * skipped write; no store registered with `TsFoundation.setup` rejects with `TypeFailure`.
+ * skipped write; no store set with `TsFoundation.setStore` rejects with `TypeFailure`.
  *
  * @example
  *
