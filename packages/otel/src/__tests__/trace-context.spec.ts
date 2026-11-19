@@ -27,7 +27,7 @@ import { Harness, harnessOf } from './harness'
 
 const SETTLE_MS = 20
 
-describe('the trace context across Broadcast', () => {
+describe('the trace context across Broadcast and root spans', () => {
 
   let sut: Telemetry
 
@@ -186,6 +186,31 @@ describe('the trace context across Broadcast', () => {
 
         expect(consumer?.parentSpanContext?.spanId).toBe(spanId)
         expect(consumer?.spanContext().traceId).toBe(traceId)
+      })
+
+    })
+
+    describe('when a root span opens under an active one', () => {
+
+      it('should start a trace of its own, as an Interval run does', () => {
+        // When:
+        harness.tracer.startActiveSpan('request', request => {
+          sut.span({
+            attributes: {},
+            function: 'poll',
+            name: 'interval poll',
+            root: true,
+            scope: 'global',
+          }, span => span.end({ status: 'ok' }))
+          request.end()
+        })
+
+        // Then:
+        const [run, request] = harness.spans()
+
+        expect(run?.name).toBe('interval poll')
+        expect(run?.parentSpanContext).toBeUndefined()
+        expect(run?.spanContext().traceId).not.toBe(request?.spanContext().traceId)
       })
 
     })

@@ -226,6 +226,7 @@ describe(otelTelemetry.name, () => {
           size: 3,
         }, 'ts_foundation.bulk.batch.size', { 'error.type': 'RangeError' }, 3],
         ['cache', 'cache', { result: 'hit' }, 'ts_foundation.cache.requests', { 'ts_foundation.cache.result': 'hit' }, 1],
+        ['interval.run', 'interval.run', { result: 'skipped' }, 'ts_foundation.interval.runs', { 'ts_foundation.interval.result': 'skipped' }, 1],
         ['locked', 'locked', { wait_ms: 250 }, 'ts_foundation.lock.wait.duration', {}, 0.25],
         ['retry', 'retry', {
           attempt: 2,

@@ -11,6 +11,7 @@ import {
   Meter,
   metrics,
   propagation,
+  ROOT_CONTEXT,
   Span,
   SpanKind,
   SpanOptions,
@@ -44,6 +45,7 @@ type Start = {
 type Instruments = {
   batch_size: Histogram
   cache_requests: Counter
+  interval_runs: Counter
   lock_skipped: Counter
   lock_wait: Histogram
   published: Counter
@@ -62,6 +64,10 @@ const instrumentsOf = (meter: Meter): Instruments => ({
   cache_requests: meter.createCounter('ts_foundation.cache.requests', {
     description: 'Calls Instance and HashTable answered, by result',
     unit: '{request}',
+  }),
+  interval_runs: meter.createCounter('ts_foundation.interval.runs', {
+    description: 'Runs Interval made, by result',
+    unit: '{run}',
   }),
   lock_skipped: meter.createCounter('ts_foundation.lock.skipped', {
     description: 'Calls Single skipped while another run held the lock',
@@ -130,8 +136,9 @@ const exceptionOf = (error: unknown): Exception => {
  * An error ending a span is recorded as its exception, once per error across the hook, and sets its status to error
  * with `error.type`; a canceled call adds a `canceled` event and leaves the status unset. `propagator` writes the
  * active trace context into a `Broadcast` envelope and reads it back for the `BroadcastListener` consumer span,
- * `process <channel>`. A tracer, meter or propagator left out comes from the global OpenTelemetry API, a no-op
- * until an SDK registers one.
+ * `process <channel>`. An `Interval` run is a span starting a trace of its own, whatever context its timer inherited.
+ * A tracer, meter or propagator left out comes from the global OpenTelemetry API, a no-op until an SDK registers
+ * one.
  *
  * @example
  *
@@ -204,6 +211,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
         return {}
       case 'exception':
         return {}
+      case 'interval.run':
+        instruments.interval_runs.add(1, attributes)
+
+        return {}
       case 'locked':
         instruments.lock_wait.record(secondsOf(event.wait_ms), attributes)
 
@@ -244,6 +255,7 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
     }
 
     if (event.name === 'cache') attributes['ts_foundation.cache.result'] = event.result
+    if (event.name === 'interval.run') attributes['ts_foundation.interval.result'] = event.result
     if (event.name === 'retry') attributes['error.type'] = errorTypeOf(event.error)
     if (event.name === 'bulk.sent' && 'error' in event) attributes['error.type'] = errorTypeOf(event.error)
     if (event.name === 'broadcast.published' || event.name === 'broadcast.received') {
@@ -255,9 +267,15 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
 
   /**
    * @description The options and parent context of a span: a consumer span for a message, continuing the trace it
-   * carries, an internal one under the active span otherwise.
+   * carries; otherwise an internal one under the active span, or starting a trace of its own when `root`.
    */
-  const startOf = ({ attributes, function: fn, message, scope }: TelemetrySpanArgs): Start => {
+  const startOf = ({
+    attributes,
+    function: fn,
+    message,
+    root,
+    scope,
+  }: TelemetrySpanArgs): Start => {
     const options: SpanOptions = {
       attributes: {
         ...attributes,
@@ -269,7 +287,7 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
     if (!message) {
       return {
         options,
-        parent: context.active(),
+        parent: root ? ROOT_CONTEXT : context.active(),
       }
     }
 
