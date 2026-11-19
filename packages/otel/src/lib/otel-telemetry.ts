@@ -1,0 +1,332 @@
+import {
+  Attributes,
+  context,
+  Context,
+  Counter,
+  defaultTextMapGetter,
+  defaultTextMapSetter,
+  Exception,
+  Histogram,
+  isSpanContextValid,
+  Meter,
+  metrics,
+  propagation,
+  Span,
+  SpanKind,
+  SpanOptions,
+  SpanStatusCode,
+  TextMapPropagator,
+  trace,
+  Tracer,
+} from '@opentelemetry/api'
+import {
+  Telemetry,
+  TelemetryCarrier,
+  TelemetryEvent,
+  TelemetryOutcome,
+  TelemetrySpanArgs,
+} from '@ts-foundation/core/lifecycle'
+
+const NAME = '@ts-foundation/otel'
+const OTHER = '_OTHER'
+
+export type OtelTelemetryArgs = {
+  meter?: Meter
+  propagator?: TextMapPropagator
+  tracer?: Tracer
+}
+
+type Start = {
+  options: SpanOptions
+  parent: Context
+}
+
+type Instruments = {
+  batch_size: Histogram
+  cache_requests: Counter
+  lock_skipped: Counter
+  lock_wait: Histogram
+  published: Counter
+  received: Counter
+  retries: Counter
+  send_duration: Histogram
+  throttle_wait: Histogram
+  timeouts: Counter
+}
+
+const instrumentsOf = (meter: Meter): Instruments => ({
+  batch_size: meter.createHistogram('ts_foundation.bulk.batch.size', {
+    description: 'Entries in a batch Bulk sent',
+    unit: '{entry}',
+  }),
+  cache_requests: meter.createCounter('ts_foundation.cache.requests', {
+    description: 'Calls Instance and HashTable answered, by result',
+    unit: '{request}',
+  }),
+  lock_skipped: meter.createCounter('ts_foundation.lock.skipped', {
+    description: 'Calls Single skipped while another run held the lock',
+    unit: '{call}',
+  }),
+  lock_wait: meter.createHistogram('ts_foundation.lock.wait.duration', {
+    description: 'Time a shared Single or Once waited for its lease',
+    unit: 's',
+  }),
+  published: meter.createCounter('ts_foundation.broadcast.published', {
+    description: 'Messages Broadcast published',
+    unit: '{message}',
+  }),
+  received: meter.createCounter('ts_foundation.broadcast.received', {
+    description: 'Messages BroadcastListener received',
+    unit: '{message}',
+  }),
+  retries: meter.createCounter('ts_foundation.retry.attempts', {
+    description: 'Attempts Retry made after a failed one',
+    unit: '{attempt}',
+  }),
+  send_duration: meter.createHistogram('ts_foundation.bulk.send.duration', {
+    description: 'Time Bulk took to send a batch',
+    unit: 's',
+  }),
+  throttle_wait: meter.createHistogram('ts_foundation.throttle.wait.duration', {
+    description: 'Time a Throttle call waited to start',
+    unit: 's',
+  }),
+  timeouts: meter.createCounter('ts_foundation.timeouts', {
+    description: 'Calls Timeout ended at their deadline',
+    unit: '{call}',
+  }),
+})
+
+const secondsOf = (ms: number): number => ms / 1_000
+
+/**
+ * @description The type of an error for `error.type`: its `name`, `_OTHER` for a value without one.
+ */
+const errorTypeOf = (error: unknown): string => {
+  const { name } = (typeof error === 'object' && error !== null ? error : {}) as { name?: unknown }
+
+  return typeof name === 'string' && name !== '' ? name : OTHER
+}
+
+const exceptionOf = (error: unknown): Exception => {
+  if (typeof error !== 'object' || error === null) return String(error)
+
+  const { message, stack } = error as {
+    message?: unknown
+    stack?: unknown
+  }
+
+  return {
+    message: typeof message === 'string' ? message : String(error),
+    name: errorTypeOf(error),
+    ...typeof stack === 'string' ? { stack } : {},
+  }
+}
+
+/**
+ * @description The telemetry hook on OpenTelemetry, for `TsFoundation.setTelemetry({ telemetry })` or a scope's.
+ * `Method.Trace` calls become spans of `tracer`, active for the code they call; the other decorators' events become
+ * events of the active span and measurements of `meter`'s instruments (`ts_foundation.*`, durations in seconds).
+ * An error ending a span is recorded as its exception, once per error across the hook, and sets its status to error
+ * with `error.type`; a canceled call adds a `canceled` event and leaves the status unset. `propagator` writes the
+ * active trace context into a `Broadcast` envelope and reads it back for the `BroadcastListener` consumer span,
+ * `process <channel>`. A tracer, meter or propagator left out comes from the global OpenTelemetry API, a no-op
+ * until an SDK registers one.
+ *
+ * @example
+ *
+ * ```ts
+ * import { TsFoundation } from '@ts-foundation/core'
+ * import { otelTelemetry } from '@ts-foundation/otel'
+ *
+ * TsFoundation.setTelemetry({ telemetry: otelTelemetry() })
+ * ```
+ */
+export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
+  const {
+    meter = metrics.getMeter(NAME),
+    propagator = propagation,
+    tracer = trace.getTracer(NAME),
+  } = args || {}
+  const instruments = instrumentsOf(meter)
+  const recorded = new WeakSet<object>()
+
+  const recordException = (span: Span | undefined, error: unknown): void => {
+    if (!span) return
+
+    if (typeof error === 'object' && error !== null) {
+      if (recorded.has(error)) return
+
+      recorded.add(error)
+    }
+
+    span.recordException(exceptionOf(error))
+  }
+
+  const end = (span: Span, outcome: TelemetryOutcome): void => {
+    if (outcome.status === 'canceled') span.addEvent('canceled')
+
+    if (outcome.status === 'error') {
+      const exception = exceptionOf(outcome.error)
+
+      recordException(span, outcome.error)
+      span.setAttribute('error.type', errorTypeOf(outcome.error))
+      span.setStatus({
+        code: SpanStatusCode.ERROR,
+        message: typeof exception === 'string' ? exception : exception.message,
+      })
+    }
+
+    span.end()
+  }
+
+  const measure = (event: TelemetryEvent, attributes: Attributes): Attributes => {
+    switch (event.name) {
+      case 'broadcast.published':
+        instruments.published.add(1, attributes)
+
+        return {}
+      case 'broadcast.received':
+        instruments.received.add(1, attributes)
+
+        return {}
+      case 'bulk.sent':
+        instruments.batch_size.record(event.size, attributes)
+        instruments.send_duration.record(secondsOf(event.duration_ms), attributes)
+
+        return {
+          'ts_foundation.bulk.duration': secondsOf(event.duration_ms),
+          'ts_foundation.bulk.size': event.size,
+        }
+      case 'cache':
+        instruments.cache_requests.add(1, attributes)
+
+        return {}
+      case 'exception':
+        return {}
+      case 'locked':
+        instruments.lock_wait.record(secondsOf(event.wait_ms), attributes)
+
+        return { 'ts_foundation.wait.duration': secondsOf(event.wait_ms) }
+      case 'retry':
+        instruments.retries.add(1, attributes)
+
+        return { 'ts_foundation.retry.attempt': event.attempt }
+      case 'skipped':
+        instruments.lock_skipped.add(1, attributes)
+
+        return {}
+      case 'throttled':
+        instruments.throttle_wait.record(secondsOf(event.wait_ms), attributes)
+
+        return { 'ts_foundation.wait.duration': secondsOf(event.wait_ms) }
+      case 'timeout':
+        instruments.timeouts.add(1, attributes)
+
+        return { 'ts_foundation.timeout': secondsOf(event.timeout_ms) }
+      default: {
+        const unknown: never = event
+
+        return unknown
+      }
+    }
+  }
+
+  /**
+   * @description The attributes an event's span event and measurements share: where it comes from, plus the
+   * cache result, the error type or the channel.
+   */
+  const attributesOf = (event: TelemetryEvent): Attributes => {
+    const attributes: Attributes = {
+      'code.function.name': event.function,
+      'ts_foundation.decorator': event.decorator,
+      'ts_foundation.scope': event.scope,
+    }
+
+    if (event.name === 'cache') attributes['ts_foundation.cache.result'] = event.result
+    if (event.name === 'retry') attributes['error.type'] = errorTypeOf(event.error)
+    if (event.name === 'bulk.sent' && 'error' in event) attributes['error.type'] = errorTypeOf(event.error)
+    if (event.name === 'broadcast.published' || event.name === 'broadcast.received') {
+      attributes['messaging.destination.name'] = event.channel
+    }
+
+    return attributes
+  }
+
+  /**
+   * @description The options and parent context of a span: a consumer span for a message, continuing the trace it
+   * carries, an internal one under the active span otherwise.
+   */
+  const startOf = ({ attributes, function: fn, message, scope }: TelemetrySpanArgs): Start => {
+    const options: SpanOptions = {
+      attributes: {
+        ...attributes,
+        'code.function.name': fn,
+        'ts_foundation.scope': scope,
+      },
+    }
+
+    if (!message) {
+      return {
+        options,
+        parent: context.active(),
+      }
+    }
+
+    return {
+      options: {
+        attributes: {
+          ...options.attributes,
+          'messaging.destination.name': message.channel,
+          'messaging.operation.type': 'process',
+        },
+        kind: SpanKind.CONSUMER,
+      },
+      parent: message.carrier
+        ? propagator.extract(context.active(), message.carrier, defaultTextMapGetter)
+        : context.active(),
+    }
+  }
+
+  return {
+    event: event => {
+      const span = trace.getActiveSpan()
+
+      if (event.name === 'exception') {
+        recordException(span, event.error)
+
+        return
+      }
+
+      const attributes = attributesOf(event)
+      const details = measure(event, attributes)
+
+      span?.addEvent(event.name, {
+        ...attributes,
+        ...details,
+      })
+    },
+    ids: () => {
+      const spanContext = trace.getActiveSpan()?.spanContext()
+
+      if (!spanContext || !isSpanContextValid(spanContext)) return undefined
+
+      return {
+        span_id: spanContext.spanId,
+        trace_id: spanContext.traceId,
+      }
+    },
+    inject: () => {
+      const carrier: TelemetryCarrier = {}
+
+      propagator.inject(context.active(), carrier, defaultTextMapSetter)
+
+      return Object.keys(carrier).length ? carrier : undefined
+    },
+    span: (args, run) => {
+      const { options, parent } = startOf(args)
+
+      return tracer.startActiveSpan(args.name, options, parent, span => run({ end: outcome => end(span, outcome) }))
+    },
+  }
+}
