@@ -13,6 +13,7 @@ import {
   DEFAULT_LEASE_MS,
   toStoreFailure,
 } from './shared-lock'
+import { recordEvent } from './telemetry'
 
 const DECORATOR = 'Method.Bulk'
 const ALL_ENTRIES = ''
@@ -24,6 +25,57 @@ type Payload = {
 
 type Renewal = {
   stop: () => void
+}
+
+type Send = {
+  entries: unknown[]
+  foundation_scope: TsFoundationScope
+  method: Invoke
+  scope: Scope
+  self: unknown
+}
+
+/**
+ * @description Calls the method with one batch, on a later microtask, and records it as `bulk.sent`.
+ */
+export const sendEntries = ({
+  entries,
+  foundation_scope: foundationScope,
+  method,
+  scope,
+  self,
+}: Send): Promise<void> => {
+  let started = 0
+
+  const sent = (error?: unknown): void => recordEvent(foundationScope, {
+    decorator: DECORATOR,
+    duration_ms: Date.now() - started,
+    ...error === undefined ? {} : { error },
+    function: scope.functionOf(self),
+    name: 'bulk.sent',
+    scope: foundationScope.name,
+    size: entries.length,
+  })
+
+  return Promise
+    .resolve()
+    .then(() => {
+      started = Date.now()
+
+      return method({
+        context: {},
+        params: [entries],
+        self,
+      })
+    })
+    .then(
+      () => sent(),
+      (e: unknown) => {
+        sent(e)
+
+        throw e
+      },
+    )
 }
 
 /**
@@ -133,13 +185,13 @@ export const sharedBulk = <T> (args: SharedBulkArgs<T>, method: Invoke, scope: S
     const self = latest
 
     try {
-      await Promise.allSettled(groupsOf(claimed).map(entries => Promise
-        .resolve()
-        .then(() => method({
-          context: {},
-          params: [entries],
-          self,
-        }))))
+      await Promise.allSettled(groupsOf(claimed).map(entries => sendEntries({
+        entries,
+        foundation_scope: foundationScope,
+        method,
+        scope,
+        self,
+      })))
     }
     finally {
       renewal.stop()

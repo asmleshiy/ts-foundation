@@ -9,6 +9,7 @@ import {
   withoutSignal,
 } from './abort'
 import {
+  answerOf,
   Entry,
   isFresh,
   store,
@@ -30,13 +31,14 @@ import {
   TypedMethodDecorator,
 } from './method.types'
 import { isShared, sharedCache } from './shared-cache'
+import { recordEvent } from './telemetry'
 
 const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap => {
   if (isShared('Method.HashTable', args)) {
     const shared = args
 
-    return method => {
-      const resolve = sharedCache('Method.HashTable', shared, method)
+    return (method, scope) => {
+      const resolve = sharedCache('Method.HashTable', shared, method, scope)
 
       return call => {
         let id: string
@@ -59,7 +61,7 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
   const { ttl_ms } = args || {}
   const ttl = ttlOf(ttl_ms)
 
-  scopeOf('Method.HashTable', args?.scope)
+  const foundationScope = scopeOf('Method.HashTable', args?.scope)
 
   const sweep = (cache: Map<string, Entry>): void => {
     if (ttl === Infinity) return
@@ -94,7 +96,17 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
       const cache = cacheOf(scope.ownerOf(call.self))
       const cached = cache.get(key)
 
-      if (cached && isFresh(cached, ttl)) return follow(cached.value, signal)
+      const answer = cached && isFresh(cached, ttl) ? answerOf(cached) : 'miss'
+
+      recordEvent(foundationScope, {
+        decorator: 'Method.HashTable',
+        function: scope.functionOf(call.self),
+        name: 'cache',
+        result: answer,
+        scope: foundationScope.name,
+      })
+
+      if (cached && answer !== 'miss') return follow(cached.value, signal)
 
       sweep(cache)
 

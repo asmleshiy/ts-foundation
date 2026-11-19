@@ -4,6 +4,7 @@ import {
   TsFoundationLoggerArgs,
   TsFoundationScopeArgs,
   TsFoundationStores,
+  TsFoundationTelemetryArgs,
 } from './types'
 
 const isDue = ({ owner, scope }: Registration, target: object | undefined): boolean => {
@@ -14,7 +15,7 @@ const isDue = ({ owner, scope }: Registration, target: object | undefined): bool
 }
 
 /**
- * @description Library-wide controls. `setLogger`, `setStore` and `reset` configure the global scope, the scope of
+ * @description Library-wide controls. `setLogger`, `setTelemetry`, `setStore` and `reset` configure the global scope, the scope of
  * every decorator that names none, and return it for the next call; `newScope` makes another scope.
  *
  * @example
@@ -50,7 +51,14 @@ export abstract class TsFoundation {
   static setStore = (stores: TsFoundationStores): TsFoundationScope => globalScope().setStore(stores)
 
   /**
-   * @description Removes the global scope's logger and stores: the console logger and no store again.
+   * @description Replaces the global scope's telemetry hook, none until set; `telemetry: null` and
+   * `telemetry: undefined` record nothing.
+   */
+  static setTelemetry = (args: TsFoundationTelemetryArgs): TsFoundationScope => globalScope().setTelemetry(args)
+
+  /**
+   * @description Removes the global scope's logger, telemetry hook and stores: the console logger, no telemetry and
+   * no store again.
    */
   static reset = (): TsFoundationScope => globalScope().reset()
 

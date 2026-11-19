@@ -23,6 +23,11 @@ export const isFresh = ({ cached_at }: Entry, ttl: number): boolean =>
   cached_at === undefined || Date.now() - cached_at < ttl
 
 /**
+ * @description How a fresh entry answers a call: a resolved result is a `hit`, a pending promise a `shared` run.
+ */
+export const answerOf = ({ cached_at }: Entry): 'hit' | 'shared' => cached_at === undefined ? 'shared' : 'hit'
+
+/**
  * @description Caches `value` under `key`: a value at once; a promise while pending, timed from when it
  * resolves, and dropped if it rejects.
  */

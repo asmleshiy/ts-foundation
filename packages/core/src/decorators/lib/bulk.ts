@@ -14,7 +14,11 @@ import {
   BulkFnDecorator,
   SharedBulkArgs,
 } from './method.types'
-import { isSharedBulk, sharedBulk } from './shared-bulk'
+import {
+  isSharedBulk,
+  sendEntries,
+  sharedBulk,
+} from './shared-bulk'
 
 type Batch = {
   done: Promise<void>
@@ -67,13 +71,13 @@ const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>)
       clearTimeout(batch.timer)
       batch.unregister()
 
-      Promise
-        .resolve()
-        .then(() => method({
-          context: {},
-          params: [batch.entries],
-          self,
-        }))
+      sendEntries({
+        entries: batch.entries,
+        foundation_scope: foundationScope,
+        method,
+        scope,
+        self,
+      })
         .then(() => batch.resolve(), batch.reject)
     }
 

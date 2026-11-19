@@ -13,6 +13,7 @@ import {
   TimeoutArgs,
   TypedMethodDecorator,
 } from './method.types'
+import { recordEvent } from './telemetry'
 
 const DECORATOR = 'Method.Timeout'
 
@@ -23,7 +24,7 @@ const buildTimeout = (args: TimeoutArgs): Wrap => {
     throw new TypeFailure({ message: `${ DECORATOR } takes a positive timeout_ms` })
   }
 
-  scopeOf(DECORATOR, args.scope)
+  const foundationScope = scopeOf(DECORATOR, args.scope)
 
   return (method, scope) => call => new Promise((resolve, reject) => {
     const { signal } = call.context
@@ -42,9 +43,18 @@ const buildTimeout = (args: TimeoutArgs): Wrap => {
       reject(deadline.signal.aborted || !signal ? deadline.signal.reason : canceledBy(signal))
     }
     const stop = (): void => clearTimeout(timer)
-    const timer = setTimeout(() => deadline.abort(new OperationTimedOutIssue({
-      message: `${ scope.name } did not settle within ${ timeout_ms } ms`,
-    })), timeout_ms)
+    const timer = setTimeout(() => {
+      recordEvent(foundationScope, {
+        decorator: DECORATOR,
+        function: scope.functionOf(call.self),
+        name: 'timeout',
+        scope: foundationScope.name,
+        timeout_ms,
+      })
+      deadline.abort(new OperationTimedOutIssue({
+        message: `${ scope.name } did not settle within ${ timeout_ms } ms`,
+      }))
+    }, timeout_ms)
 
     combined.addEventListener('abort', abort, { once: true })
 

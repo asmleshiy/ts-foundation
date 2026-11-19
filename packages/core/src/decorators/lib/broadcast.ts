@@ -6,6 +6,7 @@ import {
   TsFoundationScope,
   whenStore,
 } from '../../lifecycle/lib/scope'
+import { TelemetryCarrier } from '../../lifecycle/lib/types'
 import { BusStore, BusUnsubscribe } from '../../stores'
 import { fromJson, toJson } from '../../utils'
 
@@ -14,6 +15,7 @@ import {
   decorate,
   decorateFn,
   Method,
+  qualifiedName,
   Wrap,
 } from './decorate'
 import {
@@ -24,6 +26,11 @@ import {
   ListenerMethod,
   TypedMethodDecorator,
 } from './method.types'
+import {
+  carrierOf,
+  recordEvent,
+  traced,
+} from './telemetry'
 import { report } from './try-catch'
 
 const DECORATOR = 'Method.Broadcast'
@@ -35,6 +42,12 @@ type Envelope = {
   channel: string
   data?: unknown
   sent_at: string
+  trace_context?: TelemetryCarrier | undefined
+}
+
+type Decoded = {
+  data: unknown
+  trace_context: TelemetryCarrier | undefined
 }
 
 type Listener = {
@@ -134,12 +147,31 @@ const busOf = (name: string, scope: TsFoundationScope): BusStore => {
   return bus
 }
 
-const dataOf = (message: string): { data: unknown } | undefined => {
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * @description The text fields of an envelope's trace context; `undefined` when it holds none.
+ */
+const carrierFrom = (value: unknown): TelemetryCarrier | undefined => {
+  if (!isRecord(value)) return undefined
+
+  const fields = Object
+    .entries(value)
+    .filter((field): field is [string, string] => typeof field[1] === 'string')
+
+  return fields.length ? Object.fromEntries(fields) : undefined
+}
+
+const decode = (message: string): Decoded | undefined => {
   const envelope = fromJson<unknown>(message)
 
-  if (typeof envelope !== 'object' || envelope === null || Array.isArray(envelope)) return undefined
+  if (!isRecord(envelope)) return undefined
 
-  return { data: (envelope as Partial<Envelope>).data }
+  return {
+    data: envelope.data,
+    trace_context: carrierFrom(envelope.trace_context),
+  }
 }
 
 const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
@@ -153,6 +185,7 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
       channel: name,
       data: result,
       sent_at: new Date().toISOString(),
+      trace_context: carrierOf(foundationScope),
     })
 
     if (message === undefined) {
@@ -163,6 +196,13 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
       await bus.publish({
         channel: name,
         message,
+      })
+      recordEvent(foundationScope, {
+        channel: name,
+        decorator: DECORATOR,
+        function: scope.functionOf(call.self),
+        name: 'broadcast.published',
+        scope: foundationScope.name,
       })
     }
     catch (cause) {
@@ -192,9 +232,37 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
   let unsubscribe: BusUnsubscribe | undefined
 
   const handler = async (message: string): Promise<void> => {
-    const decoded = dataOf(message)
+    const decoded = decode(message)
 
-    if (decoded) await method.call(self, decoded.data)
+    if (!decoded) return
+
+    const fn = qualifiedName(self, method.name)
+    const { telemetry } = scope
+
+    const handle = async (): Promise<void> => {
+      recordEvent(scope, {
+        channel: channel.name,
+        decorator: LISTENER,
+        function: fn,
+        name: 'broadcast.received',
+        scope: scope.name,
+      })
+
+      await method.call(self, decoded.data)
+    }
+
+    if (!telemetry) return handle()
+
+    await traced(telemetry, {
+      attributes: {},
+      function: fn,
+      message: {
+        carrier: decoded.trace_context,
+        channel: channel.name,
+      },
+      name: `process ${ channel.name }`,
+      scope: scope.name,
+    }, handle)
   }
 
   const subscribe = (bus: BusStore): void => {
@@ -269,7 +337,8 @@ export const listenPending = (instance: object): void => {
  * `TypeFailure`, and a listener gets `data` as JSON gives it back (a `Date` as a string). The call waits for the
  * publish, so messages of one caller keep their order; a failing bus does not fail the call and is reported to
  * the logger set with `TsFoundation.setLogger` as a `StoreFailure`. No bus store registered rejects with
- * `TypeFailure` before the method runs. Async methods only.
+ * `TypeFailure` before the method runs. Async methods only. With a telemetry hook in its scope and a span active,
+ * the envelope also carries the span's trace context as `trace_context`.
  *
  * @example
  *
@@ -301,7 +370,9 @@ export function BroadcastFn<T> (args: BroadcastArgs<T>): FnDecorator<BroadcastMe
  * another one. Without `group`, every listening process gets each message published while it listens, at most
  * once; with `group`, one process of the group gets it, at least once, and messages published while none runs
  * wait for the next one. A listener handles one message at a time; its rejection is neither reported nor
- * retried, so stack `Method.TryCatch` and `Method.Retry` under it. The method stays callable as before.
+ * retried, so stack `Method.TryCatch` and `Method.Retry` under it. The method stays callable as before. With a
+ * telemetry hook in its scope, each message is handled in a consumer span named `process <channel>`, continuing the
+ * trace the message carries.
  *
  * A static method listens from the class's definition; an instance method from each instance's creation: on its
  * own with standard decorators, and only in a class marked `@Class.BroadcastListeners()` with legacy ones

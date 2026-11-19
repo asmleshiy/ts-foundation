@@ -9,10 +9,15 @@ import {
   prepareRun,
   trackRun,
 } from './abort'
-import { Call, Invoke } from './decorate'
+import {
+  Call,
+  Invoke,
+  Scope,
+} from './decorate'
 import { SharedCacheArgs } from './method.types'
 import { isPromiseLike } from './promise'
 import { checkSharedKey } from './shared-lock'
+import { recordEvent } from './telemetry'
 
 type SharedCall = {
   call: Call
@@ -69,10 +74,18 @@ const write = async (cache: CacheStore, key: StoreKey, ttl_ms: number, value: st
  * and returns the decoded copy. A store error counts as a miss or a skipped write; no store at all, or a
  * method that returns a non-promise, rejects with `TypeFailure`.
  */
-export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Invoke): SharedCache => {
+export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Invoke, scope: Scope): SharedCache => {
   const { shared, ttl_ms } = args
   const foundationScope = scopeOf(decorator, args.scope)
   const pending = new Map<string, Promise<unknown>>()
+
+  const answer = (call: Call, result: 'hit' | 'miss' | 'shared'): void => recordEvent(foundationScope, {
+    decorator,
+    function: scope.functionOf(call.self),
+    name: 'cache',
+    result,
+    scope: foundationScope.name,
+  })
 
   const resolve = async ({ call, id }: SharedCall): Promise<unknown> => {
     const cache = storeOf('cache', foundationScope)
@@ -88,6 +101,8 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: In
     if (id !== undefined) key.id = id
 
     const hit = await read(cache, key)
+
+    answer(call, hit ? 'hit' : 'miss')
 
     if (hit) return hit.value
 
@@ -116,7 +131,11 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: In
     const flight = id ?? ''
     const known = pending.get(flight)
 
-    if (known) return followPromise(known, signal)
+    if (known) {
+      answer(call, 'shared')
+
+      return followPromise(known, signal)
+    }
 
     const prepared = prepareRun(call.context)
     const promise = resolve({

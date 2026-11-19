@@ -26,6 +26,7 @@ import {
   isSharedLock,
   lockStoreOf,
 } from './shared-lock'
+import { recordEvent } from './telemetry'
 
 const DECORATOR = 'Method.Single'
 
@@ -33,7 +34,14 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
   const { error } = args || {}
   const foundationScope = scopeOf(DECORATOR, args?.scope)
 
-  const skip = (): undefined => {
+  const skip = (fn: string): undefined => {
+    recordEvent(foundationScope, {
+      decorator: DECORATOR,
+      function: fn,
+      name: 'skipped',
+      scope: foundationScope.name,
+    })
+
     if (error) throw new OperationAbortedIssue()
 
     return undefined
@@ -48,11 +56,14 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
       return async call => {
         checkSignal(call.context.signal)
 
-        if (running) return skip()
+        const fn = scope.functionOf(call.self)
+
+        if (running) return skip(fn)
 
         running = true
 
         try {
+          const asked = Date.now()
           const lease = await acquireLease({
             decorator: DECORATOR,
             method: scope.name,
@@ -61,7 +72,15 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
             ttl_ms,
           })
 
-          if (!lease) return skip()
+          if (!lease) return skip(fn)
+
+          recordEvent(foundationScope, {
+            decorator: DECORATOR,
+            function: fn,
+            name: 'locked',
+            scope: foundationScope.name,
+            wait_ms: Date.now() - asked,
+          })
 
           try {
             const result = method(call)
@@ -91,7 +110,7 @@ const buildSingle = (args?: Checkbox<SingleArgs> | SharedSingleArgs | SharedSing
 
       const owner = scope.ownerOf(call.self)
 
-      if (running.has(owner)) return skip()
+      if (running.has(owner)) return skip(scope.functionOf(call.self))
 
       running.add(owner)
 

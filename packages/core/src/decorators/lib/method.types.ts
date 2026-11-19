@@ -1,5 +1,6 @@
 import { Issue } from '../../exceptions'
 import { TsFoundationScope } from '../../lifecycle/lib/scope'
+import { TelemetryAttributes } from '../../lifecycle/lib/types'
 
 import { BroadcastChannel } from './channel'
 
@@ -317,6 +318,35 @@ export interface TryCatchDecorator<P extends unknown[], T> {
 }
 
 /**
+ * @description `Method.Trace` args: `attributes` picks span attributes from the arguments.
+ */
+export type TraceArgs<P extends unknown[]> = {
+  attributes?: (...params: P) => TelemetryAttributes
+  scope?: TsFoundationScope
+}
+
+/**
+ * @description Rejects a method whose arguments `attributes` cannot take.
+ */
+export type Traceable<F extends AnyMethod, P extends unknown[]> = [(...params: P) => unknown] extends [
+  (...params: Parameters<F>) => unknown
+]
+  ? unknown
+  : { 'attributes must take the arguments of the method': never }
+
+/**
+ * @description `Method.Trace()`: `attributes` takes the method's arguments.
+ */
+export interface TraceDecorator<P extends unknown[]> {
+  <F extends AnyMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Traceable<F, P>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AnyMethod>(method: F & Traceable<F, P>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
  * @description A function wrapper (`Fn`): `M` is the kind of function it accepts; the wrapper has the function's
  * type.
  */
@@ -342,6 +372,11 @@ export type SharedOnceFnDecorator = <F extends AsyncMethod>(fn: F & VoidResult<F
  * @description `Fn.Bulk()`: the function takes the entries array and returns `Promise<void>`.
  */
 export type BulkFnDecorator<T> = <F extends BulkMethod<T>>(fn: F & VoidResult<F>) => F
+
+/**
+ * @description `Fn.Trace()`: `attributes` takes the function's arguments.
+ */
+export type TraceFnDecorator<P extends unknown[]> = <F extends AnyMethod>(fn: F & Traceable<F, P>) => F
 
 /**
  * @description `Fn.TryCatch()`: `entry` takes the function's arguments and `resolve` returns its result type.

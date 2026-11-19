@@ -8,6 +8,7 @@ import { Retry } from './retry'
 import { Single } from './single'
 import { Throttle } from './throttle'
 import { Timeout } from './timeout'
+import { Trace } from './trace'
 import { TryCatch } from './try-catch'
 
 type MethodDecorators = {
@@ -22,6 +23,7 @@ type MethodDecorators = {
   Single: typeof Single
   Throttle: typeof Throttle
   Timeout: typeof Timeout
+  Trace: typeof Trace
   TryCatch: typeof TryCatch
 }
 
@@ -39,7 +41,8 @@ type MethodDecorators = {
  *
  * Every decorator takes a `scope` option, a scope from `TsFoundation.newScope`, whose logger and stores it uses and
  * which `TsFoundation.dispose(scope)` settles; without it, the global scope. `scope.Method` holds the same
- * decorators with the scope passed to each.
+ * decorators with the scope passed to each. Once the scope has a telemetry hook (`setTelemetry`), `Trace` opens a
+ * span per call and the other decorators record events on the active span.
  */
 export const Method: Readonly<MethodDecorators> = Object.freeze({
   Broadcast,
@@ -53,5 +56,6 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Single,
   Throttle,
   Timeout,
+  Trace,
   TryCatch,
 })

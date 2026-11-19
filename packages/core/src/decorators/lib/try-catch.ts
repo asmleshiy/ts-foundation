@@ -9,6 +9,7 @@ import { scopeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
 import { isCanceled, messageOf } from '../../operators/lib/caught'
 
 import {
+  classNameOf,
   decorate,
   decorateFn,
   Wrap,
@@ -19,17 +20,22 @@ import {
   TryCatchFnDecorator,
 } from './method.types'
 import { isPromiseLike } from './promise'
+import { recordEvent, traceIdsOf } from './telemetry'
 
 const DECORATOR = 'Method.TryCatch'
 
 export const REPORTED: unique symbol = Symbol.for('@ts-foundation/core/reported')
 
+export const RECORDED: unique symbol = Symbol.for('@ts-foundation/core/recorded')
+
 type Holder = {
+  [RECORDED]?: WeakSet<Issue>
   [REPORTED]?: WeakSet<Issue>
 }
 
 type Caught = {
   caught: unknown
+  function: string
   method: string
   params: unknown[]
   self: unknown
@@ -57,12 +63,15 @@ const reported = (): WeakSet<Issue> => {
   return holder[REPORTED]
 }
 
-const senderOf = (self: unknown): string => {
-  if (typeof self === 'function') return self.name
-  if (typeof self === 'object' && self !== null) return self.constructor.name
+const recorded = (): WeakSet<Issue> => {
+  const holder = globalThis as Holder
 
-  return 'unknown'
+  holder[RECORDED] ??= new WeakSet()
+
+  return holder[RECORDED]
 }
+
+const senderOf = (self: unknown): string => classNameOf(self) ?? 'unknown'
 
 const mergeArgs = (entry: object | undefined, args: object | undefined): object | undefined => {
   if (entry === undefined) return args
@@ -88,6 +97,8 @@ export const report = ({ entry, issue, method, scope, sender }: Report): void =>
   const failure = isFailure(issue) ? issue : undefined
 
   try {
+    const ids = traceIdsOf(scope)
+
     logger.log({
       args: mergeArgs(entry, failure?.args),
       cause: issue.cause,
@@ -98,12 +109,30 @@ export const report = ({ entry, issue, method, scope, sender }: Report): void =>
       name: issue.name,
       scope: scope.name,
       sender: failure?.sender ?? sender,
+      span_id: ids?.span_id,
       stack: issue.stack,
+      trace_id: ids?.trace_id,
     })
   }
   catch {
     // a failing logger never hides the method's own error
   }
+}
+
+/**
+ * @description Records an issue as an exception event on the active span, once, never for a canceled operation.
+ */
+const record = (issue: Issue, fn: string, scope: TsFoundationScope): void => {
+  if (isCanceled(issue) || recorded().has(issue)) return
+
+  recorded().add(issue)
+  recordEvent(scope, {
+    decorator: DECORATOR,
+    error: issue,
+    function: fn,
+    name: 'exception',
+    scope: scope.name,
+  })
 }
 
 const checkArgs = (args: UncheckedArgs): void => {
@@ -137,7 +166,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
     }
   }
 
-  const handle = ({ caught, method, params, self }: Caught): unknown => {
+  const handle = ({ caught, function: fn, method, params, self }: Caught): unknown => {
     const sender = senderOf(self)
     const picked = entryOf(params)
     const issue = isIssue(caught)
@@ -149,6 +178,8 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
         method,
         sender,
       })
+
+    record(issue, fn, foundationScope)
 
     if (logging) {
       report({
@@ -168,6 +199,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
   return (method, scope) => call => {
     const fail = (caught: unknown): unknown => handle({
       caught,
+      function: scope.functionOf(call.self),
       method: scope.name,
       params: call.params,
       self: call.self,
@@ -194,7 +226,8 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * `sender` and `method`, `entry`'s result as `args` and the caught value as `cause`. With `logging: true`, the
  * issue is reported to the logger set with `TsFoundation.setLogger` (the console unless set, nothing for `null`; a
  * throwing logger is ignored), once across nested or stacked `TryCatch` decorators and never for a canceled
- * operation. `entry` picks what of the arguments goes into the report and runs only on an error. With `resolve`,
+ * operation. With a telemetry hook in its scope, the issue is also recorded as an exception event on the active
+ * span, once, and a report carries the span's `trace_id` and `span_id`. `entry` picks what of the arguments goes into the report and runs only on an error. With `resolve`,
  * the issue becomes the call's result (or `resolve` throws its own); without it, the issue is thrown.
  *
  * A decorator stacked above `TryCatch` sees the issue, not the original error: match the original with

@@ -3,8 +3,10 @@ import { TypeFailure } from '../../exceptions'
 
 import {
   Logger,
+  Telemetry,
   TsFoundationLoggerArgs,
   TsFoundationStores,
+  TsFoundationTelemetryArgs,
 } from './types'
 
 export const GLOBAL_SCOPE: unique symbol = Symbol.for('@ts-foundation/core/scope')
@@ -55,7 +57,7 @@ const notifyWaiters = (): void => {
 }
 
 /**
- * @description A named logger and a store of each kind for the decorators using it, set in builder style. A scope
+ * @description A named logger, telemetry hook and a store of each kind for the decorators using it, set in builder style. A scope
  * made by `TsFoundation.newScope({ name })` uses the global scope's logger, or store of a kind, when it has none of
  * its own. The name tells scopes apart in messages and log records; it is not checked for uniqueness and does not
  * change store keys.
@@ -86,6 +88,8 @@ export class TsFoundationScope {
 
   #logger: Logger | null | undefined
 
+  #telemetry: Telemetry | null | undefined
+
   constructor ({ name, parent }: ScopeArgs) {
     if (typeof name !== 'string' || name === '') {
       throw new TypeFailure({ message: 'A TsFoundation scope takes a non-empty name' })
@@ -104,6 +108,16 @@ export class TsFoundationScope {
     if (this.#logger === null) return undefined
 
     return this.#logger ?? (this.#parent ? this.#parent.logger : consoleLogger)
+  }
+
+  /**
+   * @description The scope's telemetry hook; without one, its parent's; `undefined` when it records nothing
+   * (`telemetry: null`) or neither it nor the global scope has one.
+   */
+  get telemetry (): Telemetry | undefined {
+    if (this.#telemetry === null) return undefined
+
+    return this.#telemetry ?? this.#parent?.telemetry
   }
 
   /**
@@ -138,6 +152,16 @@ export class TsFoundationScope {
   }
 
   /**
+   * @description Replaces the telemetry hook decorators record to; `telemetry: null` records nothing,
+   * `telemetry: undefined` goes back to the parent scope's.
+   */
+  setTelemetry ({ telemetry }: TsFoundationTelemetryArgs): this {
+    this.#telemetry = telemetry
+
+    return this
+  }
+
+  /**
    * @description Replaces the stores it names, a store named as `undefined` being removed, and keeps the others.
    * Decorators read stores at call time, so a store may be set before or after the modules using it are loaded.
    */
@@ -155,11 +179,12 @@ export class TsFoundationScope {
   }
 
   /**
-   * @description Removes the scope's logger and stores, so it uses its parent's again, or the console logger and no
-   * store for the global scope.
+   * @description Removes the scope's logger, telemetry hook and stores, so it uses its parent's again, or the console
+   * logger, no telemetry and no store for the global scope.
    */
   reset (): this {
     this.#logger = undefined
+    this.#telemetry = undefined
 
     for (const kind of Object.keys(this.#stores) as (keyof TsFoundationStores)[]) {
       delete this.#stores[kind]

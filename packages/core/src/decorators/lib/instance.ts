@@ -8,6 +8,7 @@ import {
   trackRun,
 } from './abort'
 import {
+  answerOf,
   Entry,
   isFresh,
   store,
@@ -28,13 +29,14 @@ import {
   TypedMethodDecorator,
 } from './method.types'
 import { isShared, sharedCache } from './shared-cache'
+import { recordEvent } from './telemetry'
 
 const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap => {
   if (isShared('Method.Instance', args)) {
     const shared = args
 
-    return method => {
-      const resolve = sharedCache('Method.Instance', shared, method)
+    return (method, scope) => {
+      const resolve = sharedCache('Method.Instance', shared, method, scope)
 
       return call => resolve({ call })
     }
@@ -43,7 +45,7 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
   const { ttl_ms } = args || {}
   const ttl = ttlOf(ttl_ms)
 
-  scopeOf('Method.Instance', args?.scope)
+  const foundationScope = scopeOf('Method.Instance', args?.scope)
 
   return (method, scope) => {
     const cache = new WeakMap<object, Entry>()
@@ -57,7 +59,17 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
       const owner = scope.ownerOf(call.self)
       const cached = cache.get(owner)
 
-      if (cached && isFresh(cached, ttl)) return follow(cached.value, signal)
+      const answer = cached && isFresh(cached, ttl) ? answerOf(cached) : 'miss'
+
+      recordEvent(foundationScope, {
+        decorator: 'Method.Instance',
+        function: scope.functionOf(call.self),
+        name: 'cache',
+        result: answer,
+        scope: foundationScope.name,
+      })
+
+      if (cached && answer !== 'miss') return follow(cached.value, signal)
 
       const prepared = prepareRun(call.context)
       const value = method({

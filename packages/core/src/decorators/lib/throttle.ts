@@ -18,6 +18,7 @@ import {
   TypedMethodDecorator,
 } from './method.types'
 import { checkSharedKey, toStoreFailure } from './shared-lock'
+import { recordEvent } from './telemetry'
 
 const DECORATOR = 'Method.Throttle'
 
@@ -286,7 +287,17 @@ const buildThrottle = (args?: Checkbox<ThrottleArgs> | SharedThrottleArgs): Wrap
     })
 
     return async call => {
+      const asked = Date.now()
+
       await acquire(call.context.signal)
+
+      recordEvent(foundationScope, {
+        decorator: DECORATOR,
+        function: scope.functionOf(call.self),
+        name: 'throttled',
+        scope: foundationScope.name,
+        wait_ms: Date.now() - asked,
+      })
 
       try {
         return await method(call)

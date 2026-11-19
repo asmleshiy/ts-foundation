@@ -17,6 +17,9 @@ import {
   RetryFilter,
   TypedMethodDecorator,
 } from './method.types'
+import { recordEvent } from './telemetry'
+
+const DECORATOR = 'Method.Retry'
 
 const isOneOf = (classes: readonly ErrorClass[], e: unknown): boolean => classes.some(Class => e instanceof Class)
 
@@ -31,10 +34,10 @@ const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
     where_not,
   } = args || {}
 
-  scopeOf('Method.Retry', args?.scope)
+  const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   if ([where, where_not, predicate].filter(filter => filter !== undefined).length > 1) {
-    throw new TypeFailure({ message: 'Method.Retry takes one of where, where_not and if' })
+    throw new TypeFailure({ message: `${ DECORATOR } takes one of where, where_not and if` })
   }
 
   const retries = Math.abs(count)
@@ -58,7 +61,7 @@ const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
     return Math.round(Math.random() * Math.min(base * growth, cap))
   }
 
-  return method => async call => {
+  return (method, scope) => async call => {
     const { signal } = call.context
 
     checkSignal(signal)
@@ -71,6 +74,15 @@ const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
         checkSignal(signal)
 
         if (retry >= retries || !isRetried(e)) throw e
+
+        recordEvent(foundationScope, {
+          attempt: retry + 2,
+          decorator: DECORATOR,
+          error: e,
+          function: scope.functionOf(call.self),
+          name: 'retry',
+          scope: foundationScope.name,
+        })
 
         await abortableSleep(delayOf(retry), signal)
       }

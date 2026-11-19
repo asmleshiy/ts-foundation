@@ -5,6 +5,7 @@ import {
   QueueStore,
   RateStore,
 } from '../../stores'
+import { Combine } from '../../types'
 
 /**
  * @description The default stores decorators use for `shared` state; a store named as `undefined` is removed.
@@ -32,7 +33,9 @@ export type LogArgs = {
   name: string
   scope: string
   sender: string
+  span_id?: string | undefined
   stack?: string | undefined
+  trace_id?: string | undefined
 }
 
 /**
@@ -50,6 +53,126 @@ export type TsFoundationLoggerArgs = {
   logger: Logger | null | undefined
 }
 
+/**
+ * @description `telemetry` is the hook decorators record to; `null` records nothing; `undefined` uses the parent
+ * scope's, none for the global scope.
+ */
+export type TsFoundationTelemetryArgs = {
+  telemetry: Telemetry | null | undefined
+}
+
 export type TsFoundationScopeArgs = {
   name: string
+}
+
+export type TelemetryAttributes = Record<string, boolean | number | string | undefined>
+
+export type TelemetryIds = {
+  span_id: string
+  trace_id: string
+}
+
+/**
+ * @description How the call of a span ended: `canceled` for an `OperationCanceledIssue`.
+ */
+export type TelemetryOutcome =
+  | {
+    error: unknown
+    status: 'canceled' | 'error'
+  }
+  | { status: 'ok' }
+
+export type TelemetrySpan = {
+  end: (outcome: TelemetryOutcome) => void
+}
+
+/**
+ * @description A trace context carried across a message, as text fields (a W3C `traceparent` for OpenTelemetry).
+ */
+export type TelemetryCarrier = Record<string, string>
+
+/**
+ * @description The message a consumer span handles: its channel and the trace context it carries, if any.
+ */
+export type TelemetryMessage = {
+  carrier?: TelemetryCarrier | undefined
+  channel: string
+}
+
+/**
+ * @description A span of `Method.Trace`, or of `BroadcastListener` handling a message: `function` is the class and
+ * method name, `name` the span's, `message` the message a consumer span handles.
+ */
+export type TelemetrySpanArgs = {
+  attributes: TelemetryAttributes
+  function: string
+  message?: TelemetryMessage
+  name: string
+  scope: string
+}
+
+type TelemetryEventBase = {
+  decorator: string
+  function: string
+  scope: string
+}
+
+/**
+ * @description An event a decorator records, named after the decorator in `decorator` and after the class and
+ * method in `function`: `exception` an issue `TryCatch` caught; `retry` the attempt `Retry` is about to make after
+ * `error` (`attempt: 2` for the first retry); `cache` how `Instance` or `HashTable` answered, from its cache (`hit`), by running the method (`miss`) or
+ * by joining a run in flight (`shared`); `throttled` how long a `Throttle` call waited to start; `locked` how long
+ * a shared `Single` or `Once` waited for its lease; `skipped` a `Single` call skipped while another runs; `bulk.sent`
+ * a `Bulk` batch, its size, send time and error; `timeout` a `Timeout` deadline reached; `broadcast.published` and
+ * `broadcast.received` a message on a channel. Durations are in milliseconds.
+ */
+export type TelemetryEvent = Combine<
+  & TelemetryEventBase
+  & (
+    | {
+      channel: string
+      name: 'broadcast.published' | 'broadcast.received'
+    }
+    | {
+      duration_ms: number
+      error?: unknown
+      name: 'bulk.sent'
+      size: number
+    }
+    | {
+      error: unknown
+      name: 'exception'
+    }
+    | {
+      name: 'cache'
+      result: 'hit' | 'miss' | 'shared'
+    }
+    | {
+      name: 'locked' | 'throttled'
+      wait_ms: number
+    }
+    | {
+      attempt: number
+      error: unknown
+      name: 'retry'
+    }
+    | { name: 'skipped' }
+    | {
+      name: 'timeout'
+      timeout_ms: number
+    }
+  )
+>
+
+/**
+ * @description The telemetry hook decorators record to, `otelTelemetry()` of `@ts-foundation/otel` for
+ * OpenTelemetry. `span` runs `run` inside a span active for the code it calls, ended by `run` through `end`, a
+ * consumer span continuing the trace its message carries; `event` records an event on the active span; `ids` returns
+ * the active span's ids and `inject` its trace context as a carrier, `undefined` without one.
+ */
+export interface Telemetry {
+  event (args: TelemetryEvent): void
+  ids (): TelemetryIds | undefined
+  inject (): TelemetryCarrier | undefined
+  span<T> (args: TelemetrySpanArgs, run: (span: TelemetrySpan) => T): T
 }

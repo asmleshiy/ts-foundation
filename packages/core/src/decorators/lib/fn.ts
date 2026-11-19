@@ -9,6 +9,7 @@ import { RetryFn } from './retry'
 import { SingleFn } from './single'
 import { ThrottleFn } from './throttle'
 import { TimeoutFn } from './timeout'
+import { TraceFn } from './trace'
 import { TryCatchFn } from './try-catch'
 
 type FnDecorators = {
@@ -24,6 +25,7 @@ type FnDecorators = {
   Single: typeof SingleFn
   Throttle: typeof ThrottleFn
   Timeout: typeof TimeoutFn
+  Trace: typeof TraceFn
   TryCatch: typeof TryCatchFn
 }
 
@@ -69,5 +71,6 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   Single: SingleFn,
   Throttle: ThrottleFn,
   Timeout: TimeoutFn,
+  Trace: TraceFn,
   TryCatch: TryCatchFn,
 })

@@ -22,9 +22,11 @@ export type Invoke = (call: Call) => unknown
  * @description Who owns a wrapper's state: `ownerOf(self)` the state of one call's owner, `unit()` the state every
  * call shares. For a decorated method, the instance (the class for a static method, a shared object for a call
  * without `this`) and one object per method; for a wrapped function, the wrapper for both. `name` is the
- * method's or the function's name.
+ * method's or the function's name; `functionOf(self)` the class and method name of a call (`Class.method`), the
+ * function's name for a wrapped function.
  */
 export type Scope = {
+  functionOf: (self: unknown) => string
   name: string
   ownerOf: (self: unknown) => object
   unit: () => object
@@ -73,11 +75,33 @@ const wrapperOf = (invoke: Invoke, name: string): Method => {
   return Object.defineProperty(wrapper, 'name', { value: name })
 }
 
+/**
+ * @description The class name of a call's `this`: the class for a static method, the instance's class otherwise.
+ */
+export const classNameOf = (self: unknown): string | undefined => {
+  if (typeof self === 'function') return self.name
+  if (typeof self !== 'object' || self === null) return undefined
+
+  const { constructor } = self as { constructor?: unknown }
+
+  return typeof constructor === 'function' ? constructor.name : undefined
+}
+
+/**
+ * @description The class and method name of a call (`Class.method`), the method's name alone without a class.
+ */
+export const qualifiedName = (self: unknown, name: string): string => {
+  const className = classNameOf(self)
+
+  return className ? `${ className }.${ name }` : name
+}
+
 const methodScope = (name: string): Scope => {
   const detached = {}
   const unit = {}
 
   return {
+    functionOf: self => qualifiedName(self, name),
     name,
     ownerOf: self => ownerOf(self, detached),
     unit: () => unit,
@@ -118,6 +142,7 @@ export const decorateFn = <D> (wrap: Wrap): D => {
     const owner = (): object => holder.wrapper ?? holder
 
     holder.wrapper = wrapperOf(wrap(invokerOf(fn), {
+      functionOf: () => fn.name,
       name: fn.name,
       ownerOf: owner,
       unit: owner,

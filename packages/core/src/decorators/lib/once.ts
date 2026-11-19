@@ -34,6 +34,7 @@ import {
   DEFAULT_LEASE_MS,
   toStoreFailure,
 } from './shared-lock'
+import { recordEvent } from './telemetry'
 
 const DECORATOR = 'Method.Once'
 const POLL_MS = 500
@@ -118,7 +119,7 @@ const sharedOnce = (args: SharedOnceArgs, method: Invoke, scope: Scope): Invoke 
     }
   }
 
-  const runLocked = async (stores: Stores, call: Call): Promise<boolean> => {
+  const runLocked = async (stores: Stores, call: Call, asked: number): Promise<boolean> => {
     const lease = await acquireLease({
       decorator: DECORATOR,
       method: scope.name,
@@ -128,6 +129,14 @@ const sharedOnce = (args: SharedOnceArgs, method: Invoke, scope: Scope): Invoke 
     })
 
     if (!lease) return false
+
+    recordEvent(foundationScope, {
+      decorator: DECORATOR,
+      function: scope.functionOf(call.self),
+      name: 'locked',
+      scope: foundationScope.name,
+      wait_ms: Date.now() - asked,
+    })
 
     try {
       if (await hasMarker(stores)) return true
@@ -150,8 +159,9 @@ const sharedOnce = (args: SharedOnceArgs, method: Invoke, scope: Scope): Invoke 
 
   const run = async (call: Call): Promise<void> => {
     const stores = storesOf(shared, foundationScope)
+    const asked = Date.now()
 
-    while (!await hasMarker(stores) && !await runLocked(stores, call)) {
+    while (!await hasMarker(stores) && !await runLocked(stores, call, asked)) {
       await abortableSleep(POLL_MS, call.context.signal)
     }
 
