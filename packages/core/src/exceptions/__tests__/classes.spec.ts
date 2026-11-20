@@ -61,6 +61,7 @@ import {
   SdkFailure,
   StoreFailure,
   TypeFailure,
+  ValidationFailure,
 } from '..'
 
 const REJECT_ISSUES = [
@@ -75,6 +76,7 @@ const REJECT_ISSUES = [
 const FAILURES = [
   { Class: CommonFailure, Parent: FailureInstance, key: 'CommonIssue', http_status: HttpStatus.InternalServerError },
   { Class: InvalidFailure, Parent: CommonFailure, key: 'Invalid', http_status: HttpStatus.InternalServerError },
+  { Class: ValidationFailure, Parent: InvalidFailure, key: 'Validation', http_status: HttpStatus.InternalServerError },
   { Class: NilResultFailure, Parent: CommonFailure, key: 'NilResult', http_status: HttpStatus.InternalServerError },
   { Class: ConditionFailure, Parent: CommonFailure, key: 'ConditionIssue', http_status: HttpStatus.InternalServerError },
   { Class: NotFoundFailure, Parent: CommonFailure, key: 'NotFound', http_status: HttpStatus.InternalServerError },
@@ -139,7 +141,7 @@ describe('exception classes', () => {
   })
 
   it.each(FAILURES)('should build $Class.name with its code, message and status', ({ Class, Parent, key, http_status }) => {
-    const sut = new Class()
+    const sut: unknown = Reflect.construct(Class, [])
 
     expect(Object.getPrototypeOf(Class)).toBe(Parent)
     expect(sut).toMatchObject({
@@ -161,6 +163,29 @@ describe('exception classes', () => {
     // Then: each code is used once, and none is left without a class
     expect(keys).toHaveLength(Object.keys(IssueCode).length)
     expect(keys).toEqual(expect.arrayContaining(Object.keys(IssueCode)))
+  })
+
+  describe('ValidationFailure', () => {
+
+    it('should give the issues of its args', () => {
+      // Given:
+      const issues = [{
+        code: 'custom',
+        message: faker.lorem.sentence(),
+        path: faker.lorem.word(),
+      }]
+
+      // When:
+      const sut = new ValidationFailure({ args: { issues } })
+
+      // Then:
+      expect(sut.issues).toBe(issues)
+    })
+
+    it('should give no issues without args', () => {
+      expect(new ValidationFailure().issues).toEqual([])
+    })
+
   })
 
   describe('when constructor args are provided', () => {

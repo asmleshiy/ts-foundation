@@ -142,6 +142,7 @@ export const IssueCode = {
   // Common
   CommonIssue: '2.0',
   Invalid: '2.1',
+  Validation: '2.1.1',
   NilResult: '2.2',
   ConditionIssue: '2.3',
   NotFound: '2.4',

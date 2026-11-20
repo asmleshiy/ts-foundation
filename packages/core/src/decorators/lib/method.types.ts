@@ -1,4 +1,4 @@
-import { Issue } from '../../exceptions'
+import { Issue, ValidationArgs } from '../../exceptions'
 import { TsFoundationScope } from '../../lifecycle/lib/scope'
 import { TelemetryAttributes } from '../../lifecycle/lib/types'
 
@@ -414,6 +414,112 @@ export interface TraceDecorator<P extends unknown[]> {
   ): TypedPropertyDescriptor<F>
   <This, F extends AnyMethod>(method: F & Traceable<F, P>, context: ClassMethodDecoratorContext<This, F>): F
 }
+
+/**
+ * @description The Standard Schema interface `Method.Args` reads: `validate` gives a value of type `T` or issues,
+ * each with a `message`, a `path` and, as some libraries give it, a `code`.
+ */
+export type StandardSchemaLike<T = unknown> = {
+  readonly '~standard': {
+    readonly types?: {
+      readonly input: unknown
+      readonly output: T
+    } | undefined
+    readonly validate: (value: unknown) => Promise<StandardResultLike<T>> | StandardResultLike<T>
+    readonly vendor: string
+    readonly version: 1
+  }
+}
+
+export type StandardIssueLike = {
+  readonly code?: unknown
+  readonly message: string
+  readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined
+}
+
+export type StandardResultLike<T> =
+  | {
+    readonly issues: readonly StandardIssueLike[]
+  }
+  | {
+    readonly issues?: undefined
+    readonly value: T
+  }
+
+/**
+ * @description What `Method.Args` takes for one argument: a Standard Schema, a function mapping it (given every
+ * argument as well), or `undefined` to leave it as given.
+ */
+export type ArgEntry = StandardSchemaLike<any> | ((value: unknown, args: unknown[]) => unknown) | undefined
+
+/**
+ * @description The type an `ArgEntry` gives its parameter.
+ */
+export type ArgOutput<E> = E extends StandardSchemaLike<infer T>
+  ? T
+  : E extends (...args: any[]) => infer R
+    ? R
+    : unknown
+
+/**
+ * @description What `Method.Args` builds its failure from: the issues in `args`, and where they were found.
+ */
+export type FailureClassArgs = {
+  args: ValidationArgs
+  message: string
+  method: string
+  sender: string
+}
+
+/**
+ * @description A failure class `Method.Args` throws: built from the library's failure args, `args` holding the issues.
+ */
+export type FailureClass = new (args: FailureClassArgs) => Issue
+
+/**
+ * @description `Method.Args` args: an entry per argument position in `of`, the arguments' names for issue paths in
+ * `names`, and the failure class thrown in `exception`.
+ */
+export type ArgsArgs<O extends readonly ArgEntry[]> = {
+  exception?: FailureClass
+  names?: readonly string[]
+  of: O
+  scope?: TsFoundationScope
+}
+
+type ArgFits<P extends unknown[], K, E> = E extends undefined
+  ? true
+  : K extends keyof P
+    ? [ArgOutput<E>] extends [P[K]] ? true : false
+    : P extends readonly (infer I)[]
+      ? number extends P['length'] ? [ArgOutput<E>] extends [I] ? true : false : false
+      : false
+
+/**
+ * @description Rejects a method a parameter of which cannot take what its entry in `of` gives.
+ */
+export type Mappable<F extends AnyMethod, O extends readonly ArgEntry[]> = false extends {
+  [K in keyof O]: ArgFits<Parameters<F>, K, O[K]>
+}[number]
+  ? { 'each entry of of must give the type of its parameter': never }
+  : unknown
+
+/**
+ * @description `Method.Args()`: each parameter takes what its entry in `of` gives.
+ */
+export interface ArgsDecorator<O extends readonly ArgEntry[]> {
+  <F extends AnyMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Mappable<F, O>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AnyMethod>(method: F & Mappable<F, O>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
+ * @description `Fn.Args()`: each parameter takes what its entry in `of` gives.
+ */
+export type ArgsFnDecorator<O extends readonly ArgEntry[]> = <F extends AnyMethod>(fn: F & Mappable<F, O>) => F
 
 /**
  * @description A function wrapper (`Fn`): `M` is the kind of function it accepts; the wrapper has the function's

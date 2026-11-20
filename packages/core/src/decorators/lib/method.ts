@@ -1,3 +1,4 @@
+import { Args } from './args'
 import { Broadcast, BroadcastListener } from './broadcast'
 import { Bulk } from './bulk'
 import { Delay } from './delay'
@@ -13,6 +14,7 @@ import { Trace } from './trace'
 import { TryCatch } from './try-catch'
 
 type MethodDecorators = {
+  Args: typeof Args
   Broadcast: typeof Broadcast
   BroadcastListener: typeof BroadcastListener
   Bulk: typeof Bulk
@@ -47,6 +49,7 @@ type MethodDecorators = {
  * span per call and the other decorators record events on the active span.
  */
 export const Method: Readonly<MethodDecorators> = Object.freeze({
+  Args,
   Broadcast,
   BroadcastListener,
   Bulk,

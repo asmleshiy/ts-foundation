@@ -1,3 +1,4 @@
+import { ArgsFn } from './args'
 import { BroadcastFn, BroadcastListenerFn } from './broadcast'
 import { BulkFn } from './bulk'
 import { compose } from './compose'
@@ -14,6 +15,7 @@ import { TraceFn } from './trace'
 import { TryCatchFn } from './try-catch'
 
 type FnDecorators = {
+  Args: typeof ArgsFn
   Broadcast: typeof BroadcastFn
   BroadcastListener: typeof BroadcastListenerFn
   Bulk: typeof BulkFn
@@ -61,6 +63,7 @@ type FnDecorators = {
  * ```
  */
 export const Fn: Readonly<FnDecorators> = Object.freeze({
+  Args: ArgsFn,
   Broadcast: BroadcastFn,
   BroadcastListener: BroadcastListenerFn,
   Bulk: BulkFn,

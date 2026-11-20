@@ -12,12 +12,12 @@ const ISSUE_BRAND: unique symbol = Symbol.for('@ts-foundation/core/issue')
 
 const FAILURE_BRAND: unique symbol = Symbol.for('@ts-foundation/core/failure')
 
-type IssueArgs = Combine<
+type IssueArgs<T extends object> = Combine<
   & Pick<TIssue, 'code' | 'http_status' | 'message'>
-  & FailureInstanceConstructorArgs
+  & FailureInstanceConstructorArgs<T>
 >
 
-const withoutUndefined = (value: FailureInstanceConstructorArgs | undefined): FailureInstanceConstructorArgs => {
+const withoutUndefined = <T extends object> (value: FailureInstanceConstructorArgs<T> | undefined): FailureInstanceConstructorArgs<T> => {
 
   return Object.fromEntries(
     Object
@@ -49,12 +49,12 @@ const withoutUndefined = (value: FailureInstanceConstructorArgs | undefined): Fa
  *
  * ```
  */
-export const issueArgs = <K extends string>(
+export const issueArgs = <K extends string, T extends object = object>(
   codes: Readonly<Record<K, string>>,
   key: NoInfer<K>,
   http_status: number | undefined,
-  args?: FailureInstanceConstructorArgs,
-): IssueArgs => {
+  args?: FailureInstanceConstructorArgs<T>,
+): IssueArgs<T> => {
 
   return {
     code: codes[key],
@@ -169,15 +169,15 @@ Object.defineProperty(Issue.prototype, ISSUE_BRAND, { value: true })
 
 /**
  * @description The base of every failure: an issue that also says where it happened (`sender`, `method`) and with
- * which input (`args`).
+ * which input (`args`, of type `T`).
  */
-export abstract class Failure extends Issue implements Readonly<TFailure> {
+export abstract class Failure<T extends object = object> extends Issue implements Readonly<TFailure<T>> {
 
   declare readonly sender: string | undefined
   declare readonly method: string | undefined
-  declare readonly args: object | undefined
+  declare readonly args: T | undefined
 
-  protected constructor (args: FailureInstanceConstructorArgs) {
+  protected constructor (args: FailureInstanceConstructorArgs<T>) {
     super(args)
 
     Object.assign(this, {
@@ -225,11 +225,11 @@ export class IssueInstance extends Issue {
  *
  * ```
  */
-export class FailureInstance extends Failure {
+export class FailureInstance<T extends object = object> extends Failure<T> {
 
   readonly name: string = 'FailureInstance'
 
-  constructor (args?: Checkbox<FailureInstanceConstructorArgs>) {
+  constructor (args?: Checkbox<FailureInstanceConstructorArgs<T>>) {
     super(issueArgs(IssueCode, 'RejectIssue', 500, args))
   }
 

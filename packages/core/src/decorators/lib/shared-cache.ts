@@ -1,7 +1,11 @@
 import { TypeFailure } from '../../exceptions'
 import { scopeOf, storeOf } from '../../lifecycle/lib/scope'
 import { CacheStore, StoreKey } from '../../stores'
-import { decodeValue, encodeValue } from '../../stores/lib/codec'
+import {
+  Decoded,
+  decodeValue,
+  encodeValue,
+} from '../../stores/lib/codec'
 
 import {
   abortedCall,
@@ -111,7 +115,7 @@ const stored = (serializer: Serializer<unknown>, value: unknown): string | undef
 /**
  * @description A stored value decoded; `undefined` when it is no envelope or the serializer throws on it.
  */
-const restored = (serializer: Serializer<unknown>, encoded: string): { value: unknown } | undefined => {
+const restored = (serializer: Serializer<unknown>, encoded: string): Decoded | undefined => {
   const decoded = decodeValue(encoded)
 
   if (!decoded) return undefined
@@ -124,7 +128,7 @@ const restored = (serializer: Serializer<unknown>, encoded: string): { value: un
   }
 }
 
-const read = async (cache: CacheStore, key: StoreKey, serializer: Serializer<unknown>): Promise<{ value: unknown } | undefined> => {
+const read = async (cache: CacheStore, key: StoreKey, serializer: Serializer<unknown>): Promise<Decoded | undefined> => {
   let encoded: string | undefined
 
   try {

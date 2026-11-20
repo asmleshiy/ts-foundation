@@ -34,6 +34,20 @@ export type Scope = {
 
 export type Wrap = (method: Invoke, scope: Scope) => Invoke
 
+/**
+ * @description An object, as far as its `constructor` is concerned.
+ */
+type Constructed = {
+  constructor?: unknown
+}
+
+/**
+ * @description The wrapper of a function, once made; the holder owns its state until then.
+ */
+type WrapperHolder = {
+  wrapper?: Method
+}
+
 type StandardContext = {
   kind: string
   name: string | symbol
@@ -82,7 +96,7 @@ export const classNameOf = (self: unknown): string | undefined => {
   if (typeof self === 'function') return self.name
   if (typeof self !== 'object' || self === null) return undefined
 
-  const { constructor } = self as { constructor?: unknown }
+  const { constructor } = self as Constructed
 
   return typeof constructor === 'function' ? constructor.name : undefined
 }
@@ -138,7 +152,7 @@ export const decorate = <D> (wrap: Wrap): D => {
  */
 export const decorateFn = <D> (wrap: Wrap): D => {
   const wrapFn = (fn: Method): Method => {
-    const holder: { wrapper?: Method } = {}
+    const holder: WrapperHolder = {}
     const owner = (): object => holder.wrapper ?? holder
 
     holder.wrapper = wrapperOf(wrap(invokerOf(fn), {

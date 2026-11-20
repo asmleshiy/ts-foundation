@@ -7,6 +7,13 @@ export const DECORATOR = 'Method.Interval'
 
 type Timer = ReturnType<typeof setTimeout>
 
+/**
+ * @description A timer that a runtime may let the process exit without.
+ */
+type Releasable = {
+  unref?: () => void
+}
+
 type SharedRun = {
   every_ms: number
   foundation_scope: TsFoundationScope
@@ -19,7 +26,7 @@ type SharedRun = {
  * @description Lets the process exit while a timer is pending, where the runtime supports it.
  */
 export const unref = (timer: Timer): void => {
-  const { unref: release } = timer as { unref?: () => void }
+  const { unref: release } = timer as Releasable
 
   release?.call(timer)
 }
