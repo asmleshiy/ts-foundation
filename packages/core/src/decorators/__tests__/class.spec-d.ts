@@ -33,7 +33,7 @@ describe('Class.StaticInterface', () => {
 
 })
 
-describe('Class.AutoStart', () => {
+describe('Class.Active', () => {
 
   it('should return the class with its own type', () => {
     class Mailer {
@@ -42,7 +42,7 @@ describe('Class.AutoStart', () => {
 
     }
 
-    expectTypeOf(Class.AutoStart()(Mailer)).toEqualTypeOf<typeof Mailer>()
+    expectTypeOf(Class.Active()(Mailer)).toEqualTypeOf<typeof Mailer>()
   })
 
 })

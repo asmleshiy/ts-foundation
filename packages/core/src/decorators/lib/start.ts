@@ -15,7 +15,7 @@ export type Started = {
 type Start = (started: Started) => void
 
 /**
- * @description A start of an instance method under legacy decorators, run per instance by `Class.AutoStart`.
+ * @description A start of an instance method under legacy decorators, run per instance by `Class.Active`.
  */
 type Pending = (instance: object) => void
 
@@ -65,7 +65,7 @@ export const startPending = (instance: object): void => {
 /**
  * @description A method decorator that calls `start` with the method and its owner, in both forms: a static method
  * from the class's definition; an instance method from each instance's creation with standard decorators, and
- * through `Class.AutoStart` with legacy ones. The method itself is left unchanged.
+ * through `Class.Active` with legacy ones. The method itself is left unchanged.
  */
 export const startingDecorator = <D> (start: Start): D => {
   const decorator = (first: unknown, second: unknown, third?: unknown): unknown => {

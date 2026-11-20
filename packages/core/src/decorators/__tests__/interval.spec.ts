@@ -81,11 +81,11 @@ describe('Method.Interval', () => {
 
     })
 
-    describe('when an instance method is decorated in a class marked Class.AutoStart', () => {
+    describe('when an instance method is decorated in a class marked Class.Active', () => {
 
       it('should run it for each instance from its creation', async () => {
         // Given:
-        @Class.AutoStart()
+        @Class.Active()
         class Rates {
 
           @Method.Interval({ every_ms: EVERY_MS })
@@ -108,7 +108,7 @@ describe('Method.Interval', () => {
 
       it('should stop the runs of the instance it disposes', async () => {
         // Given:
-        @Class.AutoStart()
+        @Class.Active()
         class Rates {
 
           @Method.Interval({ every_ms: EVERY_MS })

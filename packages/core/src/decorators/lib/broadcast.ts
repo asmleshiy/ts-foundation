@@ -319,7 +319,7 @@ export function BroadcastFn<T> (args: BroadcastArgs<T>): FnDecorator<BroadcastMe
  * trace the message carries.
  *
  * A static method listens from the class's definition; an instance method from each instance's creation: on its
- * own with standard decorators, and only in a class marked `@Class.AutoStart()` with legacy ones
+ * own with standard decorators, and only in a class marked `@Class.Active()` with legacy ones
  * (`experimentalDecorators`); without the mark, a legacy instance method does not listen. Listening starts once
  * a bus store is set with `TsFoundation.setStore` and stops with `TsFoundation.dispose(instance)` (the class for a
  * static method) or `TsFoundation.dispose()`.

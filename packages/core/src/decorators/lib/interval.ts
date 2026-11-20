@@ -183,7 +183,7 @@ const schedule = ({
  * @description Runs the method every `every_ms`, `every_ms` after the previous run settles, so runs never overlap;
  * the first run comes after `every_ms`, or at once with `immediate: true`. A static method runs from the class's
  * definition; an instance method from each instance's creation: on its own with standard decorators, and only in a
- * class marked `@Class.AutoStart()` with legacy ones (`experimentalDecorators`). `TsFoundation.dispose(instance)` (the
+ * class marked `@Class.Active()` with legacy ones (`experimentalDecorators`). `TsFoundation.dispose(instance)` (the
  * class for a static method), `dispose(scope)` or `dispose()` stops it: no run starts after, the signal of a run in
  * progress aborts with `OperationCanceledIssue`, and dispose resolves once that run settles.
  *

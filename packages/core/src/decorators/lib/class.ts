@@ -28,15 +28,16 @@ export function StaticInterface<T> (): <U extends T> (constructor: U, context?: 
 type Constructor = new (...args: any[]) => object
 
 /**
- * @description Starts the instance methods marked `Method.BroadcastListener` or `Method.Interval`, per instance, from
- * its creation, under legacy decorators (`experimentalDecorators`); with standard decorators they start on their own
- * and the class is returned unchanged. A legacy class gets a subclass of the same name that starts each new instance
- * once, its parent classes' methods included; `TsFoundation.dispose(instance)` stops them.
+ * @description Makes each instance of the class active from its creation, under legacy decorators
+ * (`experimentalDecorators`): its methods marked `Method.BroadcastListener` listen and those marked `Method.Interval`
+ * run, until `TsFoundation.dispose(instance)`. A legacy class gets a subclass of the same name that activates each
+ * new instance once, its parent classes' methods included. With standard decorators instances are active on their
+ * own, and the class is returned unchanged. Only classes with such instance methods need it.
  *
  * @example
  *
  * ```ts
- * @Class.AutoStart()
+ * @Class.Active()
  * class Mailer {
  *
  *   @Method.BroadcastListener({ channel: UserCreated })
@@ -48,7 +49,7 @@ type Constructor = new (...args: any[]) => object
  * }
  * ```
  */
-export function AutoStart (): <C extends Constructor> (constructor: C, context?: ClassDecoratorContext) => C {
+export function Active (): <C extends Constructor> (constructor: C, context?: ClassDecoratorContext) => C {
   return <C extends Constructor> (constructor: C, context?: ClassDecoratorContext): C => {
     if (context) return constructor
 
@@ -69,7 +70,7 @@ export function AutoStart (): <C extends Constructor> (constructor: C, context?:
 }
 
 type ClassDecorators = {
-  AutoStart: typeof AutoStart
+  Active: typeof Active
   StaticInterface: typeof StaticInterface
 }
 
@@ -77,6 +78,6 @@ type ClassDecorators = {
  * @description Class decorators.
  */
 export const Class: Readonly<ClassDecorators> = Object.freeze({
-  AutoStart,
+  Active,
   StaticInterface,
 })
