@@ -1,4 +1,4 @@
-import { TypeFailure } from '@ts-foundation/core/exceptions'
+import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
@@ -120,7 +120,14 @@ describe('Schema.parse', () => {
       })).toEqual({ n: 5 })
     })
 
-    it('should throw its issues in Http400ValidationFailure', () => {
+    it('should throw ValidationFailure', () => {
+      expect(() => Schema.parse({
+        of: z.string(),
+        value: 5,
+      })).toThrow(ValidationFailure)
+    })
+
+    it('should throw its issues in the failure args', () => {
       expect(() => Schema.parse({
         of: z.string(),
         value: 5,
