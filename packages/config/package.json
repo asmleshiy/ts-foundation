@@ -1,0 +1,63 @@
+{
+  "name": "@ts-foundation/config",
+  "version": "0.0.0",
+  "description": "Typed configuration from the environment on @ts-foundation/schema classes: checked at once, listed for docs",
+  "license": "MIT",
+  "author": "asmleshiy",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asmleshiy/ts-foundation.git",
+    "directory": "packages/config"
+  },
+  "homepage": "https://github.com/asmleshiy/ts-foundation/tree/master/packages/config#readme",
+  "bugs": "https://github.com/asmleshiy/ts-foundation/issues",
+  "keywords": [
+    "typescript",
+    "config",
+    "configuration",
+    "env",
+    "environment-variables",
+    "dotenv",
+    "validation"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "peerDependencies": {
+    "@ts-foundation/core": "workspace:^",
+    "@ts-foundation/schema": "workspace:^"
+  },
+  "devDependencies": {
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/schema": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
