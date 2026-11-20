@@ -21,11 +21,12 @@ import {
 } from './decorate'
 import {
   AnyMethod,
-  AsyncMethod,
   FnDecorator,
   InstanceArgs,
   NotShared,
   SharedCacheArgs,
+  SharedCacheDecorator,
+  SharedCacheFnDecorator,
   TypedMethodDecorator,
 } from './method.types'
 import { isShared, sharedCache } from './shared-cache'
@@ -118,7 +119,7 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
  * ```
  */
 export function Instance (args?: Checkbox<InstanceArgs> & NotShared): TypedMethodDecorator<AnyMethod>
-export function Instance (args: SharedCacheArgs): TypedMethodDecorator<AsyncMethod>
+export function Instance<T = any> (args: SharedCacheArgs<T>): SharedCacheDecorator<T>
 export function Instance (args?: Checkbox<InstanceArgs> | SharedCacheArgs): TypedMethodDecorator<AnyMethod> {
   return decorate(buildInstance(args))
 }
@@ -128,7 +129,7 @@ export function Instance (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Type
  * type that owns its state.
  */
 export function InstanceFn (args?: Checkbox<InstanceArgs> & NotShared): FnDecorator<AnyMethod>
-export function InstanceFn (args: SharedCacheArgs): FnDecorator<AsyncMethod>
+export function InstanceFn<T = any> (args: SharedCacheArgs<T>): SharedCacheFnDecorator<T>
 export function InstanceFn (args?: Checkbox<InstanceArgs> | SharedCacheArgs): FnDecorator<AnyMethod> {
   return decorateFn(buildInstance(args))
 }

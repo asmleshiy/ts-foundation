@@ -196,15 +196,68 @@ export type InstanceArgs = {
 }
 
 /**
+ * @description Turns a value into one JSON can hold (`encode`) and back (`decode`).
+ */
+export type Serializer<T> = {
+  decode: (value: unknown) => T
+  encode: (value: T) => unknown
+}
+
+/**
+ * @description The `shared` of `Instance` and `HashTable`: the cache key, alone or with the `decode` and `encode` a
+ * result is stored and read back through, so it keeps its type.
+ */
+export type SharedCacheKey<T> =
+  | {
+    decode: (value: unknown) => T
+    encode: (value: T) => unknown
+    key: string
+  }
+  | {
+    decode?: never
+    encode?: never
+    key: string
+  }
+  | string
+
+/**
  * @description Shared mode of `Instance` and `HashTable`: results go to a `CacheStore` under the `shared`
  * key, so every instance in every process reads them. The `CacheStore` is the one set with
- * `TsFoundation.setStore`, read at call time.
+ * `TsFoundation.setStore`, read at call time. `shared: { key, decode, encode }` stores a result through `encode`
+ * and reads it back through `decode`, so it keeps its type.
  */
-export type SharedCacheArgs = {
+export type SharedCacheArgs<T = any> = {
   scope?: TsFoundationScope
-  shared: string
+  shared: SharedCacheKey<T>
   ttl_ms: number
 }
+
+/**
+ * @description Rejects a method whose awaited result is not the type its `decode` and `encode` work on.
+ */
+export type Cacheable<F extends AsyncMethod, T> = [Awaited<ReturnType<F>>] extends [T]
+  ? [T] extends [Awaited<ReturnType<F>>]
+    ? unknown
+    : { 'shared.decode must return the awaited result type of the method': never }
+  : { 'shared.encode must take the awaited result type of the method': never }
+
+/**
+ * @description `Instance` or `HashTable` with `shared`: async methods, whose result `shared.decode` and
+ * `shared.encode` work on.
+ */
+export interface SharedCacheDecorator<T> {
+  <F extends AsyncMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Cacheable<F, T>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AsyncMethod>(method: F & Cacheable<F, T>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
+ * @description The function form of `SharedCacheDecorator`.
+ */
+export type SharedCacheFnDecorator<T> = <F extends AsyncMethod>(fn: F & Cacheable<F, T>) => F
 
 export type HashTableArgs = {
   scope?: TsFoundationScope

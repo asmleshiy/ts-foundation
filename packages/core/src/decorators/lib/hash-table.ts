@@ -23,11 +23,12 @@ import {
 import { keyOf } from './key'
 import {
   AnyMethod,
-  AsyncMethod,
   FnDecorator,
   HashTableArgs,
   NotShared,
   SharedCacheArgs,
+  SharedCacheDecorator,
+  SharedCacheFnDecorator,
   TypedMethodDecorator,
 } from './method.types'
 import { isShared, sharedCache } from './shared-cache'
@@ -157,7 +158,7 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
  * ```
  */
 export function HashTable (args?: Checkbox<HashTableArgs> & NotShared): TypedMethodDecorator<AnyMethod>
-export function HashTable (args: SharedCacheArgs): TypedMethodDecorator<AsyncMethod>
+export function HashTable<T = any> (args: SharedCacheArgs<T>): SharedCacheDecorator<T>
 export function HashTable (args?: Checkbox<HashTableArgs> | SharedCacheArgs): TypedMethodDecorator<AnyMethod> {
   return decorate(buildHashTable(args))
 }
@@ -167,7 +168,7 @@ export function HashTable (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Ty
  * type that owns its state.
  */
 export function HashTableFn (args?: Checkbox<HashTableArgs> & NotShared): FnDecorator<AnyMethod>
-export function HashTableFn (args: SharedCacheArgs): FnDecorator<AsyncMethod>
+export function HashTableFn<T = any> (args: SharedCacheArgs<T>): SharedCacheFnDecorator<T>
 export function HashTableFn (args?: Checkbox<HashTableArgs> | SharedCacheArgs): FnDecorator<AnyMethod> {
   return decorateFn(buildHashTable(args))
 }
