@@ -17,6 +17,90 @@ import { recordEvent } from './telemetry'
 
 const DECORATOR = 'Method.Timeout'
 
+type Timer = ReturnType<typeof setTimeout>
+
+type Pending = {
+  at_ms: number
+  expire: () => void
+  next: Pending | undefined
+  previous: Pending | undefined
+}
+
+/**
+ * @description The pending calls of one decorated method, oldest first, behind one timer: the calls share
+ * `timeout_ms`, so they expire in the order they started. With none pending, no timer is set.
+ */
+class Deadlines {
+
+  readonly #timeout_ms: number
+
+  #firing = false
+  #first: Pending | undefined
+  #last: Pending | undefined
+  #timer: Timer | undefined
+
+  constructor (timeout_ms: number) {
+    this.#timeout_ms = timeout_ms
+  }
+
+  add (expire: () => void): Pending {
+    const pending: Pending = {
+      at_ms: performance.now() + this.#timeout_ms,
+      expire,
+      next: undefined,
+      previous: this.#last,
+    }
+
+    if (this.#last) this.#last.next = pending
+    else this.#first = pending
+
+    this.#last = pending
+
+    if (this.#timer === undefined && !this.#firing) this.#timer = setTimeout(this.#fire, this.#timeout_ms)
+
+    return pending
+  }
+
+  remove (pending: Pending): void {
+    const { next, previous } = pending
+
+    if (!previous && this.#first !== pending) return
+
+    if (previous) previous.next = next
+    else this.#first = next
+
+    if (next) next.previous = previous
+    else this.#last = previous
+
+    pending.next = undefined
+    pending.previous = undefined
+
+    if (!this.#first && this.#timer !== undefined) {
+      clearTimeout(this.#timer)
+      this.#timer = undefined
+    }
+  }
+
+  readonly #fire = (): void => {
+    const now = performance.now()
+
+    this.#firing = true
+
+    try {
+      for (let due = this.#first; due && due.at_ms <= now; due = this.#first) {
+        this.remove(due)
+        due.expire()
+      }
+    }
+    finally {
+      this.#firing = false
+
+      if (this.#first) this.#timer = setTimeout(this.#fire, this.#first.at_ms - now)
+    }
+  }
+
+}
+
 const buildTimeout = (args: TimeoutArgs): Wrap => {
   const { timeout_ms } = args || {}
 
@@ -26,69 +110,80 @@ const buildTimeout = (args: TimeoutArgs): Wrap => {
 
   const foundationScope = scopeOf(DECORATOR, args.scope)
 
-  return (method, scope) => call => new Promise((resolve, reject) => {
-    const { signal } = call.context
+  return (method, scope) => {
+    const deadlines = new Deadlines(timeout_ms)
 
-    if (signal?.aborted) {
-      reject(canceledBy(signal))
+    return call => new Promise((resolve, reject) => {
+      const { signal } = call.context
 
-      return
-    }
+      if (signal?.aborted) {
+        reject(canceledBy(signal))
 
-    const deadline = new AbortController()
-    const combined = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal
+        return
+      }
 
-    const abort = (): void => {
-      stop()
-      reject(deadline.signal.aborted || !signal ? deadline.signal.reason : canceledBy(signal))
-    }
-    const stop = (): void => clearTimeout(timer)
-    const timer = setTimeout(() => {
-      recordEvent(foundationScope, {
-        decorator: DECORATOR,
-        function: scope.functionOf(call.self),
-        name: 'timeout',
-        scope: foundationScope.name,
-        timeout_ms,
+      const controller = new AbortController()
+
+      const settle = (): void => {
+        deadlines.remove(pending)
+        signal?.removeEventListener('abort', cancel)
+      }
+      const cancel = (): void => {
+        settle()
+        controller.abort(signal?.reason)
+        reject(canceledBy(signal as AbortSignal))
+      }
+      const pending = deadlines.add(() => {
+        const issue = new OperationTimedOutIssue({
+          message: `${ scope.name } did not settle within ${ timeout_ms } ms`,
+        })
+
+        settle()
+        recordEvent(foundationScope, {
+          decorator: DECORATOR,
+          function: scope.functionOf(call.self),
+          name: 'timeout',
+          scope: foundationScope.name,
+          timeout_ms,
+        })
+        controller.abort(issue)
+        reject(issue)
       })
-      deadline.abort(new OperationTimedOutIssue({
-        message: `${ scope.name } did not settle within ${ timeout_ms } ms`,
-      }))
-    }, timeout_ms)
 
-    combined.addEventListener('abort', abort, { once: true })
+      signal?.addEventListener('abort', cancel, { once: true })
 
-    let result: unknown
+      let result: unknown
 
-    try {
-      result = method({
-        ...call,
-        context: {
-          ...call.context,
-          signal: combined,
-        },
-      })
-    }
-    catch (e: unknown) {
-      stop()
-      reject(e)
+      try {
+        result = method({
+          ...call,
+          context: {
+            ...call.context,
+            signal: controller.signal,
+          },
+        })
+      }
+      catch (e: unknown) {
+        settle()
+        reject(e)
 
-      return
-    }
+        return
+      }
 
-    Promise
-      .resolve(result)
-      .then(
-        value => {
-          stop()
-          resolve(value)
-        },
-        (e: unknown) => {
-          stop()
-          reject(e)
-        },
-      )
-  })
+      Promise
+        .resolve(result)
+        .then(
+          value => {
+            settle()
+            resolve(value)
+          },
+          (e: unknown) => {
+            settle()
+            reject(e)
+          },
+        )
+    })
+  }
 }
 
 /**
