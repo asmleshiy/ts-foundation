@@ -41,6 +41,8 @@ export type Spec = {
   coerce?: (text: string) => unknown
   encode?: (value: unknown) => unknown
   json?: (refs: Refs) => JsonSchema
+  kind?: string
+  of?: SchemaClass<unknown>
   options: FieldOptions<any>
   validate: (value: unknown, path: string, context: Context) => Checked
 }
@@ -151,17 +153,19 @@ const nullableOf = (schema: JsonSchema): JsonSchema => typeof schema.type === 's
 
 /**
  * @description The JSON Schema of a field's values with its docs options: `nullable`, `description`, `example` (as
- * `examples`), a `default` given as a value, `deprecated`; the example and the default as `encode` gives them.
+ * `examples`), a `default` given as a value, `deprecated`; the example and the default as `encode` gives them, and
+ * neither for a `secret`, marked `writeOnly`.
  */
 export const documentElement = (spec: Spec, refs: Refs): JsonSchema => {
-  const { default: missing, deprecated, description, example, nullable } = spec.options
+  const { default: missing, deprecated, description, example, nullable, secret } = spec.options
   const base = spec.json ? spec.json(refs) : {}
   const schema = nullable ? nullableOf(base) : { ...base }
 
   if (description !== undefined) schema.description = description
-  if (example !== undefined) schema.examples = [encodeElement(spec, example)]
-  if (missing !== undefined && typeof missing !== 'function') schema.default = encodeElement(spec, missing)
+  if (example !== undefined && !secret) schema.examples = [encodeElement(spec, example)]
+  if (missing !== undefined && typeof missing !== 'function' && !secret) schema.default = encodeElement(spec, missing)
   if (deprecated) schema.deprecated = true
+  if (secret) schema.writeOnly = true
 
   return schema
 }

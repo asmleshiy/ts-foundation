@@ -8,6 +8,24 @@ export type JsonSchema = {
 }
 
 /**
+ * @description A field of a class as `Schema.describe` gives it: its property `key`, the decorator declaring it as
+ * `kind` (`Field.Int`), its options, for a `Field.Object` field the class it holds as `of`, the JSON Schema of its
+ * values with nested classes inlined as `json`, and the `serializer` that checks a value (`decode`) and turns it into
+ * plain JSON (`encode`).
+ */
+export type FieldInfo = {
+  json: JsonSchema
+  key: string
+  kind: string
+  of?: SchemaClass<unknown>
+  options: FieldOptions<unknown>
+  serializer: {
+    decode: (value: unknown) => unknown
+    encode: (value: unknown) => unknown
+  }
+}
+
+/**
  * @description A class a schema is declared on; its constructor is never called by `Schema.parse`.
  */
 export type SchemaClass<T> = abstract new (...args: any[]) => T
@@ -42,7 +60,8 @@ export type SchemaResult<T> =
  * @description The options every field takes. `when` skips the field and leaves it out when false; `default` stands
  * for a missing key; `before` runs on the value as given, `after` on the validated one; `check` adds a rule, a string
  * being its message; `fallback` replaces an invalid value instead of failing; `alias` is the input key to read;
- * `coerce: false` keeps strings from being converted into the field's type.
+ * `coerce: false` keeps strings from being converted into the field's type; `secret` marks a value never to show:
+ * documented `writeOnly`, without its example and default.
  */
 export type FieldOptions<T> = {
   after?: (value: T) => T
@@ -59,6 +78,7 @@ export type FieldOptions<T> = {
   message?: string
   nullable?: boolean
   optional?: boolean
+  secret?: boolean
   when?: (input: SchemaInput) => boolean
 }
 

@@ -50,7 +50,12 @@ const register = (holder: Holder, key: string | symbol, spec: Spec, decorator: s
  * @description A field decorator for `spec`, in both forms, carrying `spec` for the fields that take others as `of`.
  * A static or private field throws `TypeFailure`.
  */
-export const fieldDecorator = <T> (decorator: string, spec: Spec): FieldDecorator<T> => {
+export const fieldDecorator = <T> (decorator: string, given: Spec): FieldDecorator<T> => {
+  const spec: Spec = {
+    ...given,
+    kind: decorator,
+  }
+
   const decorate = (first: unknown, second: unknown): void => {
     if (isFieldContext(second)) {
       if (second.kind !== 'field' || second.static || second.private) {

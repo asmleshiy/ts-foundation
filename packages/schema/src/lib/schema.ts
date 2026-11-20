@@ -12,6 +12,7 @@ import {
 import { defineFields, fieldsOf } from './registry'
 import {
   checkElement,
+  documentElement,
   encodeElement,
   isInput,
   put,
@@ -19,6 +20,7 @@ import {
   Spec,
 } from './spec'
 import {
+  FieldInfo,
   FieldSource,
   FieldValue,
   JsonSchema,
@@ -93,6 +95,7 @@ export type Merged<C extends readonly SchemaClass<object>[]> = C extends readonl
   : Record<never, never>
 
 type SchemaApi = {
+  describe: (args: { of: SchemaClass<unknown> }) => FieldInfo[]
   encode: <T> (args: EncodeArgs<T>) => Record<string, unknown>
   json: (args: { of: SchemaClass<unknown> }) => JsonSchema
   Merge: <const C extends readonly SchemaClass<object>[]> (args: { of: C }) => MappedClass<Merged<C>>
@@ -166,6 +169,55 @@ const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>)
   }
 }
 
+/**
+ * @description The `decode` (checking a value through the field) and `encode` of one field.
+ */
+const serializerOf = (spec: Spec): SchemaSerializer<unknown> => {
+  const context = {
+    input: {},
+    strict: false,
+  }
+
+  return {
+    decode: (value: unknown): unknown => {
+      const checked = checkElement(spec, value, '', context)
+
+      if (!('issues' in checked)) return checked.value
+
+      throw new Http400ValidationFailure({
+        args: { issues: checked.issues },
+        message: 'The stored value is invalid',
+        method: 'decode',
+        sender: 'Schema.serializer',
+      })
+    },
+    encode: (value: unknown): unknown => encodeElement(spec, value),
+  }
+}
+
+/**
+ * @description Refs that write a class's JSON Schema in place, a class inside itself as any value.
+ */
+const inlined = (): Refs => {
+  const open = new Set<SchemaClass<unknown>>()
+
+  const refs: Refs = {
+    ref: Class => {
+      if (open.has(Class)) return {}
+
+      open.add(Class)
+
+      const schema = classJson(Class, refs)
+
+      open.delete(Class)
+
+      return schema
+    },
+  }
+
+  return refs
+}
+
 const sourceOf = (decorator: string, of: unknown): SchemaClass<unknown> => {
   if (!isClass(of)) throw new TypeFailure({ message: `${ decorator } takes a class as of` })
 
@@ -209,6 +261,9 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
  * without `optional`, `default`, `fallback` or `when` are required. A `Schema` field is documented with `json_schema`,
  * or what its library gives as Standard JSON Schema.
  *
+ * `describe` lists the fields of a class in order: their key, decorator, options, for an `Object` field its class,
+ * the JSON Schema of their values (nested classes inlined) and their serializer.
+ *
  * `serializer` gives the `decode` and `encode` of a class or a field, to spread into the `shared` of `Method.Instance`
  * and `Method.HashTable` so a cached result keeps its type: `encode` as `encode` does, `decode` by checking the value
  * as `parse` does, throwing `Http400ValidationFailure` on one of another shape, which the cache counts as a miss.
@@ -236,6 +291,18 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
  * ```
  */
 export const Schema: Readonly<SchemaApi> = Object.freeze({
+  describe: ({ of }: { of: SchemaClass<unknown> }): FieldInfo[] => {
+    const refs = inlined()
+
+    return [...fieldsOf(sourceOf('Schema.describe', of))].map(([key, spec]) => ({
+      json: documentElement(spec, refs),
+      key,
+      kind: spec.kind ?? 'Field',
+      ...spec.of ? { of: spec.of } : {},
+      options: spec.options,
+      serializer: serializerOf(spec),
+    }))
+  },
   json: ({ of }: { of: SchemaClass<unknown> }): JsonSchema => {
     const source = sourceOf('Schema.json', of)
     const { defs, refs } = collect('Schema.json', '#/$defs/', source)
@@ -308,27 +375,6 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
   Pick: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>): MappedClass<Pick<FieldsOf<T>, K>> =>
     keyed('Schema.Pick', args as KeysArgs<unknown, never>, true),
   safeParse,
-  serializer: <O extends FieldSource> ({ of }: { of: O }): SchemaSerializer<FieldValue<O>> => {
-    const spec = specOf('Schema.serializer', of)
-    const context = {
-      input: {},
-      strict: false,
-    }
-
-    return {
-      decode: (value: unknown): FieldValue<O> => {
-        const checked = checkElement(spec, value, '', context)
-
-        if (!('issues' in checked)) return checked.value as FieldValue<O>
-
-        throw new Http400ValidationFailure({
-          args: { issues: checked.issues },
-          message: 'The stored value is invalid',
-          method: 'decode',
-          sender: 'Schema.serializer',
-        })
-      },
-      encode: (value: FieldValue<O>): unknown => encodeElement(spec, value),
-    }
-  },
+  serializer: <O extends FieldSource> ({ of }: { of: O }): SchemaSerializer<FieldValue<O>> =>
+    serializerOf(specOf('Schema.serializer', of)) as SchemaSerializer<FieldValue<O>>,
 })

@@ -249,6 +249,7 @@ const objectField = <T> (args: ObjectOptions<T>): FieldDecorator<T> => {
 
   return fieldDecorator('Field.Object', {
     encode: value => encodeClass(of, value),
+    of,
     json: ({ ref }) => ref(of),
     options: args,
     validate: (value, path, { strict }) => checkClass(of, value, path, strict),

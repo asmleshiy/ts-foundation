@@ -195,6 +195,14 @@ describe('Schema.json', () => {
           deprecated: true,
           type: 'integer',
         }],
+        ['secret, as writeOnly without example or default', Field.String({
+          default: 'hunter2',
+          example: 'hunter2',
+          secret: true,
+        }), {
+          type: 'string',
+          writeOnly: true,
+        }],
         ['nullable, as a type list', Field.Int({ nullable: true }), { type: ['integer', 'null'] }],
         ['nullable on an Enum, as anyOf', Field.Enum({
           nullable: true,
