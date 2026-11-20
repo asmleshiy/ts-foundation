@@ -37,6 +37,15 @@ export type OtelTelemetryArgs = {
   tracer?: Tracer
 }
 
+/**
+ * @description What an error may hold, read without trusting its type.
+ */
+type ErrorShape = {
+  message?: unknown
+  name?: unknown
+  stack?: unknown
+}
+
 type Start = {
   options: SpanOptions
   parent: Context
@@ -109,7 +118,7 @@ const secondsOf = (ms: number): number => ms / 1_000
  * @description The type of an error for `error.type`: its `name`, `_OTHER` for a value without one.
  */
 const errorTypeOf = (error: unknown): string => {
-  const { name } = (typeof error === 'object' && error !== null ? error : {}) as { name?: unknown }
+  const { name } = (typeof error === 'object' && error !== null ? error : {}) as ErrorShape
 
   return typeof name === 'string' && name !== '' ? name : OTHER
 }
@@ -117,10 +126,7 @@ const errorTypeOf = (error: unknown): string => {
 const exceptionOf = (error: unknown): Exception => {
   if (typeof error !== 'object' || error === null) return String(error)
 
-  const { message, stack } = error as {
-    message?: unknown
-    stack?: unknown
-  }
+  const { message, stack } = error as ErrorShape
 
   return {
     message: typeof message === 'string' ? message : String(error),
