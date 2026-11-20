@@ -1,4 +1,4 @@
-import { Http400ValidationFailure, TypeFailure } from '@ts-foundation/core/exceptions'
+import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { Combine } from '@ts-foundation/core/types'
 
 import {
@@ -79,6 +79,34 @@ export type FieldsOf<T> = {
  */
 export type MappedClass<T> = new () => T
 
+/**
+ * @description The args of a `Schema` call about one class.
+ */
+export type ClassArgs<T> = {
+  of: SchemaClass<T>
+}
+
+/**
+ * @description The args of a `Schema` call about a class or a field.
+ */
+export type SourceArgs<O extends FieldSource> = {
+  of: O
+}
+
+/**
+ * @description The args of `Schema.Merge`: the classes to merge, a later one winning on a field they share.
+ */
+export type MergeArgs<C extends readonly SchemaClass<object>[]> = {
+  of: C
+}
+
+/**
+ * @description The args of `Schema.openapi`: the classes to document.
+ */
+export type OpenApiArgs = {
+  schemas: readonly SchemaClass<unknown>[]
+}
+
 export type KeysArgs<T, K extends keyof FieldsOf<T>> = {
   keys: readonly K[]
   of: SchemaClass<T>
@@ -95,17 +123,18 @@ export type Merged<C extends readonly SchemaClass<object>[]> = C extends readonl
   : Record<never, never>
 
 type SchemaApi = {
-  describe: (args: { of: SchemaClass<unknown> }) => FieldInfo[]
+  standard: <O extends FieldSource> (args: SourceArgs<O>) => StandardSchema<FieldValue<O>>
+  describe: (args: ClassArgs<unknown>) => FieldInfo[]
   encode: <T> (args: EncodeArgs<T>) => Record<string, unknown>
-  json: (args: { of: SchemaClass<unknown> }) => JsonSchema
-  Merge: <const C extends readonly SchemaClass<object>[]> (args: { of: C }) => MappedClass<Merged<C>>
+  json: (args: ClassArgs<unknown>) => JsonSchema
+  Merge: <const C extends readonly SchemaClass<object>[]> (args: MergeArgs<C>) => MappedClass<Merged<C>>
   Omit: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Omit<FieldsOf<T>, K>>
-  openapi: (args: { schemas: readonly SchemaClass<unknown>[] }) => OpenApiComponents
+  openapi: (args: OpenApiArgs) => OpenApiComponents
   parse: <T> (args: ParseArgs<T>) => T
-  Partial: <T> (args: { of: SchemaClass<T> }) => MappedClass<Partial<FieldsOf<T>>>
+  Partial: <T> (args: ClassArgs<T>) => MappedClass<Partial<FieldsOf<T>>>
   Pick: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Pick<FieldsOf<T>, K>>
   safeParse: <T> (args: ParseArgs<T>) => SchemaResult<T>
-  serializer: <O extends FieldSource> (args: { of: O }) => SchemaSerializer<FieldValue<O>>
+  serializer: <O extends FieldSource> (args: SourceArgs<O>) => SchemaSerializer<FieldValue<O>>
 }
 
 const isStandard = (of: unknown): of is StandardSchema =>
@@ -184,7 +213,7 @@ const serializerOf = (spec: Spec): SchemaSerializer<unknown> => {
 
       if (!('issues' in checked)) return checked.value
 
-      throw new Http400ValidationFailure({
+      throw new ValidationFailure({
         args: { issues: checked.issues },
         message: 'The stored value is invalid',
         method: 'decode',
@@ -218,6 +247,49 @@ const inlined = (): Refs => {
   return refs
 }
 
+const PATH_SEGMENT = /([^.[\]]+)|\[(\d+)\]/g
+
+/**
+ * @description An issue's path as Standard Schema path segments: `ids[2].name` as `['ids', 2, 'name']`.
+ */
+const segmentsOf = (path: string): PropertyKey[] => [...path.matchAll(PATH_SEGMENT)]
+  .map(([, key, index]) => index === undefined ? key as string : Number(index))
+
+/**
+ * @description A Standard Schema checking a value through one field, as `Schema.standard` gives it.
+ */
+const standardOf = <T> (spec: Spec): StandardSchema<T> => {
+  const context = {
+    input: {},
+    strict: false,
+  }
+  const json = (): JsonSchema => documentElement(spec, inlined())
+
+  return {
+    '~standard': {
+      jsonSchema: {
+        input: json,
+        output: json,
+      },
+      validate: (value: unknown) => {
+        const checked = checkElement(spec, value, '', context)
+
+        if (!('issues' in checked)) return { value: checked.value as T }
+
+        return {
+          issues: checked.issues.map(({ code, message, path }) => ({
+            code,
+            message,
+            ...path === '' ? {} : { path: segmentsOf(path) },
+          })),
+        }
+      },
+      vendor: 'ts-foundation',
+      version: 1,
+    },
+  }
+}
+
 const sourceOf = (decorator: string, of: unknown): SchemaClass<unknown> => {
   if (!isClass(of)) throw new TypeFailure({ message: `${ decorator } takes a class as of` })
 
@@ -246,7 +318,7 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
 }
 
 /**
- * @description `parse` turns `value` into an instance of the class `of`, or throws `Http400ValidationFailure` with
+ * @description `parse` turns `value` into an instance of the class `of`, or throws `ValidationFailure` with
  * every issue in `args.issues`; `safeParse` returns the instance or the issues instead of throwing. The instance is
  * made from the class's prototype, without running its constructor; keys the class does not declare are left out, or
  * reported with `strict: true`, nested classes included. `of` may also be a Standard Schema, validated synchronously.
@@ -266,7 +338,10 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
  *
  * `serializer` gives the `decode` and `encode` of a class or a field, to spread into the `shared` of `Method.Instance`
  * and `Method.HashTable` so a cached result keeps its type: `encode` as `encode` does, `decode` by checking the value
- * as `parse` does, throwing `Http400ValidationFailure` on one of another shape, which the cache counts as a miss.
+ * as `parse` does, throwing `ValidationFailure` on one of another shape, which the cache counts as a miss.
+ *
+ * `standard` makes a Standard Schema of a class or a field, for `Method.Args` and any library taking one: it validates
+ * as `parse` does, its issues keeping their `code`, and gives its JSON Schema as Standard JSON Schema.
  *
  * `Omit`, `Pick`, `Partial` and `Merge` make classes from classes, with copies of their fields (not their methods),
  * to parse with, extend or nest: `Omit` leaves out `keys`, `Pick` keeps only them, `Partial` makes every field
@@ -291,7 +366,9 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
  * ```
  */
 export const Schema: Readonly<SchemaApi> = Object.freeze({
-  describe: ({ of }: { of: SchemaClass<unknown> }): FieldInfo[] => {
+  standard: <O extends FieldSource> ({ of }: SourceArgs<O>): StandardSchema<FieldValue<O>> =>
+    standardOf(specOf('Schema.standard', of)),
+  describe: ({ of }: ClassArgs<unknown>): FieldInfo[] => {
     const refs = inlined()
 
     return [...fieldsOf(sourceOf('Schema.describe', of))].map(([key, spec]) => ({
@@ -303,7 +380,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       serializer: serializerOf(spec),
     }))
   },
-  json: ({ of }: { of: SchemaClass<unknown> }): JsonSchema => {
+  json: ({ of }: ClassArgs<unknown>): JsonSchema => {
     const source = sourceOf('Schema.json', of)
     const { defs, refs } = collect('Schema.json', '#/$defs/', source)
 
@@ -313,7 +390,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       ...Object.keys(defs).length ? { $defs: defs } : {},
     }
   },
-  openapi: ({ schemas }: { schemas: readonly SchemaClass<unknown>[] }): OpenApiComponents => {
+  openapi: ({ schemas }: OpenApiArgs): OpenApiComponents => {
     if (!Array.isArray(schemas) || schemas.length === 0) {
       throw new TypeFailure({ message: 'Schema.openapi takes a list of classes as schemas' })
     }
@@ -335,7 +412,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
 
     return encodeClass(Class, value) as Record<string, unknown>
   },
-  Merge: <const C extends readonly SchemaClass<object>[]> ({ of }: { of: C }): MappedClass<Merged<C>> => {
+  Merge: <const C extends readonly SchemaClass<object>[]> ({ of }: MergeArgs<C>): MappedClass<Merged<C>> => {
     if (!Array.isArray(of) || of.length === 0) {
       throw new TypeFailure({ message: 'Schema.Merge takes a list of classes as of' })
     }
@@ -354,14 +431,14 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
 
     if (result.success) return result.value
 
-    throw new Http400ValidationFailure({
+    throw new ValidationFailure({
       args: { issues: result.issues },
       message: `${ isStandard(args.of) ? 'The value' : args.of.name } is invalid`,
       method: 'parse',
       sender: 'Schema',
     })
   },
-  Partial: <T> ({ of }: { of: SchemaClass<T> }): MappedClass<Partial<FieldsOf<T>>> => {
+  Partial: <T> ({ of }: ClassArgs<T>): MappedClass<Partial<FieldsOf<T>>> => {
     const source = sourceOf('Schema.Partial', of)
 
     return mapped(`Partial<${ source.name }>`, [...fieldsOf(source)].map(([key, spec]): [string, Spec] => [key, {
@@ -375,6 +452,6 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
   Pick: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>): MappedClass<Pick<FieldsOf<T>, K>> =>
     keyed('Schema.Pick', args as KeysArgs<unknown, never>, true),
   safeParse,
-  serializer: <O extends FieldSource> ({ of }: { of: O }): SchemaSerializer<FieldValue<O>> =>
+  serializer: <O extends FieldSource> ({ of }: SourceArgs<O>): SchemaSerializer<FieldValue<O>> =>
     serializerOf(specOf('Schema.serializer', of)) as SchemaSerializer<FieldValue<O>>,
 })

@@ -1,4 +1,4 @@
-import { InvalidFailure, TypeFailure } from '@ts-foundation/core/exceptions'
+import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { TsFoundationScope } from '@ts-foundation/core/lifecycle'
 import { Schema, SchemaIssue } from '@ts-foundation/schema'
 
@@ -87,7 +87,7 @@ const variables = (args?: ScopeArgs): ConfigVariable[] => {
     }))))
 }
 
-const failureOf = (issues: SchemaIssue[], method: string): InvalidFailure => new InvalidFailure({
+const failureOf = (issues: SchemaIssue[], method: string): ValidationFailure => new ValidationFailure({
   args: { issues },
   message: `Invalid configuration: ${ issues.map(({ message, path }) => `${ path }: ${ message }`).join('; ') }`,
   method,
@@ -123,8 +123,9 @@ const load = (registration: Registration): Loaded => {
  * `register` checks the class (a value field without `alias`, an `alias` read twice in one class, a group with an
  * `alias` or a class holding itself throw `TypeFailure`) and returns a handle whose `get` reads the config on first
  * use, from `source` or `process.env` as it is then, and keeps it; missing or invalid variables throw one
- * `InvalidFailure`, each issue's `path` being its variable. `check` reads every registered config, or those of a
- * `scope`, and throws one `InvalidFailure` for all their issues, so a process reports every bad variable at startup.
+ * `ValidationFailure`, each issue's `path` being its variable. `check` reads every registered config, or those of a
+ * `scope`, and throws one `ValidationFailure` for all their issues, so a process reports every bad variable at
+ * startup.
  * `reset` forgets what was read.
  *
  * `variables` lists every variable the registered configs read, or those of a `scope`, each once, sorted: its type,

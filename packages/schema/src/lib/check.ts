@@ -114,7 +114,7 @@ export const classJson = (of: SchemaClass<unknown>, refs: Refs): JsonSchema => {
  * Schema); otherwise any value.
  */
 export const standardJsonOf = (schema: StandardSchema): JsonSchema => {
-  const { jsonSchema } = schema['~standard'] as { jsonSchema?: { input?: (options: { target: string }) => JsonSchema } }
+  const { jsonSchema } = schema['~standard']
 
   if (typeof jsonSchema?.input !== 'function') return {}
 

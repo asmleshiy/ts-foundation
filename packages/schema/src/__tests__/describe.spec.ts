@@ -1,4 +1,4 @@
-import { Http400ValidationFailure, TypeFailure } from '@ts-foundation/core/exceptions'
+import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { describe, expect, it } from 'vitest'
 
 import { Field, Schema } from '..'
@@ -123,7 +123,7 @@ describe('Schema.describe', () => {
     // Then:
     expect(decoded).toEqual(new Date('2026-01-02T00:00:00Z'))
     expect(at?.serializer.encode(decoded)).toBe('2026-01-02T00:00:00.000Z')
-    expect(() => at?.serializer.decode('soon')).toThrow(Http400ValidationFailure)
+    expect(() => at?.serializer.decode('soon')).toThrow(ValidationFailure)
   })
 
   it('should keep the kinds in a mapped class', () => {

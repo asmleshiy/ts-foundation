@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker'
-import { Http400ValidationFailure } from '@ts-foundation/core/exceptions'
+import { ValidationFailure } from '@ts-foundation/core/exceptions'
 import {
   beforeEach,
   describe,
@@ -120,7 +120,7 @@ describe('Schema', () => {
         })
       })
 
-      it('should throw them in Http400ValidationFailure from parse', () => {
+      it('should throw them in ValidationFailure from parse', () => {
         // When:
         const call = (): User => Schema.parse({
           of: User,
@@ -139,7 +139,7 @@ describe('Schema', () => {
           method: 'parse',
           sender: 'Schema',
         }))
-        expect(call).toThrow(Http400ValidationFailure)
+        expect(call).toThrow(ValidationFailure)
       })
 
     })

@@ -1,5 +1,6 @@
 import { TypeFailure } from '@ts-foundation/core/exceptions'
 
+import { MetadataHolder } from './metadata'
 import { Spec } from './spec'
 import { FieldDecorator, SchemaClass } from './types'
 
@@ -78,7 +79,7 @@ export const fieldDecorator = <T> (decorator: string, given: Spec): FieldDecorat
 }
 
 const metadataOf = (constructor: object): Holder | undefined => {
-  const key = (Symbol as { metadata?: symbol }).metadata
+  const key = (Symbol as MetadataHolder).metadata
 
   return key === undefined ? undefined : (constructor as Record<symbol, Holder | undefined>)[key]
 }

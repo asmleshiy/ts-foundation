@@ -1,3 +1,4 @@
+import { ValidationIssue } from '@ts-foundation/core/exceptions'
 import { Combine } from '@ts-foundation/core/types'
 
 /**
@@ -36,15 +37,11 @@ export type SchemaClass<T> = abstract new (...args: any[]) => T
 export type SchemaInput = Readonly<Record<string, unknown>>
 
 /**
- * @description One problem with an input: `path` is the field it is about (`address.city`, `ids[2]`, empty for the
- * input itself), `code` its kind (`required`, `invalid_type`, `too_small`, `too_big`, `invalid_format`,
- * `not_multiple_of`, `invalid_value`, `not_unique`, `unrecognized_keys`, `custom`).
+ * @description One problem with an input, as `ValidationFailure` lists it: `path` is the field it is about
+ * (`address.city`, `ids[2]`, empty for the input itself), `code` its kind (`required`, `invalid_type`, `too_small`,
+ * `too_big`, `invalid_format`, `not_multiple_of`, `invalid_value`, `not_unique`, `unrecognized_keys`, `custom`).
  */
-export type SchemaIssue = {
-  code: string
-  message: string
-  path: string
-}
+export type SchemaIssue = ValidationIssue
 
 export type SchemaResult<T> =
   | {
@@ -141,6 +138,7 @@ export type FieldValue<O> = O extends SchemaClass<infer T>
     : never
 
 export type StandardIssue = {
+  readonly code?: string
   readonly message: string
   readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined
 }
@@ -155,10 +153,22 @@ export type StandardResult<T> =
   }
 
 /**
- * @description A schema of any library implementing Standard Schema (zod, valibot, arktype), its output being `T`.
+ * @description The options of a Standard JSON Schema call: the JSON Schema dialect to give (`draft-2020-12`).
+ */
+export type JsonSchemaOptions = {
+  target: string
+}
+
+/**
+ * @description A schema of any library implementing Standard Schema (zod, valibot, arktype), its output being `T`;
+ * `jsonSchema` is the Standard JSON Schema extension, which some libraries give.
  */
 export type StandardSchema<T = unknown> = {
   readonly '~standard': {
+    readonly jsonSchema?: {
+      readonly input: (options: JsonSchemaOptions) => JsonSchema
+      readonly output: (options: JsonSchemaOptions) => JsonSchema
+    }
     readonly types?: {
       readonly input: unknown
       readonly output: T

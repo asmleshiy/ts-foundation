@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker'
 import { Fn } from '@ts-foundation/core/decorators'
-import { Http400ValidationFailure, TypeFailure } from '@ts-foundation/core/exceptions'
+import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
 import { MemoryCacheStore } from '@ts-foundation/core/stores'
 import {
@@ -129,7 +129,7 @@ describe('Schema.serializer', () => {
 
     describe('when a stored value has another shape', () => {
 
-      it('should throw Http400ValidationFailure with its issues', () => {
+      it('should throw ValidationFailure with its issues', () => {
         // Given:
         const sut = Schema.serializer({ of: User })
 
@@ -137,7 +137,7 @@ describe('Schema.serializer', () => {
         const call = (): User => sut.decode({ name: 42 })
 
         // Then:
-        expect(call).toThrow(Http400ValidationFailure)
+        expect(call).toThrow(ValidationFailure)
         expect(call).toThrow(expect.objectContaining({
           args: {
             issues: [

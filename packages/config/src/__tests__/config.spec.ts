@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker'
-import { InvalidFailure, TypeFailure } from '@ts-foundation/core/exceptions'
+import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
 import { Field } from '@ts-foundation/schema'
 import {
@@ -278,7 +278,7 @@ describe('Config', () => {
         const call = (): void => Config.check()
 
         // Then:
-        expect(call).toThrow(InvalidFailure)
+        expect(call).toThrow(ValidationFailure)
         expect(call).toThrow(expect.objectContaining({
           args: {
             issues: [
@@ -305,7 +305,7 @@ describe('Config', () => {
         const call = (): void => Config.check()
 
         // Then:
-        expect(call).toThrow(InvalidFailure)
+        expect(call).toThrow(ValidationFailure)
       })
 
       it('should keep a config already read', () => {
@@ -382,7 +382,7 @@ describe('Config', () => {
 
     describe('when a config reads badly', () => {
 
-      it('should throw InvalidFailure from get, its issues by variable', () => {
+      it('should throw ValidationFailure from get, its issues by variable', () => {
         expect(() => Config.register({
           of: AppConfig,
           source: {
