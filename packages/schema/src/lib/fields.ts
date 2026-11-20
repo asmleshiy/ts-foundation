@@ -67,6 +67,7 @@ type FieldFactories = {
 const NUMERIC = /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*$/
 const DIGITS = /^\d+$/
 const ISO_DATE = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?)?$/
+const ISO_ZONED = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/
 const TRUE = new Set(['1', 'true'])
 const FALSE = new Set(['0', 'false'])
 
@@ -87,6 +88,7 @@ const toBoolean = (text: string): unknown => {
 const toDate = (text: string): unknown => {
   const trimmed = text.trim()
 
+  if (ISO_ZONED.test(trimmed)) return new Date(trimmed)
   if (DIGITS.test(trimmed)) return new Date(Number(trimmed))
 
   const [, day, time, zone] = ISO_DATE.exec(trimmed) ?? []

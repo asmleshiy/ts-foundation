@@ -47,6 +47,9 @@ describe('Field', () => {
         ['Date from a time without a zone, as UTC', Field.Date(), '2026-01-02 10:30', new Date('2026-01-02T10:30:00Z')],
         ['Date from a time with seconds', Field.Date(), '2026-01-02T10:30:15.250', new Date('2026-01-02T10:30:15.250Z')],
         ['Date from a time with an offset', Field.Date(), '2026-01-02T10:30:00+02:00', new Date('2026-01-02T08:30:00Z')],
+        ['Date from a time in UTC', Field.Date(), '2026-01-02T10:30:15.250Z', new Date('2026-01-02T10:30:15.250Z')],
+        ['Date from a time with an offset without a colon', Field.Date(), '2026-01-02T10:30+0200', new Date('2026-01-02T08:30:00Z')],
+        ['Date from a time with a zone among spaces', Field.Date(), ' 2026-01-02T10:30:00Z ', new Date('2026-01-02T10:30:00Z')],
         ['Date from a timestamp', Field.Date(), '1767225600000', new Date(1_767_225_600_000)],
       ])('should convert it for %s', (_case, field, text, value) => {
         expect(parsed(field, text)).toEqual({
@@ -113,6 +116,8 @@ describe('Field', () => {
         ['Date from a word', Field.Date(), 'tomorrow', 'invalid_type'],
         ['Date from a date that is not ISO', Field.Date(), 'March 7, 2026', 'invalid_type'],
         ['Date from an impossible day', Field.Date(), '2026-13-45', 'invalid_type'],
+        ['Date from an impossible time with a zone', Field.Date(), '2026-01-02T25:00:00Z', 'invalid_type'],
+        ['Date from a time with a zone and more text', Field.Date(), '2026-01-02T10:30:00Z later', 'invalid_type'],
         ['String from null', Field.String(), null, 'invalid_type'],
       ])('should report it for %s', (_case, field, value, code) => {
         expect(parsed(field, value)).toEqual({
