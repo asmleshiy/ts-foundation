@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "bench": "tsdown --config tsdown.bench.config.ts && vitest bench --run --config vitest.bench.config.ts",
     "check:publish": "pnpm -r --filter=!@ts-foundation/stores-contract exec publint --strict && pnpm -r --filter=!@ts-foundation/stores-contract exec attw --pack .",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:publish",
     "changeset": "changeset",
