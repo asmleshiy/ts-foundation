@@ -1,0 +1,210 @@
+import { z } from 'zod'
+
+import {
+  FieldOptions,
+  JsonSchema,
+  SchemaClass,
+  SchemaInput,
+  SchemaIssue,
+} from './types'
+
+/**
+ * @description The outcome of one value: the value, or the issues found in it.
+ */
+export type Checked =
+  | { issues: SchemaIssue[] }
+  | { value: unknown }
+
+/**
+ * @description Where a value is checked: `input` is the object its field belongs to, `strict` whether classes reject
+ * keys they do not declare.
+ */
+export type Context = {
+  input: SchemaInput
+  strict: boolean
+}
+
+/**
+ * @description How a JSON Schema refers to a class: `ref` returns the `$ref` to it, defining it once.
+ */
+export type Refs = {
+  ref: (Class: SchemaClass<unknown>) => JsonSchema
+}
+
+/**
+ * @description What a field does with a value once present: `coerce` turns a string into the field's type (the string
+ * itself when it cannot), `validate` checks the value and returns it, converted, or its issues; `encode` turns a
+ * checked value back into plain JSON, the value itself when left out; `json` gives the JSON Schema of its values,
+ * any value when left out.
+ */
+export type Spec = {
+  coerce?: (text: string) => unknown
+  encode?: (value: unknown) => unknown
+  json?: (refs: Refs) => JsonSchema
+  options: FieldOptions<any>
+  validate: (value: unknown, path: string, context: Context) => Checked
+}
+
+export const SKIPPED: unique symbol = Symbol('skipped')
+
+export const pathOf = (parent: string, key: string): string => parent === '' ? key : `${ parent }.${ key }`
+
+export const indexPathOf = (parent: string, index: number): string => `${ parent }[${ index }]`
+
+export const kindOf = (value: unknown): string => {
+  if (value === null) return 'null'
+  if (Array.isArray(value)) return 'array'
+
+  return typeof value
+}
+
+export const isInput = (value: unknown): value is SchemaInput =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+export const issue = (code: string, message: string, path: string): Checked => ({
+  issues: [{
+    code,
+    message,
+    path,
+  }],
+})
+
+const valueOf = <T> (option: T | (() => T)): T => typeof option === 'function' ? (option as () => T)() : option
+
+const thrownMessage = (caught: unknown): string => caught instanceof Error ? caught.message : String(caught)
+
+/**
+ * @description The issues zod found in a value, under `path`.
+ */
+export const zodChecked = (schema: z.ZodType, value: unknown, path: string): Checked => {
+  const result = schema.safeParse(value)
+
+  if (result.success) return { value: result.data }
+
+  return {
+    issues: result.error.issues.map(({ code, message }) => ({
+      code,
+      message,
+      path,
+    })),
+  }
+}
+
+const checkValue = (spec: Spec, given: unknown, path: string, context: Context): Checked => {
+  const { after, before, check, coerce = true, nullable } = spec.options
+
+  if (given === null && nullable) return { value: null }
+
+  let value = given
+
+  try {
+    if (before) value = before(value)
+  }
+  catch (caught: unknown) {
+    return issue('custom', thrownMessage(caught), path)
+  }
+
+  if (coerce && spec.coerce && typeof value === 'string') value = spec.coerce(value)
+
+  const checked = spec.validate(value, path, context)
+
+  if ('issues' in checked) return checked
+
+  try {
+    const verdict = check?.(checked.value, context.input) ?? true
+
+    if (verdict !== true) return issue('custom', typeof verdict === 'string' ? verdict : 'Invalid value', path)
+
+    return { value: after ? after(checked.value) : checked.value }
+  }
+  catch (caught: unknown) {
+    return issue('custom', thrownMessage(caught), path)
+  }
+}
+
+const settle = (spec: Spec, checked: Checked): Checked => {
+  const { fallback, message } = spec.options
+
+  if (!('issues' in checked)) return checked
+  if (fallback !== undefined) return { value: valueOf(fallback) }
+  if (message === undefined) return checked
+
+  return {
+    issues: checked.issues.map(found => ({
+      ...found,
+      message,
+    })),
+  }
+}
+
+/**
+ * @description A value of a field turned back into plain JSON; `null` stays `null`.
+ */
+export const encodeElement = (spec: Spec, value: unknown): unknown => value === null || !spec.encode ? value : spec.encode(value)
+
+const nullableOf = (schema: JsonSchema): JsonSchema => typeof schema.type === 'string' && !('enum' in schema)
+  ? {
+    ...schema,
+    type: [schema.type, 'null'],
+  }
+  : { anyOf: [schema, { type: 'null' }] }
+
+/**
+ * @description The JSON Schema of a field's values with its docs options: `nullable`, `description`, `example` (as
+ * `examples`), a `default` given as a value, `deprecated`; the example and the default as `encode` gives them.
+ */
+export const documentElement = (spec: Spec, refs: Refs): JsonSchema => {
+  const { default: missing, deprecated, description, example, nullable } = spec.options
+  const base = spec.json ? spec.json(refs) : {}
+  const schema = nullable ? nullableOf(base) : { ...base }
+
+  if (description !== undefined) schema.description = description
+  if (example !== undefined) schema.examples = [encodeElement(spec, example)]
+  if (missing !== undefined && typeof missing !== 'function') schema.default = encodeElement(spec, missing)
+  if (deprecated) schema.deprecated = true
+
+  return schema
+}
+
+/**
+ * @description Sets a key of an object as its own, `__proto__` included.
+ */
+export const put = (target: Record<string, unknown>, key: string, value: unknown): void => {
+  Object.defineProperty(target, key, {
+    configurable: true,
+    enumerable: true,
+    value,
+    writable: true,
+  })
+}
+
+/**
+ * @description A value held by another field (an element, a record value, a JSON payload) through the field's
+ * pipeline, with `fallback` and `message` applied.
+ */
+export const checkElement = (spec: Spec, given: unknown, path: string, context: Context): Checked =>
+  settle(spec, checkValue(spec, given, path, context))
+
+/**
+ * @description One field of an input: `SKIPPED` when `when` is false or an optional key is missing; otherwise the
+ * field's value through the pipeline, with `message` replacing the issues' messages and `fallback` replacing an
+ * invalid value.
+ */
+export const checkField = (spec: Spec, key: string, context: Context, parent: string): Checked | typeof SKIPPED => {
+  const { alias, default: missing, optional, when } = spec.options
+  const { input } = context
+  const path = pathOf(parent, key)
+
+  if (when && !when(input)) return SKIPPED
+
+  const given = input[alias ?? key]
+
+  if (given === undefined) {
+    if (missing !== undefined) return { value: valueOf(missing) }
+    if (optional) return SKIPPED
+  }
+
+  return settle(spec, given === undefined
+    ? issue('required', 'Required', path)
+    : checkValue(spec, given, path, context))
+}

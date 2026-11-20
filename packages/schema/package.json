@@ -1,0 +1,65 @@
+{
+  "name": "@ts-foundation/schema",
+  "version": "0.0.0",
+  "description": "Class fields that validate, convert and document themselves, for @ts-foundation/core, on zod 4",
+  "license": "MIT",
+  "author": "asmleshiy",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asmleshiy/ts-foundation.git",
+    "directory": "packages/schema"
+  },
+  "homepage": "https://github.com/asmleshiy/ts-foundation/tree/master/packages/schema#readme",
+  "bugs": "https://github.com/asmleshiy/ts-foundation/issues",
+  "keywords": [
+    "typescript",
+    "schema",
+    "validation",
+    "decorators",
+    "zod",
+    "json-schema",
+    "openapi"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./dist/index.js",
+    "./dist/index.cjs"
+  ],
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "peerDependencies": {
+    "@ts-foundation/core": "workspace:^",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@ts-foundation/core": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}
