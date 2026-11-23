@@ -56,39 +56,88 @@ export type SchemaResult<T> =
   }
 
 /**
- * @description The options every field takes. `when` skips the field and leaves it out when false; `default` stands
- * for a missing key; `before` runs on the value as given, `after` on the validated one; `check` adds a rule, a string
- * being its message; `fallback` replaces an invalid value instead of failing; `alias` is the input key to read, or a
- * `FieldAlias` rule deriving it from the property name;
- * `coerce: false` keeps strings from being converted into the field's type; `secret` marks a value never to show:
- * documented `writeOnly`, without its example and default.
+ * @description The options every field takes; hover one for what it does.
  */
 export type FieldOptions<T> = {
+
+  /** @description Runs on the validated value; its result is the field's value. */
   after?: (value: T) => T
+
+  /**
+   * @description The input key to read and `encode` to write, or a `FieldAlias` rule deriving it from the property
+   * name; the property name when left out.
+   */
   alias?: string | FieldAlias
+
+  /** @description Runs on the value as given, before it is checked. */
   before?: (value: unknown) => unknown
+
+  /** @description An extra rule on the validated value and the whole input: `false` or a message fails the field. */
   check?: (value: T, input: SchemaInput) => boolean | string
+
+  /** @description `false` keeps a string from being converted into the field's type (`'42'` into `42`). */
   coerce?: boolean
+
+  /**
+   * @description Stands for a missing key, a function called each time; the field is then not required and is
+   * documented with it.
+   */
   default?: T | (() => T)
+
+  /** @description Documented as deprecated; still read and written. */
   deprecated?: boolean
+
+  /** @description Documented as the field's description in JSON Schema, OpenAPI and config docs. */
   description?: string
+
+  /** @description Documented as the field's example; left out for a `secret` field. */
   example?: T
+
+  /** @description Replaces an invalid value instead of failing, a function called each time. */
   fallback?: T | (() => T)
+
+  /**
+   * @description Left out of JSON Schema and OpenAPI (parameters included), and of `Schema.encode` with
+   * `omit_hidden`; still parsed, and encoded otherwise.
+   */
   hidden?: boolean
+
+  /** @description Replaces the message of every issue the field finds. */
   message?: string
+
+  /** @description Accepts `null` besides the field's type. */
   nullable?: boolean
+
+  /** @description A missing key leaves the field `undefined` instead of failing. */
   optional?: boolean
+
+  /**
+   * @description Documented `writeOnly`, without its example and default, and as `<secret>` in config docs; written
+   * as `SECRET_MASK` (`********`) by `Schema.encode` with `mask_secrets`; still parsed, and encoded otherwise.
+   */
   secret?: boolean
+
+  /** @description Reads the field only when it returns `true`; otherwise it is skipped and left out. */
   when?: (input: SchemaInput) => boolean
 }
 
 export type StringOptions = Combine<
   & FieldOptions<string>
   & {
+
+    /** @description Converts the value to lower or upper case after trimming. */
     case?: 'lower' | 'upper'
+
+    /** @description The longest length allowed. */
     max?: number
+
+    /** @description The shortest length allowed. */
     min?: number
+
+    /** @description A pattern the value must match. */
     pattern?: RegExp
+
+    /** @description Removes whitespace at both ends before the other checks. */
     trim?: boolean
   }
 >
@@ -96,21 +145,35 @@ export type StringOptions = Combine<
 export type NumberOptions = Combine<
   & FieldOptions<number>
   & {
+
+    /** @description The largest value allowed. */
     max?: number
+
+    /** @description The smallest value allowed. */
     min?: number
+
+    /** @description A number the value must be a multiple of. */
     multiple_of?: number
   }
 >
 
 export type FloatOptions = Combine<
   & NumberOptions
-  & { round?: number }
+  & {
+
+    /** @description Rounds the validated value to this many decimal places. */
+    round?: number
+  }
 >
 
 export type DateOptions = Combine<
   & FieldOptions<Date>
   & {
+
+    /** @description The latest date allowed. */
     max?: Date
+
+    /** @description The earliest date allowed. */
     min?: Date
   }
 >
@@ -190,20 +253,36 @@ export type EnumValue<E> = E extends readonly (infer V)[] ? V : E[keyof E]
 
 export type EnumOptions<E extends EnumSource> = Combine<
   & FieldOptions<EnumValue<E>>
-  & { of: E }
+  & {
+
+    /** @description The values allowed: an enum object's values, or a list. */
+    of: E
+  }
 >
 
 export type ObjectOptions<T> = Combine<
   & FieldOptions<T>
-  & { of: SchemaClass<T> }
+  & {
+
+    /** @description The class the value is checked as, nested. */
+    of: SchemaClass<T>
+  }
 >
 
 export type ArrayOptions<O extends FieldSource> = Combine<
   & FieldOptions<FieldValue<O>[]>
   & {
+
+    /** @description The most items allowed. */
     max?: number
+
+    /** @description The fewest items allowed. */
     min?: number
+
+    /** @description What each item is: a field (`Field.Int()`) or a class. */
     of: O
+
+    /** @description Fails on two equal items, objects and dates compared by their JSON. */
     unique?: boolean
   }
 >
@@ -211,16 +290,28 @@ export type ArrayOptions<O extends FieldSource> = Combine<
 export type RecordOptions<O extends FieldSource, K extends string> = Combine<
   & FieldOptions<Record<K, FieldValue<O>>>
   & {
+
+    /** @description A field every key is checked by (`Field.Uuid()`). */
     key?: FieldDecorator<K>
+
+    /** @description The most keys allowed. */
     max?: number
+
+    /** @description The fewest keys allowed. */
     min?: number
+
+    /** @description What each value is: a field or a class. */
     of: O
   }
 >
 
 export type JsonOptions<O extends FieldSource> = Combine<
   & FieldOptions<FieldValue<O>>
-  & { of: O }
+  & {
+
+    /** @description What the parsed JSON is checked as: a field or a class. */
+    of: O
+  }
 >
 
 /**
@@ -229,7 +320,11 @@ export type JsonOptions<O extends FieldSource> = Combine<
 export type SchemaFieldOptions<S extends StandardSchema> = Combine<
   & FieldOptions<StandardOutput<S>>
   & {
+
+    /** @description Documents the field when its library exports no JSON Schema. */
     json_schema?: JsonSchema
+
+    /** @description A schema of any Standard Schema library (zod, valibot, arktype). */
     schema: S
   }
 >
