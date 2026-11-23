@@ -90,6 +90,25 @@ describe('Schema.encode of an aliased class', () => {
 
 describe('Schema.Aliased', () => {
 
+  it('should keep the rule in the type of a class extending it', () => {
+    class CustomerApi extends Schema.Aliased({
+      alias: FieldAlias.CamelCase,
+      of: Customer,
+    }) {}
+
+    expectTypeOf(Schema.encode({
+      of: CustomerApi,
+      value: customer,
+    })).toEqualTypeOf<{
+      createdAt: string
+      customerId: string
+      homeAddress: unknown
+      nickName?: string
+      visits: string[]
+    }>()
+    expectTypeOf(new CustomerApi()).toMatchTypeOf<Customer>()
+  })
+
   it('should take a FieldAlias rule only', () => {
     // @ts-expect-error a string is no rule
     Schema.Aliased({ alias: 'customerId', of: Customer })

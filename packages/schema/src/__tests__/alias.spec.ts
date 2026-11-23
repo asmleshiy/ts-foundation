@@ -222,6 +222,69 @@ describe('Schema.Aliased', () => {
 
   })
 
+  describe('when a class extends an aliased class', () => {
+
+    it('should read its source\'s fields by the rule and its own as declared', () => {
+      // Given:
+      class CustomerApi extends Schema.Aliased({
+        alias: FieldAlias.CamelCase,
+        of: Customer,
+      }) {
+
+        @Field.Int({ alias: 'visit_count' }) visits: number
+
+      }
+
+      // When:
+      const result = Schema.parse({
+        of: CustomerApi,
+        value: {
+          createdAt: '2026-01-02T03:04:05.000Z',
+          customerId: 'c1',
+          homeAddress: { street_name: 'Main' },
+          visit_count: '3',
+        },
+      })
+
+      // Then:
+      expect(result).toBeInstanceOf(CustomerApi)
+      expect(result).toEqual({
+        created_at: new Date('2026-01-02T03:04:05.000Z'),
+        customer_id: 'c1',
+        home_address: { street: 'Main' },
+        visits: 3,
+      })
+    })
+
+    it('should encode its instance under the same keys, as its own class', () => {
+      // Given:
+      class CustomerApi extends Schema.Aliased({
+        alias: FieldAlias.CamelCase,
+        of: Customer,
+      }) {}
+
+      const customer = Schema.parse({
+        of: CustomerApi,
+        value: {
+          createdAt: '2026-01-02T03:04:05.000Z',
+          customerId: 'c1',
+          homeAddress: { street_name: 'Main' },
+        },
+      })
+
+      // When:
+      const result = Schema.encode({ value: customer })
+
+      // Then:
+      expect(result).toEqual({
+        createdAt: '2026-01-02T03:04:05.000Z',
+        customerId: 'c1',
+        homeAddress: { street_name: 'Main' },
+      })
+    })
+
+  })
+
   describe('when it takes no rule', () => {
 
     it.each<[string, unknown]>([

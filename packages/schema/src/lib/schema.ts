@@ -72,11 +72,12 @@ export type EncodeArgs<T> = {
 }
 
 /**
- * @description A class made by `Schema.Aliased`: the fields of `T`, every one under the alias rule `A`, which its type
- * carries for `Schema.encode`.
+ * @description A class made by `Schema.Aliased`: the fields of `T`, every one under the alias rule `A`. Its type carries
+ * both, `field_alias` and `field_source` existing in the type only, so `Schema.encode` types a class extending it too.
  */
 export type AliasedClass<T, A extends FieldAlias> = MappedClass<FieldsOf<T>> & {
   readonly field_alias?: A
+  readonly field_source?: T
 }
 
 /**
