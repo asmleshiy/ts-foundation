@@ -1,0 +1,25 @@
+{
+  "name": "@packages/debug",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@examples/core": "workspace:*",
+    "@nestjs/common": "^12.6.0",
+    "@packages/bootstrap": "workspace:*",
+    "@packages/conf": "workspace:*",
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/schema": "workspace:*",
+    "pino": "^10.3.0",
+    "pino-pretty": "^13.0.0"
+  },
+  "devDependencies": {
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-fastify": "^12.6.0",
+    "@nestjs/testing": "^12.6.0",
+    "@ts-foundation/config": "workspace:*"
+  }
+}
