@@ -6,6 +6,10 @@ export type { FieldAliasRule, FieldAliases } from './lib/alias'
 export { FieldAlias } from './lib/alias'
 export { Field } from './lib/fields'
 export type {
+  AliasedArgs,
+  AliasedClass,
+  AliasedEncodeArgs,
+  AliasedRecord,
   ClassArgs,
   EncodeArgs,
   FieldsOf,

@@ -1,6 +1,16 @@
 import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
-import { Combine } from '@ts-foundation/core/types'
+import {
+  CamelCase,
+  Combine,
+  KebabCase,
+  SnakeCase,
+} from '@ts-foundation/core/types'
 
+import {
+  aliasOf,
+  FieldAlias,
+  FieldAliases,
+} from './alias'
 import {
   checkClass,
   checkStandard,
@@ -59,6 +69,53 @@ type Collected = {
 export type EncodeArgs<T> = {
   of?: SchemaClass<T>
   value: T
+}
+
+/**
+ * @description A class made by `Schema.Aliased`: the fields of `T`, every one under the alias rule `A`, which its type
+ * carries for `Schema.encode`.
+ */
+export type AliasedClass<T, A extends FieldAlias> = MappedClass<FieldsOf<T>> & {
+  readonly field_alias?: A
+}
+
+/**
+ * @description The args of `Schema.Aliased`: the class, and the `FieldAlias` rule naming all its fields.
+ */
+export type AliasedArgs<T, A extends FieldAlias> = {
+  alias: A
+  of: SchemaClass<T>
+}
+
+/**
+ * @description The args of `Schema.encode` for a class made by `Schema.Aliased`: any object holding its fields.
+ */
+export type AliasedEncodeArgs<T, A extends FieldAlias> = {
+  of: AliasedClass<T, A>
+  value: FieldsOf<T>
+}
+
+type AliasedKey<K extends string, A extends FieldAlias> = A extends FieldAliases['CamelCase']
+  ? CamelCase<K>
+  : A extends FieldAliases['KebabCase']
+    ? KebabCase<K>
+    : A extends FieldAliases['SnakeCase']
+      ? SnakeCase<K>
+      : Uppercase<SnakeCase<K>>
+
+type EncodedValue<V> = V extends Date
+  ? string
+  : V extends readonly (infer E)[]
+    ? EncodedValue<E>[]
+    : V extends object ? unknown : V
+
+/**
+ * @description What `Schema.encode` writes for a class made by `Schema.Aliased`: each field of `T` under the key its
+ * rule `A` computes, a `Date` as a string, an object value as `unknown`, any other value as declared. A `Field.Json`
+ * field is written as text, which its declared type does not show.
+ */
+export type AliasedRecord<T, A extends FieldAlias> = {
+  [K in keyof FieldsOf<T> as K extends string ? AliasedKey<K, A> : never]: EncodedValue<FieldsOf<T>[K]>
 }
 
 export type ParseArgs<T> = {
@@ -125,7 +182,11 @@ export type Merged<C extends readonly SchemaClass<object>[]> = C extends readonl
 type SchemaApi = {
   standard: <O extends FieldSource> (args: SourceArgs<O>) => StandardSchema<FieldValue<O>>
   describe: (args: ClassArgs<unknown>) => FieldInfo[]
-  encode: <T> (args: EncodeArgs<T>) => Record<string, unknown>
+  Aliased: <T, A extends FieldAlias> (args: AliasedArgs<T, A>) => AliasedClass<T, A>
+  encode: {
+    <T, A extends FieldAlias> (args: AliasedEncodeArgs<T, A>): AliasedRecord<T, A>
+    <T> (args: EncodeArgs<T>): Record<string, unknown>
+  }
   json: (args: ClassArgs<unknown>) => JsonSchema
   Merge: <const C extends readonly SchemaClass<object>[]> (args: MergeArgs<C>) => MappedClass<Merged<C>>
   Omit: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Omit<FieldsOf<T>, K>>
@@ -317,6 +378,20 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
   return mapped(`${ decorator.slice('Schema.'.length) }<${ source.name }>`, [...fields].filter(([key]) => chosen.has(key) === picked))
 }
 
+function encode<T, A extends FieldAlias> (args: AliasedEncodeArgs<T, A>): AliasedRecord<T, A>
+function encode<T> (args: EncodeArgs<T>): Record<string, unknown>
+function encode ({ of, value }: EncodeArgs<unknown>): Record<string, unknown> {
+  if (!isInput(value)) throw new TypeFailure({ message: 'Schema.encode takes an object as value' })
+
+  const Class: unknown = of ?? value.constructor
+
+  if (!isClass(Class) || fieldsOf(Class).size === 0) {
+    throw new TypeFailure({ message: 'Schema.encode takes an instance of a class with Field decorators, or the class as of' })
+  }
+
+  return encodeClass(Class, value) as Record<string, unknown>
+}
+
 /**
  * @description `parse` turns `value` into an instance of the class `of`, or throws `ValidationFailure` with
  * every issue in `args.issues`; `safeParse` returns the instance or the issues instead of throwing. The instance is
@@ -343,10 +418,11 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
  * `standard` makes a Standard Schema of a class or a field, for `Method.Args` and any library taking one: it validates
  * as `parse` does, its issues keeping their `code`, and gives its JSON Schema as Standard JSON Schema.
  *
- * `Omit`, `Pick`, `Partial` and `Merge` make classes from classes, with copies of their fields (not their methods),
- * to parse with, extend or nest: `Omit` leaves out `keys`, `Pick` keeps only them, `Partial` makes every field
- * optional, `Merge` joins several, a later class winning on a field they share. A key that is no field throws
- * `TypeFailure`.
+ * `Omit`, `Pick`, `Partial`, `Merge` and `Aliased` make classes from classes, with copies of their fields (not their
+ * methods), to parse with, extend or nest: `Omit` leaves out `keys`, `Pick` keeps only them, `Partial` makes every
+ * field optional, `Merge` joins several, a later class winning on a field they share, `Aliased` names every field by
+ * the `FieldAlias` rule `alias`, replacing the aliases they had, a nested class keeping its own. A key that is no field
+ * throws `TypeFailure`. `encode` of a class made by `Aliased` is typed: its keys as the rule computes them.
  *
  * @example
  *
@@ -366,6 +442,24 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
  * ```
  */
 export const Schema: Readonly<SchemaApi> = Object.freeze({
+  Aliased: <T, A extends FieldAlias> ({ alias, of }: AliasedArgs<T, A>): AliasedClass<T, A> => {
+    const decorator = 'Schema.Aliased'
+    const source = sourceOf(decorator, of)
+
+    if (typeof alias !== 'symbol') throw new TypeFailure({ message: `${ decorator } takes a FieldAlias as alias` })
+
+    return mapped(`Aliased<${ source.name }>`, [...fieldsOf(source)].map(([key, spec]): [string, Spec] => [key, {
+      ...spec,
+      options: {
+        ...spec.options,
+        alias: aliasOf({
+          alias,
+          decorator,
+          key,
+        }),
+      },
+    }]))
+  },
   standard: <O extends FieldSource> ({ of }: SourceArgs<O>): StandardSchema<FieldValue<O>> =>
     standardOf(specOf('Schema.standard', of)),
   describe: ({ of }: ClassArgs<unknown>): FieldInfo[] => {
@@ -401,17 +495,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
 
     return { schemas: defs }
   },
-  encode: <T> ({ of, value }: EncodeArgs<T>): Record<string, unknown> => {
-    if (!isInput(value)) throw new TypeFailure({ message: 'Schema.encode takes an object as value' })
-
-    const Class: unknown = of ?? value.constructor
-
-    if (!isClass(Class) || fieldsOf(Class).size === 0) {
-      throw new TypeFailure({ message: 'Schema.encode takes an instance of a class with Field decorators, or the class as of' })
-    }
-
-    return encodeClass(Class, value) as Record<string, unknown>
-  },
+  encode,
   Merge: <const C extends readonly SchemaClass<object>[]> ({ of }: MergeArgs<C>): MappedClass<Merged<C>> => {
     if (!Array.isArray(of) || of.length === 0) {
       throw new TypeFailure({ message: 'Schema.Merge takes a list of classes as of' })

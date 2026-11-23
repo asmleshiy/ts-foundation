@@ -23,6 +23,27 @@ class Account {
 
 }
 
+class Address {
+
+  @Field.String({ alias: 'street_name' }) street: string
+
+}
+
+class Customer {
+
+  @Field.String({ alias: 'id' }) customer_id: string
+
+  @Field.Date() created_at: Date
+
+  @Field.String({ optional: true }) nick_name?: string
+
+  @Field.Object({
+    alias: 'home',
+    of: Address,
+  }) home_address: Address
+
+}
+
 const INPUT = {
   DB_HOST: 'db',
   accountId: 'a1',
@@ -106,6 +127,125 @@ describe('FieldAlias', () => {
 
       // Then:
       expect(declare).toThrow(new TypeFailure({ message: 'Field.String takes a string or a FieldAlias as alias' }))
+    })
+
+  })
+
+})
+
+describe('Schema.Aliased', () => {
+
+  describe('when a class is aliased by a rule', () => {
+
+    it('should name every field by the rule, replacing the aliases it had', () => {
+      // Given:
+      const Api = Schema.Aliased({
+        alias: FieldAlias.CamelCase,
+        of: Customer,
+      })
+
+      // When:
+      const result = Schema.parse({
+        of: Api,
+        value: {
+          createdAt: '2026-01-02T03:04:05.000Z',
+          customerId: 'c1',
+          homeAddress: { street_name: 'Main' },
+          id: 'ignored',
+        },
+      })
+
+      // Then:
+      expect(result).toEqual({
+        created_at: new Date('2026-01-02T03:04:05.000Z'),
+        customer_id: 'c1',
+        home_address: { street: 'Main' },
+      })
+    })
+
+    it('should encode an instance of the source class under the rule\'s keys, a nested class keeping its own', () => {
+      // Given:
+      const customer = Schema.parse({
+        of: Customer,
+        value: {
+          created_at: '2026-01-02T03:04:05.000Z',
+          home: { street_name: 'Main' },
+          id: 'c1',
+          nick_name: 'Cee',
+        },
+      })
+
+      // When:
+      const result = Schema.encode({
+        of: Schema.Aliased({
+          alias: FieldAlias.KebabCase,
+          of: Customer,
+        }),
+        value: customer,
+      })
+
+      // Then:
+      expect(result).toEqual({
+        'created-at': '2026-01-02T03:04:05.000Z',
+        'customer-id': 'c1',
+        'home-address': { street_name: 'Main' },
+        'nick-name': 'Cee',
+      })
+    })
+
+    it('should name the class after its source', () => {
+      // When:
+      const Api = Schema.Aliased({
+        alias: FieldAlias.SnakeCase,
+        of: Customer,
+      })
+
+      // Then:
+      expect(Api.name).toBe('Aliased<Customer>')
+    })
+
+    it('should leave the source class as it was', () => {
+      // Given:
+      Schema.Aliased({
+        alias: FieldAlias.UpperSnakeCase,
+        of: Customer,
+      })
+
+      // When:
+      const aliases = Schema
+        .describe({ of: Customer })
+        .map(({ options }) => options.alias)
+
+      // Then:
+      expect(aliases).toEqual(['id', undefined, undefined, 'home'])
+    })
+
+  })
+
+  describe('when it takes no rule', () => {
+
+    it.each<[string, unknown]>([
+      ['a string', 'customerId'],
+      ['a symbol that is no rule', Symbol('other')],
+    ])('should throw TypeFailure for %s', (_case, alias) => {
+      expect(() => Reflect.apply(Schema.Aliased, undefined, [{
+        alias,
+        of: Customer,
+      }])).toThrow(TypeFailure)
+    })
+
+    it('should say it takes a FieldAlias rule, not a string', () => {
+      expect(() => Reflect.apply(Schema.Aliased, undefined, [{
+        alias: 'customerId',
+        of: Customer,
+      }])).toThrow('Schema.Aliased takes a FieldAlias as alias')
+    })
+
+    it('should throw TypeFailure for an of that is no class', () => {
+      expect(() => Reflect.apply(Schema.Aliased, undefined, [{
+        alias: FieldAlias.CamelCase,
+        of: 'Customer',
+      }])).toThrow(TypeFailure)
     })
 
   })
