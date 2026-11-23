@@ -12,6 +12,7 @@ export type {
   AliasedRecord,
   ClassArgs,
   EncodeArgs,
+  EncodeOptions,
   FieldsOf,
   KeysArgs,
   MergeArgs,
@@ -24,4 +25,5 @@ export type {
   SourceArgs,
 } from './lib/schema'
 export { Schema } from './lib/schema'
+export { SECRET_MASK } from './lib/spec'
 export type * from './lib/types'

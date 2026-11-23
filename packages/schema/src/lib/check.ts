@@ -5,6 +5,7 @@ import {
   Checked,
   checkField,
   documentElement,
+  EncodeContext,
   encodeElement,
   indexPathOf,
   inputKeyOf,
@@ -12,6 +13,7 @@ import {
   issue,
   kindOf,
   pathOf,
+  PLAIN_ENCODE,
   put,
   Refs,
   SKIPPED,
@@ -70,7 +72,11 @@ export const checkClass = (of: SchemaClass<unknown>, value: unknown, parent: str
  * @description The fields of `value` as a class `of` declares them, each turned back into plain JSON under its
  * `alias`; a field holding `undefined` is left out.
  */
-export const encodeClass = (of: SchemaClass<unknown>, value: unknown): unknown => {
+export const encodeClass = (
+  of: SchemaClass<unknown>,
+  value: unknown,
+  context: EncodeContext = PLAIN_ENCODE,
+): unknown => {
   if (!isInput(value)) return value
 
   const encoded: Record<string, unknown> = {}
@@ -79,11 +85,12 @@ export const encodeClass = (of: SchemaClass<unknown>, value: unknown): unknown =
     const held = value[key]
 
     if (held === undefined) return
+    if (context.omit_hidden && spec.options.hidden) return
 
     put(encoded, inputKeyOf({
       key,
       options: spec.options,
-    }), encodeElement(spec, held))
+    }), encodeElement(spec, held, context))
   })
 
   return encoded
@@ -172,7 +179,7 @@ export const specOf = (decorator: string, of: unknown): Spec => {
   if (own) return own
 
   return {
-    encode: value => encodeClass(of as SchemaClass<unknown>, value),
+    encode: (value, context) => encodeClass(of as SchemaClass<unknown>, value, context),
     json: ({ ref }) => ref(of as SchemaClass<unknown>),
     options: {},
     validate: (value, path, { strict }) => checkClass(of as SchemaClass<unknown>, value, path, strict),

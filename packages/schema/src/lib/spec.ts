@@ -32,14 +32,36 @@ export type Refs = {
 }
 
 /**
+ * @description How `Schema.encode` writes a value: `mask_secrets` writes a `secret` field as `SECRET_MASK`,
+ * `omit_hidden` leaves a `hidden` field out.
+ */
+export type EncodeContext = {
+  mask_secrets: boolean
+  omit_hidden: boolean
+}
+
+/**
+ * @description What `Schema.encode` writes in place of a `secret` value when it masks secrets.
+ */
+export const SECRET_MASK = '********'
+
+/**
+ * @description Writing every value as it is, as `serializer` and the docs do.
+ */
+export const PLAIN_ENCODE: Readonly<EncodeContext> = Object.freeze({
+  mask_secrets: false,
+  omit_hidden: false,
+})
+
+/**
  * @description What a field does with a value once present: `coerce` turns a string into the field's type (the string
  * itself when it cannot), `validate` checks the value and returns it, converted, or its issues; `encode` turns a
- * checked value back into plain JSON, the value itself when left out; `json` gives the JSON Schema of its values,
- * any value when left out.
+ * checked value back into plain JSON, the value itself when left out, nested values written by the same context;
+ * `json` gives the JSON Schema of its values, any value when left out.
  */
 export type Spec = {
   coerce?: (text: string) => unknown
-  encode?: (value: unknown) => unknown
+  encode?: (value: unknown, context: EncodeContext) => unknown
   json?: (refs: Refs) => JsonSchema
   kind?: string
   of?: SchemaClass<unknown>
@@ -170,7 +192,15 @@ const settle = (spec: Spec, checked: Checked): Checked => {
 /**
  * @description A value of a field turned back into plain JSON; `null` stays `null`.
  */
-export const encodeElement = (spec: Spec, value: unknown): unknown => value === null || !spec.encode ? value : spec.encode(value)
+/**
+ * @description A value as plain JSON: `null` as is, a `secret` one as `SECRET_MASK` when the context masks secrets.
+ */
+export const encodeElement = (spec: Spec, value: unknown, context: EncodeContext = PLAIN_ENCODE): unknown => {
+  if (value === null) return value
+  if (context.mask_secrets && spec.options.secret) return SECRET_MASK
+
+  return spec.encode ? spec.encode(value, context) : value
+}
 
 const nullableOf = (schema: JsonSchema): JsonSchema => typeof schema.type === 'string' && !('enum' in schema)
   ? {

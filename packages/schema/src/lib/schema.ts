@@ -64,12 +64,29 @@ type Collected = {
 }
 
 /**
+ * @description How `Schema.encode` writes the fields `secret` and `hidden` mark: `mask_secrets` writes a secret value
+ * as `SECRET_MASK` (`********`), `omit_hidden` leaves a hidden field out, at any depth; both off by default, every
+ * value written as it is.
+ */
+export type EncodeOptions = {
+
+  /** @description Writes every `secret` field as `SECRET_MASK` (`********`). */
+  mask_secrets?: boolean
+
+  /** @description Leaves every `hidden` field out. */
+  omit_hidden?: boolean
+}
+
+/**
  * @description `value` is an instance of a class with `Field` decorators, or any object when `of` names the class.
  */
-export type EncodeArgs<T> = {
-  of?: SchemaClass<T>
-  value: T
-}
+export type EncodeArgs<T> = Combine<
+  & EncodeOptions
+  & {
+    of?: SchemaClass<T>
+    value: T
+  }
+>
 
 /**
  * @description A class made by `Schema.Aliased`: the fields of `T`, every one under the alias rule `A`. Its type carries
@@ -91,10 +108,13 @@ export type AliasedArgs<T, A extends FieldAlias> = {
 /**
  * @description The args of `Schema.encode` for a class made by `Schema.Aliased`: any object holding its fields.
  */
-export type AliasedEncodeArgs<T, A extends FieldAlias> = {
-  of: AliasedClass<T, A>
-  value: FieldsOf<T>
-}
+export type AliasedEncodeArgs<T, A extends FieldAlias> = Combine<
+  & EncodeOptions
+  & {
+    of: AliasedClass<T, A>
+    value: FieldsOf<T>
+  }
+>
 
 type AliasedKey<K extends string, A extends FieldAlias> = A extends FieldAliases['CamelCase']
   ? CamelCase<K>
@@ -381,7 +401,12 @@ const keyed = (decorator: string, { keys, of }: KeysArgs<unknown, never>, picked
 
 function encode<T, A extends FieldAlias> (args: AliasedEncodeArgs<T, A>): AliasedRecord<T, A>
 function encode<T> (args: EncodeArgs<T>): Record<string, unknown>
-function encode ({ of, value }: EncodeArgs<unknown>): Record<string, unknown> {
+function encode ({
+  mask_secrets = false,
+  of,
+  omit_hidden = false,
+  value,
+}: EncodeArgs<unknown>): Record<string, unknown> {
   if (!isInput(value)) throw new TypeFailure({ message: 'Schema.encode takes an object as value' })
 
   const Class: unknown = of ?? value.constructor
@@ -390,7 +415,10 @@ function encode ({ of, value }: EncodeArgs<unknown>): Record<string, unknown> {
     throw new TypeFailure({ message: 'Schema.encode takes an instance of a class with Field decorators, or the class as of' })
   }
 
-  return encodeClass(Class, value) as Record<string, unknown>
+  return encodeClass(Class, value, {
+    mask_secrets,
+    omit_hidden,
+  }) as Record<string, unknown>
 }
 
 /**
@@ -402,6 +430,8 @@ function encode ({ of, value }: EncodeArgs<unknown>): Record<string, unknown> {
  * `encode` turns an instance back into plain JSON, ready to send or store: a `Date` into an ISO string, a `Json` field
  * into text, nested classes, arrays and records into plain objects, each field under its `alias`; a field holding
  * `undefined` is left out, as is anything the class does not declare. The class is the instance's own, or `of`.
+ * `mask_secrets` writes a `secret` value as `SECRET_MASK` and `omit_hidden` leaves a `hidden` field out, at any depth,
+ * for an answer to show a client; `serializer` writes every value as it is.
  *
  * `json` gives the JSON Schema (draft 2020-12) of the input a class takes, nested classes under `$defs`; `openapi` gives
  * the OpenAPI components of several classes and those they nest, as `components.schemas`. A field is documented with

@@ -250,7 +250,7 @@ const objectField = <T> (args: ObjectOptions<T>): FieldDecorator<T> => {
   if (!isClass(of)) throw new TypeFailure({ message: 'Field.Object takes a class as of' })
 
   return fieldDecorator('Field.Object', {
-    encode: value => encodeClass(of, value),
+    encode: (value, context) => encodeClass(of, value, context),
     of,
     json: ({ ref }) => ref(of),
     options: args,
@@ -276,7 +276,9 @@ const arrayField = <O extends FieldSource> (args: ArrayOptions<O>): FieldDecorat
       type: 'array',
       uniqueItems: unique || undefined,
     }),
-    encode: value => Array.isArray(value) ? value.map((item: unknown) => encodeElement(element, item)) : value,
+    encode: (value, context) => Array.isArray(value)
+      ? value.map((item: unknown) => encodeElement(element, item, context))
+      : value,
     options: args,
     validate: (value, path, context): Checked => {
       if (!Array.isArray(value)) return issue('invalid_type', `Invalid input: expected array, received ${ kindOf(value) }`, path)
@@ -316,14 +318,14 @@ const recordField = <O extends FieldSource, K extends string = string> (args: Re
       propertyNames: keySpec ? documentElement(keySpec, refs) : undefined,
       type: 'object',
     }),
-    encode: (value): unknown => {
+    encode: (value, context): unknown => {
       if (!isInput(value)) return value
 
       const encoded: Record<string, unknown> = {}
 
       Object
         .entries(value)
-        .forEach(([name, item]) => put(encoded, name, encodeElement(element, item)))
+        .forEach(([name, item]) => put(encoded, name, encodeElement(element, item, context)))
 
       return encoded
     },
@@ -372,7 +374,7 @@ const jsonField = <O extends FieldSource> (args: JsonOptions<O>): FieldDecorator
       contentSchema: documentElement(element, refs),
       type: 'string',
     }),
-    encode: value => JSON.stringify(encodeElement(element, value)),
+    encode: (value, context) => JSON.stringify(encodeElement(element, value, context)),
     options: args,
     validate: (value, path, context): Checked => {
       if (typeof value !== 'string') return checkElement(element, value, path, context)
