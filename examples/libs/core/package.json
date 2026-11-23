@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@ts-foundation/core": "workspace:*"
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/schema": "workspace:*"
   }
 }

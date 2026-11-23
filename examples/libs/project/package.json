@@ -15,9 +15,11 @@
     "@packages/bootstrap": "workspace:*",
     "@packages/conf": "workspace:*",
     "@packages/debug": "workspace:*",
+    "@packages/docs": "workspace:*",
     "@packages/health": "workspace:*",
     "@ts-foundation/config": "workspace:*",
     "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/openapi": "workspace:*",
     "@ts-foundation/schema": "workspace:*",
     "fastify": "^5.12.8",
     "rxjs": "^7.8.2"

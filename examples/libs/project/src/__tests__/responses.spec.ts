@@ -15,8 +15,12 @@ import {
 } from '@nestjs/common'
 import { Config } from '@ts-foundation/config'
 import {
+  DatabaseUniqueFailure,
+  ExistsFailure,
   Http404NotFoundFailure,
+  IssueCode,
   IssueInstance,
+  NotFoundFailure,
   ValidationFailure,
 } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
@@ -141,6 +145,21 @@ class FailController {
     })
   }
 
+  @Get('not-found')
+  notFound (): never {
+    throw new NotFoundFailure({ message: 'Some record is missing' })
+  }
+
+  @Get('exists')
+  exists (): never {
+    throw new ExistsFailure({ message: 'Some record exists' })
+  }
+
+  @Get('unique')
+  unique (): never {
+    throw new DatabaseUniqueFailure({ message: 'Some key is taken' })
+  }
+
   @Get('issue')
   issue (): never {
     throw new IssueInstance({ message: SECRET_MESSAGE })
@@ -183,7 +202,9 @@ class FailController {
 class DtoController {
 
   @Post('body')
-  body (@Body() body: SomeBody): object {
+  body (
+    @Body() body: SomeBody,
+  ): object {
     return {
       body,
       is_instance: body instanceof SomeBody,
@@ -191,32 +212,44 @@ class DtoController {
   }
 
   @Post('account')
-  account (@Body() account: SomeAccount): SomeAccount {
+  account (
+    @Body() account: SomeAccount,
+  ): SomeAccount {
     return account
   }
 
   @Post('item')
-  item (@Body('item') item: SomeItem): SomeItem {
+  item (
+    @Body('item') item: SomeItem,
+  ): SomeItem {
     return item
   }
 
   @Get('query')
-  query (@Query() query: SomeQuery): SomeQuery {
+  query (
+    @Query() query: SomeQuery,
+  ): SomeQuery {
     return query
   }
 
   @Get('params/:id')
-  params (@Param() params: SomeParams): SomeParams {
+  params (
+    @Param() params: SomeParams,
+  ): SomeParams {
     return params
   }
 
   @Get('raw/:id')
-  raw (@Param('id') id: string): string {
+  raw (
+    @Param('id') id: string,
+  ): string {
     return id
   }
 
   @Get('unchecked')
-  unchecked (@Unchecked() unchecked: SomeBody): SomeBody {
+  unchecked (
+    @Unchecked() unchecked: SomeBody,
+  ): SomeBody {
     return unchecked
   }
 
@@ -530,6 +563,15 @@ describe('Project responses', () => {
 
       describe('when a route throws a ValidationFailure', () => {
 
+        it('should answer 400 with its own code', async () => {
+          // When:
+          const response = await request(url).get('/fail/validation')
+
+          // Then:
+          expect(response.status).toBe(400)
+          expect(response.body.error.code).toBe(IssueCode.Validation)
+        })
+
         it('should answer its issues', async () => {
           // When:
           const response = await request(url).get('/fail/validation')
@@ -540,6 +582,33 @@ describe('Project responses', () => {
             message: 'Some issue',
             path: 'key',
           }])
+        })
+
+      })
+
+      describe('when a route throws a generic failure meaning the client\'s request', () => {
+
+        it.each([
+          ['/fail/not-found', 404, IssueCode.NotFound, 'Some record is missing'],
+          ['/fail/exists', 409, IssueCode.Exists, 'Some record exists'],
+          ['/fail/unique', 409, IssueCode.DatabaseUniqueIssue, 'Some key is taken'],
+        ])('should answer %s with %i and the failure\'s own code', async (path, status, code, message) => {
+          const response = await request(url).get(path)
+
+          expect(response.status).toBe(status)
+          expect(response.body.error).toEqual({
+            code,
+            message,
+          })
+        })
+
+        it('should log it at debug', async () => {
+          // When:
+          await request(url).get('/fail/not-found')
+
+          // Then:
+          expect(pinoDebug).toHaveBeenCalledWith(expect.objectContaining({ code: IssueCode.NotFound }))
+          expect(pinoError).not.toHaveBeenCalled()
         })
 
       })

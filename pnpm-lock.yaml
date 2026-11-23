@@ -318,6 +318,9 @@ importers:
       '@ts-foundation/core':
         specifier: workspace:*
         version: link:../../../packages/core
+      '@ts-foundation/schema':
+        specifier: workspace:*
+        version: link:../../../packages/schema
 
   examples/libs/packages/bootstrap:
     dependencies:
@@ -418,14 +421,60 @@ importers:
         specifier: workspace:*
         version: link:../../../../packages/config
 
+  examples/libs/packages/docs:
+    dependencies:
+      '@examples/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@nestjs/common':
+        specifier: ^12.6.0
+        version: 12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@nestjs/core':
+        specifier: ^12.6.0
+        version: 12.6.0(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/platform-express@12.6.0)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@packages/bootstrap':
+        specifier: workspace:*
+        version: link:../bootstrap
+      '@ts-foundation/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@ts-foundation/openapi':
+        specifier: workspace:*
+        version: link:../../../../packages/openapi
+      '@ts-foundation/schema':
+        specifier: workspace:*
+        version: link:../../../../packages/schema
+      fastify:
+        specifier: ^5.12.8
+        version: 5.12.8
+    devDependencies:
+      '@nestjs/platform-fastify':
+        specifier: ^12.6.0
+        version: 12.6.0(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(rxjs@7.8.2)
+      '@nestjs/testing':
+        specifier: ^12.6.0
+        version: 12.6.0(@nestjs/common@12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.6.0)(@nestjs/platform-express@12.6.0)
+      '@types/supertest':
+        specifier: ^7.2.1
+        version: 7.2.1
+      supertest:
+        specifier: ^7.3.2
+        version: 7.3.2(supports-color@7.2.0)
+
   examples/libs/packages/health:
     dependencies:
       '@nestjs/common':
         specifier: ^12.6.0
         version: 12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@packages/docs':
+        specifier: workspace:*
+        version: link:../docs
       '@ts-foundation/core':
         specifier: workspace:*
         version: link:../../../../packages/core
+      '@ts-foundation/schema':
+        specifier: workspace:*
+        version: link:../../../../packages/schema
     devDependencies:
       '@nestjs/core':
         specifier: ^12.6.0
@@ -469,6 +518,9 @@ importers:
       '@packages/debug':
         specifier: workspace:*
         version: link:../packages/debug
+      '@packages/docs':
+        specifier: workspace:*
+        version: link:../packages/docs
       '@packages/health':
         specifier: workspace:*
         version: link:../packages/health
@@ -478,6 +530,9 @@ importers:
       '@ts-foundation/core':
         specifier: workspace:*
         version: link:../../../packages/core
+      '@ts-foundation/openapi':
+        specifier: workspace:*
+        version: link:../../../packages/openapi
       '@ts-foundation/schema':
         specifier: workspace:*
         version: link:../../../packages/schema
@@ -514,6 +569,18 @@ importers:
         version: 4.6.7
 
   packages/core: {}
+
+  packages/openapi:
+    devDependencies:
+      '@ts-foundation/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ts-foundation/schema':
+        specifier: workspace:*
+        version: link:../schema
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/otel:
     devDependencies:

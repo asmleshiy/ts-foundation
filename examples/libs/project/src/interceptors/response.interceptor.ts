@@ -1,12 +1,11 @@
 import type { ApiResponse } from '@examples/core'
+import { isSchemaClass } from '@examples/core'
 import type { CallHandler, ExecutionContext, NestInterceptor } from '@nestjs/common'
 import { Injectable, StreamableFile } from '@nestjs/common'
 import { Schema } from '@ts-foundation/schema'
 import type { FastifyRequest } from 'fastify'
 import type { Observable } from 'rxjs'
 import { map } from 'rxjs'
-
-import { isSchemaClass } from '../utils/schema-class'
 
 type Response<T> = ApiResponse<T | unknown> | StreamableFile
 

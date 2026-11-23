@@ -1,11 +1,10 @@
+import { isSchemaClass } from '@examples/core'
 import type { ArgumentMetadata, PipeTransform } from '@nestjs/common'
 import { Injectable } from '@nestjs/common'
 import type { ValidationArgs, ValidationIssue } from '@ts-foundation/core/exceptions'
 import { Http400ValidationFailure } from '@ts-foundation/core/exceptions'
 import type { Combine } from '@ts-foundation/core/types'
 import { Schema } from '@ts-foundation/schema'
-
-import { isSchemaClass } from '../utils/schema-class'
 
 type IssueArgs = Combine<
   & Pick<

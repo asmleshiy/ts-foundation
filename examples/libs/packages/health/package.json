@@ -8,7 +8,9 @@
   },
   "dependencies": {
     "@nestjs/common": "^12.6.0",
-    "@ts-foundation/core": "workspace:*"
+    "@packages/docs": "workspace:*",
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/schema": "workspace:*"
   },
   "devDependencies": {
     "@nestjs/core": "^12.6.0",

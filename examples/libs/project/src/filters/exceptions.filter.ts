@@ -6,7 +6,11 @@ import type { ConfService } from '@packages/conf'
 import { CONF_SERVICE } from '@packages/conf'
 import type { DebugService } from '@packages/debug'
 import { DEBUG_SERVICE } from '@packages/debug'
-import type { ValidationArgs, ValidationIssue } from '@ts-foundation/core/exceptions'
+import type {
+  Issue,
+  ValidationArgs,
+  ValidationIssue,
+} from '@ts-foundation/core/exceptions'
 import {
   Http400ValidationFailure,
   HttpStatus,
@@ -19,6 +23,7 @@ import {
 import type { Combine } from '@ts-foundation/core/types'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 
+import { HTTP_STATUS_RULES } from '../const/http-status.const'
 import { PROJECT_CONFIG } from '../const/project.const'
 import type { ProjectConfig } from '../types/project.types'
 
@@ -47,6 +52,13 @@ const statusOf = (status: number | undefined): number => {
 
   return status
 }
+
+/**
+ * @description The status of the first rule `issue` is an instance of: a generic failure meaning the client's request.
+ */
+const ruleStatusOf = (issue: Issue): number | undefined => HTTP_STATUS_RULES
+  .find(({ from }) => issue instanceof from)
+  ?.http_status
 
 const issuesOf = (exception: unknown): ValidationIssue[] | undefined => {
   if (exception instanceof ValidationFailure) return exception.issues
@@ -77,7 +89,7 @@ const reportOf = (exception: unknown): ExceptionReport => {
         issues: issuesOf(exception),
         message,
       },
-      http_status: statusOf(http_status),
+      http_status: statusOf(ruleStatusOf(exception) ?? http_status),
     }
   }
 
@@ -111,10 +123,11 @@ const publicErrorOf = ({ error, http_status }: ExceptionReport): ApiError => {
 
 /**
  * @description Answers every error in `ApiResponse` as `error`: the library's issues with their `code` and
- * `http_status` (500 when they carry none), Nest's `HttpException`s, Fastify's body errors among them (a bad body, an
- * unsupported content type), with the `3.<status>` code of their status, anything else as 500. A server error is logged
- * with its stack, a client error at `debug`. Outside production the answer carries the error as is; in production it
- * leaves out `issues` and gives a server error a generic message.
+ * `http_status` (500 when they carry none), the generic failures meaning the client's request with the status of
+ * `HTTP_STATUS_RULES` instead (a `NotFoundFailure` answers 404, its code `2.4` kept); Nest's `HttpException`s,
+ * Fastify's body errors among them (a bad body, an unsupported content type), with the `3.<status>` code of their
+ * status; anything else as 500. A server error is logged with its stack, a client error at `debug`. Outside production
+ * the answer carries the error as is; in production it leaves out `issues` and gives a server error a generic message.
  */
 @Catch()
 export class ExceptionsFilter implements ExceptionFilter {
