@@ -20,7 +20,7 @@ import {
   ValidationFailure,
 } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
-import { Field } from '@ts-foundation/schema'
+import { Field, FieldAlias } from '@ts-foundation/schema'
 import request from 'supertest'
 import {
   afterAll,
@@ -82,6 +82,21 @@ class SomeItem {
 
 }
 
+class SomeAccount {
+
+  @Field.String({ alias: FieldAlias.CamelCase })
+  account_id: string
+
+  @Field.Date({ alias: FieldAlias.CamelCase })
+  created_at: Date
+
+}
+
+const someAccount = (): SomeAccount => Object.assign(new SomeAccount(), {
+  account_id: 'some-account',
+  created_at: new Date('2026-01-02T03:04:05.000Z'),
+})
+
 const Unchecked = createParamDecorator((): object => ({ email: 'not-an-email' }))
 
 @Controller('echo')
@@ -95,6 +110,16 @@ class EchoController {
   @Get('empty')
   empty (): void {
     return undefined
+  }
+
+  @Get('account')
+  account (): SomeAccount {
+    return someAccount()
+  }
+
+  @Get('accounts')
+  accounts (): SomeAccount[] {
+    return [someAccount(), someAccount()]
   }
 
   @Get('file')
@@ -163,6 +188,11 @@ class DtoController {
       body,
       is_instance: body instanceof SomeBody,
     }
+  }
+
+  @Post('account')
+  account (@Body() account: SomeAccount): SomeAccount {
+    return account
   }
 
   @Post('item')
@@ -270,6 +300,54 @@ describe('Project responses', () => {
 
           // Then:
           expect(response.body.request_id).toEqual(expect.any(String))
+        })
+
+      })
+
+      describe('when a route returns an instance of a Field class', () => {
+
+        it('should answer it under its aliases', async () => {
+          // When:
+          const response = await request(url).get('/echo/account')
+
+          // Then:
+          expect(response.body.data).toEqual({
+            accountId: 'some-account',
+            createdAt: '2026-01-02T03:04:05.000Z',
+          })
+        })
+
+        it('should answer every instance of an array under its aliases', async () => {
+          // When:
+          const response = await request(url).get('/echo/accounts')
+
+          // Then:
+          expect(response.body.data).toEqual([
+            {
+              accountId: 'some-account',
+              createdAt: '2026-01-02T03:04:05.000Z',
+            },
+            {
+              accountId: 'some-account',
+              createdAt: '2026-01-02T03:04:05.000Z',
+            },
+          ])
+        })
+
+        it('should read a request and write the response with one class', async () => {
+          // Given:
+          const body = {
+            accountId: 'some-account',
+            createdAt: '2026-01-02T03:04:05.000Z',
+          }
+
+          // When:
+          const response = await request(url)
+            .post('/dto/account')
+            .send(body)
+
+          // Then:
+          expect(response.body.data).toEqual(body)
         })
 
       })
