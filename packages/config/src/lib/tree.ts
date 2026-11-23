@@ -43,19 +43,44 @@ export type Assembled = {
 
 const DECORATOR = 'Config.register'
 
+const VARIABLE_NAME = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$/
+
+type VariableNamesArgs = {
+  infos: readonly FieldInfo[]
+  of: SchemaClass<unknown>
+}
+
 const pathOf = (parent: string, key: string): string => parent === '' ? key : `${ parent }.${ key }`
 
 /**
+ * @description The aliases of a class's value fields that are no variable name in upper snake case, `TypeFailure`
+ * naming them all.
+ */
+const checkVariableNames = ({ infos, of }: VariableNamesArgs): void => {
+  const misnamed = infos
+    .filter(({ of: held }) => !held)
+    .map(({ options }) => options.alias)
+    .filter((alias): alias is string => typeof alias === 'string' && alias !== '' && !VARIABLE_NAME.test(alias))
+
+  if (misnamed.length === 0) return
+
+  throw new TypeFailure({ message: `${ DECORATOR }: ${ of.name } must name its variables in upper snake case: ${ misnamed.join(', ') }` })
+}
+
+/**
  * @description The fields of a config class as a tree, checked: a value field names its variable with a non-empty
- * `alias`, unique in its class, and its `example` is a value it takes; a group takes no `alias`; a class does not hold
- * itself. Else `TypeFailure`.
+ * `alias` in upper snake case, unique in its class, and its `example` is a value it takes; a group takes no `alias`; a
+ * class does not hold itself. Else `TypeFailure`.
  */
 export const treeOf = (of: SchemaClass<unknown>, parent: string = '', holding: ReadonlySet<unknown> = new Set()): ConfigNode[] => {
   if (holding.has(of)) throw new TypeFailure({ message: `${ DECORATOR }: ${ of.name } holds itself` })
 
   const aliases = new Set<string>()
+  const infos = Schema.describe({ of })
 
-  return Schema.describe({ of }).map((info): ConfigNode => {
+  checkVariableNames({ infos, of })
+
+  return infos.map((info): ConfigNode => {
     const { key, of: held, options } = info
     const path = pathOf(parent, key)
     const { alias, example, optional } = options

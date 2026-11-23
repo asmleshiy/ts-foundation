@@ -473,6 +473,127 @@ describe('Config', () => {
 
     })
 
+    describe('when a config class misnames its variables', () => {
+
+      it('should throw TypeFailure naming every misnamed variable of the class', () => {
+        // Given:
+        class Misnamed {
+
+          @Field.String({ alias: 'some-key' })
+          dashed: string
+
+          @Field.String({ alias: 'SOME_camelKey' })
+          camel: string
+
+          @Field.String({ alias: 'SOME_GOOD_KEY' })
+          good: string
+
+        }
+
+        // When:
+        const register = (): unknown => Config.register({ of: Misnamed })
+
+        // Then:
+        expect(register).toThrow(new TypeFailure({
+          message: 'Config.register: Misnamed must name its variables in upper snake case: some-key, SOME_camelKey',
+        }))
+      })
+
+      it('should throw TypeFailure for a misnamed variable of a group', () => {
+        // Given:
+        class Inner {
+
+          @Field.String({ alias: 'inner_key' })
+          key: string
+
+        }
+
+        class Outer {
+
+          @Field.Object({ of: Inner })
+          inner: Inner
+
+        }
+
+        // When:
+        const register = (): unknown => Config.register({ of: Outer })
+
+        // Then:
+        expect(register).toThrow('Config.register: Inner must name its variables in upper snake case: inner_key')
+      })
+
+      it('should report an empty alias as a missing one', () => {
+        // Given:
+        class Unnamed {
+
+          @Field.String({ alias: '' })
+          key: string
+
+        }
+
+        // Then:
+        expect(() => Config.register({ of: Unnamed })).toThrow('Config.register: Unnamed.key needs an alias, the variable it reads')
+      })
+
+      it('should report a group\'s alias as one a group does not take', () => {
+        // Given:
+        class Grouped {
+
+          @Field.Object({
+            alias: 'db',
+            of: DbConfig,
+          })
+          db: DbConfig
+
+        }
+
+        // Then:
+        expect(() => Config.register({ of: Grouped })).toThrow('Config.register: the group Grouped.db takes no alias')
+      })
+
+      it.each([
+        'some_key',
+        'Some_Key',
+        'SOME-KEY',
+        'SOME__KEY',
+        '_SOME_KEY',
+        'SOME_KEY_',
+        '1_SOME_KEY',
+        'SOME KEY',
+      ])('should throw TypeFailure for %s', alias => {
+        // Given:
+        class Misnamed {
+
+          @Field.String({ alias })
+          key: string
+
+        }
+
+        // Then:
+        expect(() => Config.register({ of: Misnamed })).toThrow(TypeFailure)
+      })
+
+      it.each([
+        'A',
+        'DB_HOST',
+        'S3_BUCKET',
+        'HTTP2_PORT',
+        'V1',
+      ])('should register %s', alias => {
+        // Given:
+        class WellNamed {
+
+          @Field.String({ alias })
+          key: string
+
+        }
+
+        // Then:
+        expect(() => Config.register({ of: WellNamed })).not.toThrow()
+      })
+
+    })
+
   })
 
 })
