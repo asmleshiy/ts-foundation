@@ -499,6 +499,17 @@ const config: Linter.Config[] = defineConfig(
       ],
     },
   },
+  {
+    /**
+     * The examples emit decorator metadata, under which a type in a decorated signature must be imported with
+     * `import type` (TS1272), so `tsc` decides there instead of a preference either way.
+     */
+    files: ['examples/**/*.ts'],
+    ignores: ['examples/**/*.config.ts'],
+    rules: {
+      [`${ lintTS }/consistent-type-imports`]: 'off',
+    },
+  },
 )
 
 export default config

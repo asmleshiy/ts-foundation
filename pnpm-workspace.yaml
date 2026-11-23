@@ -1,5 +1,8 @@
 packages:
   - packages/*
+  - examples/apps/*
+  - examples/libs/*
+  - examples/libs/packages/*
 
 linkWorkspacePackages: true
 preferWorkspacePackages: true

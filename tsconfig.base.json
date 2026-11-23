@@ -17,6 +17,16 @@
     "declaration": true,
     "experimentalDecorators": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+
+    "paths": {
+      "@ts-foundation/config": ["./packages/config/src/index.ts"],
+      "@ts-foundation/core": ["./packages/core/src/index.ts"],
+      "@ts-foundation/core/*": ["./packages/core/src/*/index.ts"],
+      "@ts-foundation/otel": ["./packages/otel/src/index.ts"],
+      "@ts-foundation/redis": ["./packages/redis/src/index.ts"],
+      "@ts-foundation/schema": ["./packages/schema/src/index.ts"],
+      "@ts-foundation/stores-contract": ["./packages/stores-contract/src/index.ts"]
+    }
   }
 }
