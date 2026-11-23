@@ -13,13 +13,18 @@ const encodedOf = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(encodedOf)
   if (typeof value !== 'object' || value === null || !isSchemaClass(value.constructor)) return value
 
-  return Schema.encode({ value })
+  return Schema.encode({
+    mask_secrets: true,
+    omit_hidden: true,
+    value,
+  })
 }
 
 /**
  * @description Wraps every route's result into `ApiResponse` as `data`; a `StreamableFile` is sent as is. An instance
  * of a `Field` class, alone or in an array, is sent as `Schema.encode` writes it: each field under its `alias`, so one
- * class reads a request and writes a response.
+ * class reads a request and writes a response; a `secret` field as `********`, a `hidden` field left out, at any
+ * depth.
  */
 @Injectable()
 export class ResponseInterceptor<T> implements NestInterceptor<T, Response<T>> {

@@ -96,6 +96,36 @@ class SomeAccount {
 
 }
 
+class SomeToken {
+
+  @Field.String({ secret: true })
+  value: string
+
+}
+
+class SomeProfile {
+
+  @Field.String()
+  name: string
+
+  @Field.String({ secret: true })
+  password: string
+
+  @Field.String({ hidden: true })
+  internal: string
+
+  @Field.Object({ of: SomeToken })
+  token: SomeToken
+
+}
+
+const someProfile = (): SomeProfile => Object.assign(new SomeProfile(), {
+  internal: 'some internal',
+  name: 'some name',
+  password: 'some password',
+  token: Object.assign(new SomeToken(), { value: 'some token' }),
+})
+
 const someAccount = (): SomeAccount => Object.assign(new SomeAccount(), {
   account_id: 'some-account',
   created_at: new Date('2026-01-02T03:04:05.000Z'),
@@ -124,6 +154,11 @@ class EchoController {
   @Get('accounts')
   accounts (): SomeAccount[] {
     return [someAccount(), someAccount()]
+  }
+
+  @Get('profile')
+  profile (): SomeProfile {
+    return someProfile()
   }
 
   @Get('file')
@@ -381,6 +416,22 @@ describe('Project responses', () => {
 
           // Then:
           expect(response.body.data).toEqual(body)
+        })
+
+      })
+
+      describe('when a route returns secret and hidden fields', () => {
+
+        it('should mask the secrets and leave the hidden fields out, at any depth', async () => {
+          // When:
+          const response = await request(url).get('/echo/profile')
+
+          // Then:
+          expect(response.body.data).toEqual({
+            name: 'some name',
+            password: '********',
+            token: { value: '********' },
+          })
         })
 
       })
