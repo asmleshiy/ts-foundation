@@ -1,0 +1,16 @@
+import { AppEnv } from '@examples/core'
+import {
+  DynamicModule,
+  Type,
+} from '@nestjs/common'
+
+export type ProjectBootstrapArgs = {
+  module: DynamicModule | Type
+}
+
+export type ProjectConfig = {
+  env: AppEnv
+  port: number
+  project: string
+  version?: string
+}

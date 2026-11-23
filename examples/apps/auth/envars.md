@@ -1,0 +1,17 @@
+| Variable        | Type                           | Required | Default | Description                                                          | Read by                  |
+|-----------------|--------------------------------|----------|---------|----------------------------------------------------------------------|--------------------------|
+| DEBUG_LOG_LEVEL | debug \| info \| warn \| error | no       | `info`  | The lowest level written, info when left out                         | DebugEnvConfig.level     |
+| PROJECT_ENV     | local \| dev \| prod           | yes      |         | The environment the process runs in                                  | ProjectEnvConfig.env     |
+| PROJECT_NAME    | string                         | yes      |         | The project the process belongs to                                   | ProjectEnvConfig.project |
+| PROJECT_PORT    | integer                        | no       | `3000`  | The HTTP port, 3000 when left out; 0 lets the system pick a free one | ProjectEnvConfig.port    |
+| PROJECT_VERSION | string                         | no       |         | The build version, set by the image build                            | ProjectEnvConfig.version |
+
+## Example
+
+```dotenv
+# DEBUG_LOG_LEVEL=info
+PROJECT_ENV=local
+PROJECT_NAME=some-project
+# PROJECT_PORT=3000
+# PROJECT_VERSION=1.0.0
+```
