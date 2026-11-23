@@ -58,9 +58,24 @@ Every type has a JSDoc example; hover it in your editor for the details.
 | `KeysSelector<T>`    | non-empty `{ [key]: true }` selection of `T`'s data keys   |
 | `Blueprint<T>`       | `{ [key]: undefined }` over `T`'s data keys, for key lists |
 | `Dictionary<K, V>`   | a record whose every key is optional                       |
-| `Enum<T>`            | constraint for const-object enums                          |
-| `IntRange<F, T>`     | integers from `F` up to, not including, `T`                |
-| `Nil`                | `null \| undefined`                                        |
+
+### Case conversion
+
+| Type           | What it does                                         |
+|----------------|------------------------------------------------------|
+| `SnakeCase<T>` | `T` in snake_case, the literal `toSnakeCase` returns |
+| `CamelCase<T>` | `T` in camelCase, the literal `toCamelCase` returns  |
+| `KebabCase<T>` | `T` in kebab-case, the literal `toKebabCase` returns |
+
+```ts
+import { CamelCase, SnakeCase } from '@ts-foundation/core/types'
+
+type Column = SnakeCase<'userId'> // 'user_id'
+type Field = CamelCase<'http_server'> // 'httpServer'
+```
+| `Enum<T>` | constraint for const-object enums |
+|-----------|-----------------------------------|
+| `Nil`     | `null \| undefined`               |
 
 ```ts
 import { Enum, ObjectValues } from '@ts-foundation/core/types'
@@ -153,6 +168,24 @@ import { isTrue } from '@ts-foundation/core/utils'
 
 const debug: boolean = isTrue(process.env['DEBUG']) // 'yes', 'ON', '1' … → true
 ```
+
+### Case conversion
+
+| Function             | What it does                                                             |
+|----------------------|--------------------------------------------------------------------------|
+| `toSnakeCase(value)` | `userId` → `user_id`, `HTTPServer` → `http_server`; typed by `SnakeCase` |
+| `toCamelCase(value)` | `user_id` → `userId`, `v2_api` → `v2Api`; typed by `CamelCase`           |
+| `toKebabCase(value)` | `requestId` → `request-id`, `user_id` → `user-id`; typed by `KebabCase`  |
+
+```ts
+import { toCamelCase, toSnakeCase } from '@ts-foundation/core/utils'
+
+toSnakeCase('HTTPServer') // 'http_server'
+toCamelCase('v2_api') // 'v2Api'
+toCamelCase(toSnakeCase('DB_HOST')) // 'dbHost'
+```
+
+A round trip is no identity: `userID` → `user_id` → `userId`. A leading, trailing or doubled `_` is kept.
 
 ### JSON helpers
 
