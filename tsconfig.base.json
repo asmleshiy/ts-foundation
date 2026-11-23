@@ -23,6 +23,7 @@
       "@ts-foundation/config": ["./packages/config/src/index.ts"],
       "@ts-foundation/core": ["./packages/core/src/index.ts"],
       "@ts-foundation/core/*": ["./packages/core/src/*/index.ts"],
+      "@ts-foundation/openapi": ["./packages/openapi/src/index.ts"],
       "@ts-foundation/otel": ["./packages/otel/src/index.ts"],
       "@ts-foundation/redis": ["./packages/redis/src/index.ts"],
       "@ts-foundation/schema": ["./packages/schema/src/index.ts"],

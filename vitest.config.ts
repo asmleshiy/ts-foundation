@@ -11,6 +11,10 @@ const config: ViteUserConfig = defineConfig({
         replacement: fileURLToPath(new URL('./packages/core/src/$1/index.ts', import.meta.url)),
       },
       {
+        find: /^@ts-foundation\/openapi$/,
+        replacement: fileURLToPath(new URL('./packages/openapi/src/index.ts', import.meta.url)),
+      },
+      {
         find: /^@ts-foundation\/schema$/,
         replacement: fileURLToPath(new URL('./packages/schema/src/index.ts', import.meta.url)),
       },
