@@ -213,7 +213,7 @@ describe('Project.bootstrap', () => {
         // Then:
         const response = await request(await sut.getUrl()).get('/ping')
 
-        expect(response.text).toBe('pong')
+        expect(response.body.data).toBe('pong')
       })
 
       it('should listen on PROJECT_PORT', async () => {
@@ -310,7 +310,7 @@ describe('Project.bootstrap', () => {
           .set(PROJECT_VERSION_HEADER, '2')
 
         // Then:
-        expect(response.text).toBe('pong 2')
+        expect(response.body.data).toBe('pong 2')
       })
 
       it('should report the library\'s logs through pino', async () => {

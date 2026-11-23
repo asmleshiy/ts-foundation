@@ -53,7 +53,11 @@ describe(AppModule, () => {
 
       // Then:
       expect(response.status).toBe(200)
-      expect(response.body).toEqual({ status: 'ok' })
+      expect(response.body).toEqual({
+        data: { status: 'ok' },
+        request_id: expect.any(String),
+        timestamp: expect.any(Number),
+      })
     })
 
   })

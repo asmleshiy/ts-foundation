@@ -19,7 +19,8 @@
     "@ts-foundation/config": "workspace:*",
     "@ts-foundation/core": "workspace:*",
     "@ts-foundation/schema": "workspace:*",
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.8",
+    "rxjs": "^7.8.2"
   },
   "devDependencies": {
     "@nestjs/testing": "^12.6.0",
