@@ -1,6 +1,6 @@
 import type { DynamicModule } from '@nestjs/common'
 import { Module, OnApplicationShutdown } from '@nestjs/common'
-import { APP_INTERCEPTOR } from '@nestjs/core'
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
 import { BootstrapModule } from '@packages/bootstrap'
 import { ConfModule } from '@packages/conf'
 import { DebugModule } from '@packages/debug'
@@ -9,6 +9,7 @@ import { Method } from '@ts-foundation/core/decorators'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
 
 import { projectConfig } from '../configs/project.config'
+import { ExceptionsFilter } from '../filters/exceptions.filter'
 import { ResponseInterceptor } from '../interceptors/response.interceptor'
 import { ProjectProvider } from '../providers/project.provider'
 import type { ProjectBootstrapArgs } from '../types/project.types'
@@ -32,6 +33,10 @@ export class ProjectModule implements OnApplicationShutdown {
       ],
       providers: [
         ProjectProvider,
+        {
+          provide: APP_FILTER,
+          useClass: ExceptionsFilter,
+        },
         {
           provide: APP_INTERCEPTOR,
           useClass: ResponseInterceptor,
