@@ -1,0 +1,20 @@
+{
+  "name": "@packages/bootstrap",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@examples/core": "workspace:*",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@ts-foundation/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@nestjs/platform-fastify": "^12.6.0",
+    "@nestjs/testing": "^12.6.0",
+    "@ts-foundation/config": "workspace:*"
+  }
+}
