@@ -49,6 +49,17 @@ export type Spec = {
 
 export const SKIPPED: unique symbol = Symbol('skipped')
 
+type InputKeyArgs = {
+  key: string
+  options: FieldOptions<unknown>
+}
+
+/**
+ * @description The input key of a registered field: its `alias`, resolved to a string when it was decorated, else its
+ * property name.
+ */
+export const inputKeyOf = ({ key, options }: InputKeyArgs): string => typeof options.alias === 'string' ? options.alias : key
+
 export const pathOf = (parent: string, key: string): string => parent === '' ? key : `${ parent }.${ key }`
 
 export const indexPathOf = (parent: string, index: number): string => `${ parent }[${ index }]`
@@ -212,13 +223,16 @@ export const checkElement = (spec: Spec, given: unknown, path: string, context: 
  * invalid value.
  */
 export const checkField = (spec: Spec, key: string, context: Context, parent: string): Checked | typeof SKIPPED => {
-  const { alias, default: missing, optional, when } = spec.options
+  const { default: missing, optional, when } = spec.options
   const { input } = context
   const path = pathOf(parent, key)
 
   if (when && !when(input)) return SKIPPED
 
-  const given = input[alias ?? key]
+  const given = input[inputKeyOf({
+    key,
+    options: spec.options,
+  })]
 
   if (given === undefined) {
     if (missing !== undefined) return { value: valueOf(missing) }

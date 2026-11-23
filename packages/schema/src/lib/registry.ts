@@ -1,5 +1,6 @@
 import { TypeFailure } from '@ts-foundation/core/exceptions'
 
+import { aliasOf } from './alias'
 import { MetadataHolder } from './metadata'
 import { Spec } from './spec'
 import { FieldDecorator, SchemaClass } from './types'
@@ -44,7 +45,25 @@ const register = (holder: Holder, key: string | symbol, spec: Spec, decorator: s
     throw new TypeFailure({ message: `${ decorator }: the field '${ key }' already has a Field decorator` })
   }
 
-  fields.set(key, spec)
+  const { alias } = spec.options
+
+  if (typeof alias !== 'symbol') {
+    fields.set(key, spec)
+
+    return
+  }
+
+  fields.set(key, {
+    ...spec,
+    options: {
+      ...spec.options,
+      alias: aliasOf({
+        alias,
+        decorator,
+        key,
+      }),
+    },
+  })
 }
 
 /**

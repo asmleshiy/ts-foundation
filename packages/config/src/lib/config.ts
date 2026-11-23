@@ -117,8 +117,9 @@ const load = (registration: Registration): Loaded => {
 
 /**
  * @description Typed configuration read from the environment. A config is a class of `Field` decorators, each value
- * field naming the variable it reads with `alias`; a `Field.Object` field is a group whose class reads its own
- * variables from the same environment, an optional group being left out when none of them is set.
+ * field naming the variable it reads with `alias` (`FieldAlias.UpperSnakeCase` names it from the property: `db_host`
+ * reads `DB_HOST`); a `Field.Object` field is a group whose class reads its own variables from the same environment, an
+ * optional group being left out when none of them is set.
  *
  * `register` checks the class: a value field without `alias`, aliases not in upper snake case like `DB_HOST` (all of
  * the class's named at once), an `alias` read twice in one class, a group with an `alias` or a class holding itself

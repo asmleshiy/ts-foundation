@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker'
 import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
-import { Field } from '@ts-foundation/schema'
+import { Field, FieldAlias } from '@ts-foundation/schema'
 import {
   afterEach,
   beforeEach,
@@ -571,6 +571,43 @@ describe('Config', () => {
 
         // Then:
         expect(() => Config.register({ of: Misnamed })).toThrow(TypeFailure)
+      })
+
+      it('should read the variable FieldAlias.UpperSnakeCase names from the property', () => {
+        // Given:
+        class Named {
+
+          @Field.String({ alias: FieldAlias.UpperSnakeCase })
+          db_host: string
+
+        }
+
+        // When:
+        const config = Config
+          .register({
+            of: Named,
+            source: { DB_HOST: 'db' },
+          })
+          .get()
+
+        // Then:
+        expect(config.db_host).toBe('db')
+      })
+
+      it('should throw TypeFailure for a FieldAlias rule on a group', () => {
+        // Given:
+        class Grouped {
+
+          @Field.Object({
+            alias: FieldAlias.CamelCase,
+            of: DbConfig,
+          })
+          db_config: DbConfig
+
+        }
+
+        // Then:
+        expect(() => Config.register({ of: Grouped })).toThrow('Config.register: the group Grouped.db_config takes no alias')
       })
 
       it.each([

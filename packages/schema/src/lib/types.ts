@@ -1,6 +1,8 @@
 import { ValidationIssue } from '@ts-foundation/core/exceptions'
 import { Combine } from '@ts-foundation/core/types'
 
+import { FieldAlias } from './alias'
+
 /**
  * @description A JSON Schema (draft 2020-12), as `Schema.json` and `Schema.openapi` give it.
  */
@@ -56,13 +58,14 @@ export type SchemaResult<T> =
 /**
  * @description The options every field takes. `when` skips the field and leaves it out when false; `default` stands
  * for a missing key; `before` runs on the value as given, `after` on the validated one; `check` adds a rule, a string
- * being its message; `fallback` replaces an invalid value instead of failing; `alias` is the input key to read;
+ * being its message; `fallback` replaces an invalid value instead of failing; `alias` is the input key to read, or a
+ * `FieldAlias` rule deriving it from the property name;
  * `coerce: false` keeps strings from being converted into the field's type; `secret` marks a value never to show:
  * documented `writeOnly`, without its example and default.
  */
 export type FieldOptions<T> = {
   after?: (value: T) => T
-  alias?: string
+  alias?: string | FieldAlias
   before?: (value: unknown) => unknown
   check?: (value: T, input: SchemaInput) => boolean | string
   coerce?: boolean

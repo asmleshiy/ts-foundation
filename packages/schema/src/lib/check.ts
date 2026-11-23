@@ -7,6 +7,7 @@ import {
   documentElement,
   encodeElement,
   indexPathOf,
+  inputKeyOf,
   isInput,
   issue,
   kindOf,
@@ -50,7 +51,7 @@ export const checkClass = (of: SchemaClass<unknown>, value: unknown, parent: str
   })
 
   if (strict) {
-    const read = new Set([...fields].map(([key, { options }]) => options.alias ?? key))
+    const read = new Set([...fields].map(([key, { options }]) => inputKeyOf({ key, options })))
 
     Object
       .keys(value)
@@ -77,7 +78,12 @@ export const encodeClass = (of: SchemaClass<unknown>, value: unknown): unknown =
   fieldsOf(of).forEach((spec, key) => {
     const held = value[key]
 
-    if (held !== undefined) put(encoded, spec.options.alias ?? key, encodeElement(spec, held))
+    if (held === undefined) return
+
+    put(encoded, inputKeyOf({
+      key,
+      options: spec.options,
+    }), encodeElement(spec, held))
   })
 
   return encoded
@@ -92,8 +98,11 @@ export const classJson = (of: SchemaClass<unknown>, refs: Refs): JsonSchema => {
   const required: string[] = []
 
   fieldsOf(of).forEach((spec, key) => {
-    const { alias, default: missing, fallback, hidden, optional, when } = spec.options
-    const name = alias ?? key
+    const { default: missing, fallback, hidden, optional, when } = spec.options
+    const name = inputKeyOf({
+      key,
+      options: spec.options,
+    })
 
     if (hidden) return
 
