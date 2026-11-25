@@ -327,51 +327,6 @@ describe('the events of the decorators', () => {
 
     })
 
-    describe('Method.Once', () => {
-
-      it('should record how long a shared call waited for the lease another process held', async () => {
-        // Given:
-        const shared = `init.${ faker.string.alpha(8) }`
-        const lock = new MemoryLockStore()
-
-        await lock.acquire({
-          key: { name: shared },
-          ttl_ms: PER_MS,
-        })
-        TsFoundation.setStore({
-          cache: new MemoryCacheStore(),
-          lock,
-        })
-
-        class Target {
-
-          @Method.Once({ shared })
-          async init (): Promise<void> {
-            await body()
-          }
-
-        }
-
-        const sut = new Target()
-
-        // When:
-        const result = sut.init()
-
-        await vi.advanceTimersByTimeAsync(PER_MS)
-
-        // Then:
-        await expect(result).resolves.toBeUndefined()
-        expect(recording.events).toEqual([{
-          decorator: 'Method.Once',
-          function: 'Target.init',
-          name: 'locked',
-          scope: 'global',
-          wait_ms: PER_MS,
-        }])
-      })
-
-    })
-
     describe('Method.Bulk', () => {
 
       class Target {

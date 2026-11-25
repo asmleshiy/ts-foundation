@@ -72,7 +72,7 @@ seconds.
 | `ts_foundation.retry.attempts`         | counter   | `Retry`                   | `error.type`                    |
 | `ts_foundation.cache.requests`         | counter   | `Instance`, `HashTable`   | `ts_foundation.cache.result`    |
 | `ts_foundation.throttle.wait.duration` | histogram | `Throttle`                | —                               |
-| `ts_foundation.lock.wait.duration`     | histogram | `Single`, `Once` (shared) | —                               |
+| `ts_foundation.lock.wait.duration`     | histogram | `Single`                  | —                               |
 | `ts_foundation.lock.skipped`           | counter   | `Single`                  | —                               |
 | `ts_foundation.bulk.batch.size`        | histogram | `Bulk`                    | `error.type` on a failed send   |
 | `ts_foundation.bulk.send.duration`     | histogram | `Bulk`                    | `error.type` on a failed send   |

@@ -212,20 +212,20 @@ describe(toStoreFailure.name, () => {
     // When:
     const sut = toStoreFailure({
       cause: new Error(faker.lorem.word()),
-      decorator: 'Method.Once',
+      decorator: 'Method.Single',
       method: faker.word.noun(),
       shared,
     })
 
     // Then:
-    expect(sut.message).toBe(`Method.Once({ shared: '${ shared }' }): the store failed`)
+    expect(sut.message).toBe(`Method.Single({ shared: '${ shared }' }): the store failed`)
   })
 
   it('should be caught as an SdkFailure', () => {
     // When:
     const sut = toStoreFailure({
       cause: new Error(faker.lorem.word()),
-      decorator: 'Method.Once',
+      decorator: 'Method.Single',
       method: faker.word.noun(),
       shared: faker.string.alpha(10),
     })

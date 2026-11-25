@@ -124,7 +124,7 @@ type TelemetryEventBase = {
  * method in `function`: `exception` an issue `TryCatch` caught; `retry` the attempt `Retry` is about to make after
  * `error` (`attempt: 2` for the first retry); `cache` how `Instance` or `HashTable` answered, from its cache (`hit`), by running the method (`miss`) or
  * by joining a run in flight (`shared`); `throttled` how long a `Throttle` call waited to start; `locked` how long
- * a shared `Single` or `Once` waited for its lease; `skipped` a `Single` call skipped while another runs; `bulk.sent`
+ * a shared `Single` waited for its lease; `skipped` a `Single` call skipped while another runs; `bulk.sent`
  * a `Bulk` batch, its size, send time and error; `timeout` a `Timeout` deadline reached; `broadcast.published` and
  * `broadcast.received` a message on a channel; `interval.run` an `Interval` run, `ok`, `error`, or `skipped` when
  * another process holds the shared lock. Durations are in milliseconds.

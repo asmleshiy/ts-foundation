@@ -24,7 +24,6 @@ type Options = {
 }
 
 const DELAY_MS = 1_000
-const POLL_MS = 500
 
 describe('AbortSignal cancellation', () => {
 
@@ -35,7 +34,6 @@ describe('AbortSignal cancellation', () => {
   let controller: AbortController
   let gate: Promise<void>
   let release: () => void
-  let lock: MemoryLockStore
 
   class Target {
 
@@ -124,12 +122,6 @@ describe('AbortSignal cancellation', () => {
       return value
     }
 
-    @Method.Once({ shared: 'target.init' })
-    async initShared (signal?: AbortSignal): Promise<void> {
-      body(signal)
-      await gate
-    }
-
     @Method.Bulk<string>({ shared: 'target.send' })
     async sendShared (entries: string[], signal?: AbortSignal): Promise<void> {
       body(entries, signal)
@@ -149,11 +141,10 @@ describe('AbortSignal cancellation', () => {
     reason = new Error(faker.lorem.word())
     controller = new AbortController()
     gate = new Promise(resolve => { release = resolve })
-    lock = new MemoryLockStore()
 
     TsFoundation.setStore({
       cache: new MemoryCacheStore(),
-      lock,
+      lock: new MemoryLockStore(),
       queue: new MemoryQueueStore(),
     })
   })
@@ -199,7 +190,6 @@ describe('AbortSignal cancellation', () => {
           signal,
         })],
         ['a shared Instance', (target, signal) => target.configShared(signal)],
-        ['a shared Once', (target, signal) => target.initShared(signal)],
         ['a shared Bulk', (target, signal) => target.sendShared([value], signal)],
       ])('should reject with OperationCanceledIssue without running with %s', async (_name, call) => {
         // Given:
@@ -417,85 +407,6 @@ describe('AbortSignal cancellation', () => {
 
         expect(received).not.toBe(controller.signal)
         expect(received.aborted).toBe(false)
-      })
-
-    })
-
-    describe('when one of two callers of a shared Once aborts', () => {
-
-      it('should reject that caller only', async () => {
-        // Given:
-        const target = new Target()
-        const sut = target.initShared(controller.signal)
-        const other = target.initShared()
-        const settled = expect(sut).rejects.toBeInstanceOf(OperationCanceledIssue)
-
-        // When:
-        controller.abort(reason)
-
-        // Then:
-        await settled
-        release()
-        await expect(other).resolves.toBeUndefined()
-      })
-
-      it('should reject a later caller that aborts while the starter waits', async () => {
-        // Given: a fresh method, so no earlier run counts as done
-        class Starter {
-
-          @Method.Once({ shared: 'starter.init' })
-          async init (signal?: AbortSignal): Promise<void> {
-            body(signal)
-            await gate
-          }
-
-        }
-
-        const target = new Starter()
-        const started = target.init()
-        const sut = target.init(controller.signal)
-        const settled = expect(sut).rejects.toBeInstanceOf(OperationCanceledIssue)
-
-        // When:
-        controller.abort(reason)
-
-        // Then:
-        await settled
-        release()
-        await expect(started).resolves.toBeUndefined()
-      })
-
-    })
-
-    describe('when every caller waiting on another process\'s shared Once aborts', () => {
-
-      it('should stop polling', async () => {
-        // Given: another process holds the lock of a method no other test has run
-        class Waiter {
-
-          @Method.Once({ shared: 'waiter.init' })
-          async init (signal?: AbortSignal): Promise<void> {
-            body(signal)
-          }
-
-        }
-
-        await lock.acquire({
-          key: { name: 'waiter.init' },
-          ttl_ms: 60 * DELAY_MS,
-        })
-
-        const acquire = vi.spyOn(lock, 'acquire')
-
-        fire(new Waiter().init(controller.signal))
-        await vi.advanceTimersByTimeAsync(POLL_MS / 2)
-
-        // When:
-        controller.abort(reason)
-        await vi.advanceTimersByTimeAsync(3 * POLL_MS)
-
-        // Then:
-        expect(acquire).toHaveBeenCalledOnce()
       })
 
     })

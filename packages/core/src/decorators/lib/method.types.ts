@@ -176,16 +176,16 @@ export type RetryFilter =
   | { if?: (e: unknown) => boolean, where?: never, where_not?: never }
 
 /**
- * @description Keeps local-mode args from taking `shared`, so args holding it, even through a variable, resolve to
- * the shared overload and its checks.
- */
-/**
- * @description `Method.Once()` args: only the scope, as local `Once` reads no store.
+ * @description `Method.Once()` args: only the scope, as `Once` reads no store.
  */
 export type OnceArgs = {
   scope?: TsFoundationScope
 }
 
+/**
+ * @description Keeps local-mode args from taking `shared`, so args holding it, even through a variable, resolve to
+ * the shared overload and its checks.
+ */
 export type NotShared = {
   shared?: never
 }
@@ -270,31 +270,6 @@ export type HashTableArgs = {
 export type VoidResult<F extends AnyMethod> = [Awaited<ReturnType<F>>] extends [void]
   ? unknown
   : { 'later calls return undefined: the method must return void or Promise<void>': never }
-
-/**
- * @description Shared mode of `Once`: the method succeeds once across every instance in every process. A
- * run holds a lease on the `LockStore` key `{ name: shared }` (`ttl_ms`, 30 s by default, renewed while it
- * runs); success leaves a done marker in the `CacheStore`, forever or for `done_ttl_ms`. Both stores are the
- * ones set with `TsFoundation.setStore`, read at call time.
- */
-export type SharedOnceArgs = {
-  done_ttl_ms?: number
-  scope?: TsFoundationScope
-  shared: string
-  ttl_ms?: number
-}
-
-/**
- * @description `Method.Once({ shared })`: the method must be async and return `Promise<void>`.
- */
-export interface SharedOnceDecorator {
-  <F extends AsyncMethod>(
-    target: object,
-    key: string | symbol,
-    descriptor: TypedPropertyDescriptor<F> & VoidResult<F>,
-  ): TypedPropertyDescriptor<F>
-  <This, F extends AsyncMethod>(method: F & VoidResult<F>, context: ClassMethodDecoratorContext<This, F>): F
-}
 
 /**
  * @description `Method.Once()`: the method must return `void` or `Promise<void>`.
@@ -537,11 +512,6 @@ export type SingleFnDecorator = <F extends AsyncMethod>(fn: F & Skippable<F>) =>
  * @description `Fn.Once()`: the function must return `void` or `Promise<void>`.
  */
 export type OnceFnDecorator = <F extends AnyMethod>(fn: F & VoidResult<F>) => F
-
-/**
- * @description `Fn.Once({ shared })`: the function must be async and return `Promise<void>`.
- */
-export type SharedOnceFnDecorator = <F extends AsyncMethod>(fn: F & VoidResult<F>) => F
 
 /**
  * @description `Fn.Bulk()`: the function takes the entries array and returns `Promise<void>`.

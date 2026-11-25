@@ -195,23 +195,6 @@ describe('the scope option', () => {
         expect(take).toHaveBeenCalledOnce()
       })
 
-      it('should take the cache and the lock of Once from the scope', async () => {
-        // Given:
-        const get = vi.spyOn(cache, 'get')
-        const acquire = vi.spyOn(lock, 'acquire')
-        const sut = Fn.Once({
-          scope,
-          shared: 'scope.once',
-        })(async (): Promise<void> => undefined)
-
-        // When:
-        await sut()
-
-        // Then:
-        expect(get).toHaveBeenCalled()
-        expect(acquire).toHaveBeenCalledOnce()
-      })
-
       it('should push and claim the Bulk entries in the scope\'s queue', async () => {
         // Given:
         const push = vi.spyOn(queue, 'push')
@@ -484,10 +467,6 @@ describe('the scope option', () => {
           scope,
           shared: 'scope.load',
         })(load)],
-        ['Once', () => Fn.Once({
-          scope,
-          shared: 'scope.load',
-        })(async (): Promise<void> => undefined)],
         ['Bulk', () => {
           const send = Fn.Bulk<string>({
             scope,

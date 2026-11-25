@@ -49,52 +49,16 @@ describe('Method.Once', () => {
     expectTypeOf(Method.Once).toBeCallableWith()
   })
 
-  describe('when shared is set', () => {
+  it('should take no shared key', () => {
+    class Target {
 
-    it('should accept an async method returning Promise<void>, with optional ttls', () => {
-      class Target {
+      // @ts-expect-error Once runs per instance, in one process
+      @Method.Once({ shared: 'target.init' })
+      async init (): Promise<void> {}
 
-        @Method.Once({ shared: 'target.init' })
-        async init (): Promise<void> {}
+    }
 
-        @Method.Once({
-          done_ttl_ms: 86_400_000,
-          shared: 'target.register',
-          ttl_ms: 60_000,
-        })
-        async register (): Promise<void> {}
-
-      }
-
-      expectTypeOf(new Target().register()).toEqualTypeOf<Promise<void>>()
-    })
-
-    it('should reject a sync method', () => {
-      class Target {
-
-        // @ts-expect-error the marker is read from the store, so the method must be async
-        @Method.Once({ shared: 'target.start' })
-        start (): void {}
-
-      }
-
-      expectTypeOf(Target).toBeConstructibleWith()
-    })
-
-    it('should reject a method with a result', () => {
-      class Target {
-
-        // @ts-expect-error later calls return undefined
-        @Method.Once({ shared: 'target.token' })
-        async token (): Promise<string> {
-          return ''
-        }
-
-      }
-
-      expectTypeOf(Target).toBeConstructibleWith()
-    })
-
+    expectTypeOf(Target).toBeConstructibleWith()
   })
 
 })

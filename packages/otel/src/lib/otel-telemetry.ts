@@ -83,7 +83,7 @@ const instrumentsOf = (meter: Meter): Instruments => ({
     unit: '{call}',
   }),
   lock_wait: meter.createHistogram('ts_foundation.lock.wait.duration', {
-    description: 'Time a shared Single or Once waited for its lease',
+    description: 'Time a shared Single waited for its lease',
     unit: 's',
   }),
   published: meter.createCounter('ts_foundation.broadcast.published', {
