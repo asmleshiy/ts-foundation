@@ -619,6 +619,9 @@ importers:
       '@ts-foundation/schema':
         specifier: workspace:*
         version: link:../schema
+      dotenv:
+        specifier: ^18.0.3
+        version: 18.0.3
       zod:
         specifier: 4.6.7
         version: 4.6.7

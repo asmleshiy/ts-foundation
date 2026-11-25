@@ -175,9 +175,17 @@ export const variablesOf = (readings: readonly Reading[]): ConfigVariable[] => {
 }
 
 /**
- * @description A value for a `.env` line, quoted when it holds spaces, `#` or quotes.
+ * @description A value for a `.env` line, quoted when it holds spaces, `#`, quotes or `\`, so dotenv reads it back as
+ * it is: in single quotes, which dotenv takes literally (a JSON text included), else in backticks for a value holding
+ * `'`, else in double quotes, which dotenv cannot read back exactly for a value holding all three kinds of quote.
  */
-const envValueOf = (text: string): string => (/[\s#"'\\]/).test(text) || text === '' ? JSON.stringify(text) : text
+const envValueOf = (text: string): string => {
+  if (!(/[\s#"'`\\]/).test(text)) return text
+  if (!text.includes('\'')) return `'${ text }'`
+  if (!text.includes('`')) return `\`${ text }\``
+
+  return JSON.stringify(text)
+}
 
 const lineOf = ({ conflict, example, key }: ConfigVariable, commented: boolean): string =>
   `${ commented ? '# ' : '' }${ key }=${ envValueOf(example) }${ conflict ? '  # read differently, see the variables' : '' }`

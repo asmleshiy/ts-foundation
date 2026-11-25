@@ -54,6 +54,7 @@
   "devDependencies": {
     "@ts-foundation/core": "workspace:*",
     "@ts-foundation/schema": "workspace:*",
+    "dotenv": "^18.0.3",
     "zod": "4.6.7"
   },
   "publishConfig": {

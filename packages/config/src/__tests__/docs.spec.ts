@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker'
 import { TypeFailure } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
 import { Field, FieldDecorator } from '@ts-foundation/schema'
+import { parse } from 'dotenv'
 import {
   afterEach,
   describe,
@@ -532,11 +533,40 @@ describe('the variables of the registered configs', () => {
       const result = Config.example()
 
       // Then:
-      expect(result).toBe('GREETING="hello there"  # read differently, see the variables\n')
+      expect(result).toBe('GREETING=\'hello there\'  # read differently, see the variables\n')
     })
 
     it('should be empty without configs', () => {
       expect(Config.example()).toBe('')
+    })
+
+    it.each([
+      ['a space', 'hello there'],
+      ['JSON', '{"url":"redis://localhost:6379"}'],
+      ['a single quote', 'it\'s'],
+      ['both quotes', 'it\'s "here"'],
+      ['a #', 'a#b'],
+      ['a backslash', 'C:\\path'],
+      ['a leading double quote', '"quoted"'],
+      ['nothing', ''],
+    ])('should write a value with %s so dotenv reads it back as it is', (_case, value) => {
+      // Given:
+      class Quoted {
+
+        @Field.String({
+          alias: 'QUOTED',
+          example: value,
+        }) quoted: string
+
+      }
+
+      Config.register({ of: Quoted })
+
+      // When:
+      const { QUOTED } = parse(Config.example())
+
+      // Then:
+      expect(QUOTED).toBe(value)
     })
 
   })
