@@ -30,7 +30,6 @@ class DbConfig {
   @Field.String({
     alias: 'DB_PASSWORD',
     default: 'hunter2',
-    example: 'hunter2',
     secret: true,
   }) password: string
 
@@ -476,11 +475,27 @@ describe('the variables of the registered configs', () => {
         of: Field.Record({ of: Field.Int() }),
       }), '{}'],
       ['any value', Field.Allow({ alias: 'VALUE' }), '<value>'],
-      ['a secret, whatever its example', Field.String({
+      ['a secret without an example', Field.String({
+        alias: 'VALUE',
+        default: 'hidden',
+        secret: true,
+      }), '<secret>'],
+      ['a secret, its example given', Field.String({
         alias: 'VALUE',
         example: 'shown',
         secret: true,
-      }), '<secret>'],
+      }), 'shown'],
+      ['a JSON secret, its example as the field encodes it', Field.Json({
+        alias: 'VALUE',
+        example: { retries: 3 },
+        of: Field.Record({ of: Field.Int() }),
+        secret: true,
+      }), '{"retries":3}'],
+      ['a date secret, its example as the field encodes it', Field.Date({
+        alias: 'VALUE',
+        example: new Date('2026-01-01T00:00:00.000Z'),
+        secret: true,
+      }), '2026-01-01T00:00:00.000Z'],
     ])('should be %s', (_case, field, example) => {
       expect(exampleOf(field)).toBe(example)
     })

@@ -112,8 +112,9 @@ export type FieldOptions<T> = {
   optional?: boolean
 
   /**
-   * @description Documented `writeOnly`, without its example and default, and as `<secret>` in config docs; written
-   * as `SECRET_MASK` (`********`) by `Schema.encode` with `mask_secrets`; still parsed, and encoded otherwise.
+   * @description Documented `writeOnly`, without its example and default, and in config docs as its `example`, else
+   * `<secret>`; written as `SECRET_MASK` (`********`) by `Schema.encode` with `mask_secrets`; still parsed, and
+   * encoded otherwise.
    */
   secret?: boolean
 

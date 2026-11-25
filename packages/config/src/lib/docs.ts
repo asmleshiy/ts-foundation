@@ -119,10 +119,18 @@ export const generated = (json: JsonSchema): unknown => {
 const defaultOf = ({ json }: FieldInfo): string | undefined => json.default === undefined ? undefined : textOf(json.default)
 
 /**
- * @description `<secret>` for a secret, else the field's example, its default or a value made from its type, as its
- * JSON Schema gives them.
+ * @description The field's example, its default or a value made from its type, as its JSON Schema gives them. A
+ * secret, whose JSON Schema holds neither, shows only an `example` given to it, as the field encodes it, else
+ * `<secret>`: an example is written to be read, never a value in use.
  */
-const exampleOf = (info: FieldInfo): string => info.options.secret ? '<secret>' : textOf(generated(info.json))
+const exampleOf = (info: FieldInfo): string => {
+  const { example, secret } = info.options
+
+  if (!secret) return textOf(generated(info.json))
+  if (example === undefined) return '<secret>'
+
+  return textOf(info.serializer.encode(example))
+}
 
 const readerOf = ({ config, leaf, scope }: Reading): ConfigReader => {
   const required = isRequired(leaf.info)

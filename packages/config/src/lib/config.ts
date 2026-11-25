@@ -135,8 +135,8 @@ const load = (registration: Registration): Loaded => {
  * a variable its readers type or require differently being a `conflict`. `markdown` writes them as a table for an
  * application's variables document, the conflicts explained below it, then an Example section of `example` unless
  * `example: false`. `example` is a `.env` text of them: each value the field's `example`, else its default, else one
- * made from its type; a secret as `<secret>`; optional variables and optional groups commented out. A field whose
- * `example` it does not take throws `TypeFailure` at `register`.
+ * made from its type; a secret as its `example`, else `<secret>`; optional variables and optional groups commented
+ * out. A field whose `example` it does not take throws `TypeFailure` at `register`.
  *
  * @example
  *
