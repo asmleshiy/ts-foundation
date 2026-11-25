@@ -133,15 +133,21 @@ const publicErrorOf = ({ error, http_status }: ExceptionReport): ApiError => {
 export class ExceptionsFilter implements ExceptionFilter {
 
   constructor (
-    @Inject(CONF_SERVICE) private readonly confService: ConfService,
-    @Inject(DEBUG_SERVICE) private readonly debugService: DebugService,
+    @Inject(CONF_SERVICE)
+    private readonly confService: ConfService,
+    @Inject(DEBUG_SERVICE)
+    private readonly debugService: DebugService,
   ) {}
+
+  private get config (): ProjectConfig {
+    return this.confService.get<ProjectConfig>(PROJECT_CONFIG)
+  }
 
   catch (exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp()
     const request = http.getRequest<FastifyRequest>()
     const { error, http_status } = reportOf(exception)
-    const { env } = this.confService.get<ProjectConfig>(PROJECT_CONFIG)
+    const { env } = this.config
 
     this.log({
       error,

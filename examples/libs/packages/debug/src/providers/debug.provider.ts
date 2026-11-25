@@ -34,9 +34,13 @@ export class DebugProvider implements DebugService, OnApplicationShutdown {
     private readonly confService: ConfService,
   ) {}
 
+  private get config (): DebugConfig {
+    return this.confService.get<DebugConfig>(DEBUG_CONFIG)
+  }
+
   @Bootstrap.OnCreate({ priority: DEBUG_HOOK_PRIORITY })
   onCreated ({ app, project }: BootstrapHookArgs): void {
-    const { level } = this.confService.get<DebugConfig>(DEBUG_CONFIG)
+    const { level } = this.config
 
     this.logger = pino(pinoOptionsOf({ level, project }))
     this.project = project
