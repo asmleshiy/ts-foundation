@@ -42,12 +42,17 @@ const config = defineConfig({
         replacement: pathOf('../packages/schema/src/index.ts'),
       },
       {
+        find: /^@ts-foundation\/stores-contract$/,
+        replacement: pathOf('../packages/stores-contract/src/index.ts'),
+      },
+      {
         find: /^@ts-foundation\/core$/,
         replacement: pathOf('../packages/core/src/index.ts'),
       },
     ],
   },
   test: {
+    globalSetup: pathOf('vitest.global-setup.ts'),
     include: [
       'apps/*/test/**/*.spec.ts',
       'libs/*/src/**/__tests__/*.spec.ts',

@@ -13,5 +13,12 @@
     "@ts-foundation/core": "workspace:*",
     "@ts-foundation/schema": "workspace:*",
     "ioredis": "^6.0.0"
+  },
+  "devDependencies": {
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-fastify": "^12.6.0",
+    "@nestjs/testing": "^12.6.0",
+    "@ts-foundation/redis": "workspace:*",
+    "@ts-foundation/stores-contract": "workspace:*"
   }
 }

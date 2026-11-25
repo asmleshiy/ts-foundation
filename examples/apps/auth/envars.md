@@ -1,10 +1,11 @@
-| Variable        | Type                           | Required | Default | Description                                                          | Read by                  |
-|-----------------|--------------------------------|----------|---------|----------------------------------------------------------------------|--------------------------|
-| DEBUG_LOG_LEVEL | debug \| info \| warn \| error | no       | `info`  | The lowest level written, info when left out                         | DebugEnvConfig.level     |
-| PROJECT_ENV     | local \| dev \| prod           | yes      |         | The environment the process runs in                                  | ProjectEnvConfig.env     |
-| PROJECT_NAME    | string                         | yes      |         | The project the process belongs to                                   | ProjectEnvConfig.project |
-| PROJECT_PORT    | integer                        | no       | `3000`  | The HTTP port, 3000 when left out; 0 lets the system pick a free one | ProjectEnvConfig.port    |
-| PROJECT_VERSION | string                         | no       |         | The build version, set by the image build                            | ProjectEnvConfig.version |
+| Variable          | Type                           | Required | Default | Description                                                          | Read by                  |
+|-------------------|--------------------------------|----------|---------|----------------------------------------------------------------------|--------------------------|
+| DEBUG_LOG_LEVEL   | debug \| info \| warn \| error | no       | `info`  | The lowest level written, info when left out                         | DebugEnvConfig.level     |
+| PROJECT_ENV       | local \| dev \| prod           | yes      |         | The environment the process runs in                                  | ProjectEnvConfig.env     |
+| PROJECT_NAME      | string                         | yes      |         | The project the process belongs to                                   | ProjectEnvConfig.project |
+| PROJECT_PORT      | integer                        | no       | `3000`  | The HTTP port, 3000 when left out; 0 lets the system pick a free one | ProjectEnvConfig.port    |
+| PROJECT_VERSION   | string                         | no       |         | The build version, set by the image build                            | ProjectEnvConfig.version |
+| REDIS_CONFIG_JSON | json, secret                   | yes      |         | The Redis server, as JSON                                            | RedisEnvConfig.config    |
 
 ## Example
 
@@ -14,4 +15,5 @@ PROJECT_ENV=local
 PROJECT_NAME=some-project
 # PROJECT_PORT=3000
 # PROJECT_VERSION=1.0.0
+REDIS_CONFIG_JSON=<secret>
 ```

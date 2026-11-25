@@ -11,7 +11,8 @@
       "@ts-foundation/core/*": ["../packages/core/src/*/index.ts"],
       "@ts-foundation/openapi": ["../packages/openapi/src/index.ts"],
       "@ts-foundation/redis": ["../packages/redis/src/index.ts"],
-      "@ts-foundation/schema": ["../packages/schema/src/index.ts"]
+      "@ts-foundation/schema": ["../packages/schema/src/index.ts"],
+      "@ts-foundation/stores-contract": ["../packages/stores-contract/src/index.ts"]
     }
   },
   "include": [
@@ -20,6 +21,7 @@
     "apps/*/tsdown.config.ts",
     "libs/*/src",
     "libs/packages/*/src",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "vitest.global-setup.ts"
   ]
 }
