@@ -12,10 +12,10 @@ import { RedisConfig, RedisPrefixArgs } from '../types/redis.types'
 import { prefixedOf } from '../utils/prefixed'
 
 /**
- * @description Owns the app's one Redis connection: its `Bootstrap.OnCreate` hook sets the root prefix, the project's
- * namespace and a colon, and connects, so an unreachable server stops the startup. Its own `client` keeps keys under
- * the root; `RedisFeatureProvider`s share the connection under their paths. Every connection quits on shutdown; one
- * that never got ready stops reconnecting.
+ * @description Owns the app's one Redis connection: its `Bootstrap.OnCreate` hook sets the root prefix, the module
+ * config's `prefix` or the project's namespace and a colon, and connects, so an unreachable server stops the startup.
+ * Its own `client` keeps keys under the root; `RedisFeatureProvider`s share the connection under their paths. Every
+ * connection quits on shutdown; one that never got ready stops reconnecting.
  */
 @Injectable()
 export class RedisProvider implements RedisService, OnApplicationShutdown {
@@ -55,7 +55,9 @@ export class RedisProvider implements RedisService, OnApplicationShutdown {
 
   @Bootstrap.OnCreate({ priority: REDIS_HOOK_PRIORITY })
   async onCreated ({ project }: BootstrapHookArgs): Promise<void> {
-    this.root = `${ project.namespace }:`
+    const { prefix = `${ project.namespace }:` } = this.config
+
+    this.root = prefix
 
     await this.connection.connect()
   }

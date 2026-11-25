@@ -5,7 +5,7 @@
 | PROJECT_NAME      | string                         | yes      |          | The project the process belongs to                                   | ProjectEnvConfig.project |
 | PROJECT_PORT      | integer                        | no       | `3000`   | The HTTP port, 3000 when left out; 0 lets the system pick a free one | ProjectEnvConfig.port    |
 | PROJECT_VERSION   | string                         | no       | `v0.0.0` | The build version, set by the image build; v0.0.0 when left out      | ProjectEnvConfig.version |
-| REDIS_CONFIG_JSON | json, secret                   | yes      |          | The Redis server, as JSON                                            | RedisEnvConfig.config    |
+| REDIS_CONFIG_JSON | json, secret                   | yes      |          | The Redis server and the prefix of its keys, as JSON                 | RedisEnvConfig.config    |
 
 ## Example
 
@@ -15,5 +15,5 @@ PROJECT_ENV=local
 PROJECT_NAME=some-project
 # PROJECT_PORT=3000
 # PROJECT_VERSION=v1.0.0
-REDIS_CONFIG_JSON=<secret>
+REDIS_CONFIG_JSON='{"prefix":"some-project-local:","url":"redis://localhost:6379"}'
 ```

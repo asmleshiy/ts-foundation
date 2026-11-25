@@ -1,6 +1,7 @@
 import type { Redis } from 'ioredis'
 
 export type RedisConfig = {
+  prefix?: string
   url: string
 }
 

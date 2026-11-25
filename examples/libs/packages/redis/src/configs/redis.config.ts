@@ -6,6 +6,13 @@ import { RedisConfig } from '../types/redis.types'
 
 class RedisJsonConfig implements RedisConfig {
 
+  @Field.String({
+    description: 'What every key starts with, the project\'s namespace and a colon when left out',
+    optional: true,
+    pattern: /^[^{}]+$/,
+  })
+  prefix?: string
+
   @Field.Url({ description: 'The Redis server' })
   url: string
 
@@ -15,7 +22,11 @@ class RedisEnvConfig {
 
   @Field.Json({
     alias: 'REDIS_CONFIG_JSON',
-    description: 'The Redis server, as JSON',
+    description: 'The Redis server and the prefix of its keys, as JSON',
+    example: {
+      prefix: 'some-project-local:',
+      url: 'redis://localhost:6379',
+    },
     of: RedisJsonConfig,
     secret: true,
   })

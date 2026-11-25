@@ -13,7 +13,7 @@ import type { BootstrapManager } from '@packages/bootstrap'
 import { BOOTSTRAP_MANAGER, BootstrapModule } from '@packages/bootstrap'
 import { ConfModule } from '@packages/conf'
 import { Config } from '@ts-foundation/config'
-import { TypeFailure } from '@ts-foundation/core/exceptions'
+import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { sleep } from '@ts-foundation/core/utils'
 import { Redis } from 'ioredis'
 import {
@@ -392,6 +392,85 @@ describe(RedisModule, () => {
 
       // Then:
       expect(reconnecting).not.toHaveBeenCalled()
+    })
+
+  })
+
+  describe('when the module config gives a prefix', () => {
+
+    let sut: Booted
+
+    let prefix: string
+
+    beforeAll(async () => {
+      prefix = `custom-${ faker.string.alphanumeric(8) }:`
+      vi.stubEnv('REDIS_CONFIG_JSON', JSON.stringify({
+        prefix,
+        url: urlOf(),
+      }))
+      Config.reset()
+      sut = await boot({ project: projectName() })
+      await sut.created()
+    })
+
+    afterAll(async () => {
+      await sut.app.close()
+      vi.unstubAllEnvs()
+      Config.reset()
+    })
+
+    it('should keep the keys of a module without a path under it', async () => {
+      // Given:
+      const value = faker.string.alpha(10)
+
+      // When:
+      await sut.app
+        .get(RootHolder)
+        .redisService
+        .client
+        .set('root', value)
+
+      // Then:
+      expect(await raw.get(`${ prefix }root`)).toBe(value)
+    })
+
+    it('should keep the keys of a module importing forFeature under it and the path', async () => {
+      // Given:
+      const value = faker.string.alpha(10)
+
+      // When:
+      await sut.app
+        .get(ProductsHolder)
+        .redisService
+        .client
+        .set('item', value)
+
+      // Then:
+      expect(await raw.get(`${ prefix }products:item`)).toBe(value)
+    })
+
+  })
+
+  describe('when the module config gives an invalid prefix', () => {
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      Config.reset()
+    })
+
+    it.each(['', 'billing{', 'billing}'])('should stop the app with ValidationFailure for \'%s\'', async prefix => {
+      // Given:
+      vi.stubEnv('REDIS_CONFIG_JSON', JSON.stringify({
+        prefix,
+        url: urlOf(),
+      }))
+      Config.reset()
+
+      // When:
+      const booted = boot({ project: projectName() })
+
+      // Then:
+      await expect(booted).rejects.toBeInstanceOf(ValidationFailure)
     })
 
   })
