@@ -14,6 +14,7 @@
     "@nestjs/platform-fastify": "^12.6.0",
     "@packages/bootstrap": "workspace:*",
     "@packages/conf": "workspace:*",
+    "@packages/database": "workspace:*",
     "@packages/debug": "workspace:*",
     "@packages/docs": "workspace:*",
     "@packages/health": "workspace:*",
@@ -23,12 +24,15 @@
     "@ts-foundation/openapi": "workspace:*",
     "@ts-foundation/redis": "workspace:*",
     "@ts-foundation/schema": "workspace:*",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "ioredis": "^6.0.0",
+    "pg": "^8.23.1",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
     "@nestjs/testing": "^12.6.0",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "pino": "^10.3.0",
     "supertest": "^7.3.2"

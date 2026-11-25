@@ -1,0 +1,25 @@
+{
+  "name": "@packages/database",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.0",
+    "@packages/bootstrap": "workspace:*",
+    "@packages/conf": "workspace:*",
+    "@packages/debug": "workspace:*",
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/schema": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-fastify": "^12.6.0",
+    "@nestjs/testing": "^12.6.0",
+    "@types/pg": "^8.23.1"
+  }
+}

@@ -16,6 +16,7 @@
     }
   },
   "include": [
+    "apps/*/drizzle.config.ts",
     "apps/*/src",
     "apps/*/test",
     "apps/*/tsdown.config.ts",

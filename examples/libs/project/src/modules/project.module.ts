@@ -3,6 +3,7 @@ import { BeforeApplicationShutdown, Module } from '@nestjs/common'
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core'
 import { BootstrapModule } from '@packages/bootstrap'
 import { ConfModule } from '@packages/conf'
+import { DatabaseModule } from '@packages/database'
 import { DebugModule } from '@packages/debug'
 import { DocsModule } from '@packages/docs'
 import { HealthModule } from '@packages/health'
@@ -35,6 +36,7 @@ export class ProjectModule implements BeforeApplicationShutdown {
       imports: [
         ConfModule.forRoot({ configs: [projectConfig] }),
         BootstrapModule.forRoot(),
+        DatabaseModule.forRoot(),
         DebugModule.forRoot(),
         DocsModule.forRoot({
           envelope: apiEnvelopeOf,
