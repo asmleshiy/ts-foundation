@@ -14,8 +14,8 @@ import { prefixedOf } from '../utils/prefixed'
 /**
  * @description Owns the app's one Redis connection: its `Bootstrap.OnCreate` hook sets the root prefix, the project's
  * namespace and a colon, and connects, so an unreachable server stops the startup. Its own `client` keeps keys under
- * the root; `RedisFeatureProvider`s share the connection under their paths. Every connection closes on shutdown, one
- * that never got ready dropped rather than quit.
+ * the root; `RedisFeatureProvider`s share the connection under their paths. Every connection quits on shutdown; one
+ * that never got ready stops reconnecting.
  */
 @Injectable()
 export class RedisProvider implements RedisService, OnApplicationShutdown {
@@ -91,11 +91,7 @@ export class RedisProvider implements RedisService, OnApplicationShutdown {
   }
 
   async onApplicationShutdown (): Promise<void> {
-    await Promise.all(this.clients.map(async client => {
-      if (client.status !== 'ready') return client.disconnect()
-
-      await client.quit()
-    }))
+    await Promise.all(this.clients.map(client => client.quit()))
   }
 
   private track (client: Redis): Redis {
