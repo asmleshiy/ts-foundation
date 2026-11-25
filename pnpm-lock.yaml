@@ -244,6 +244,9 @@ importers:
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      ioredis:
+        specifier: ^6.0.0
+        version: 6.0.0(supports-color@7.2.0)
       pino:
         specifier: ^10.3.0
         version: 10.4.0
@@ -290,6 +293,9 @@ importers:
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      ioredis:
+        specifier: ^6.0.0
+        version: 6.0.0(supports-color@7.2.0)
       pino:
         specifier: ^10.3.0
         version: 10.4.0
@@ -492,6 +498,27 @@ importers:
         specifier: ^7.3.2
         version: 7.3.2(supports-color@7.2.0)
 
+  examples/libs/packages/redis:
+    dependencies:
+      '@nestjs/common':
+        specifier: ^12.6.0
+        version: 12.6.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
+      '@packages/bootstrap':
+        specifier: workspace:*
+        version: link:../bootstrap
+      '@packages/conf':
+        specifier: workspace:*
+        version: link:../conf
+      '@ts-foundation/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@ts-foundation/schema':
+        specifier: workspace:*
+        version: link:../../../../packages/schema
+      ioredis:
+        specifier: ^6.0.0
+        version: 6.0.0(supports-color@7.2.0)
+
   examples/libs/project:
     dependencies:
       '@examples/core':
@@ -524,6 +551,9 @@ importers:
       '@packages/health':
         specifier: workspace:*
         version: link:../packages/health
+      '@packages/redis':
+        specifier: workspace:*
+        version: link:../packages/redis
       '@ts-foundation/config':
         specifier: workspace:*
         version: link:../../../packages/config
@@ -533,12 +563,18 @@ importers:
       '@ts-foundation/openapi':
         specifier: workspace:*
         version: link:../../../packages/openapi
+      '@ts-foundation/redis':
+        specifier: workspace:*
+        version: link:../../../packages/redis
       '@ts-foundation/schema':
         specifier: workspace:*
         version: link:../../../packages/schema
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      ioredis:
+        specifier: ^6.0.0
+        version: 6.0.0(supports-color@7.2.0)
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2

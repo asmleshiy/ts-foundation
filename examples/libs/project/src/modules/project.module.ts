@@ -1,11 +1,12 @@
 import type { DynamicModule } from '@nestjs/common'
-import { Module, OnApplicationShutdown } from '@nestjs/common'
+import { BeforeApplicationShutdown, Module } from '@nestjs/common'
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core'
 import { BootstrapModule } from '@packages/bootstrap'
 import { ConfModule } from '@packages/conf'
 import { DebugModule } from '@packages/debug'
 import { DocsModule } from '@packages/docs'
 import { HealthModule } from '@packages/health'
+import { RedisModule } from '@packages/redis'
 import { Method } from '@ts-foundation/core/decorators'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
 
@@ -15,15 +16,17 @@ import { PROJECT_VERSION_HEADER } from '../const/project.const'
 import { ExceptionsFilter } from '../filters/exceptions.filter'
 import { ResponseInterceptor } from '../interceptors/response.interceptor'
 import { SchemaPipe } from '../pipes/schema.pipe'
+import { ProjectStoresProvider } from '../providers/project-stores.provider'
 import { ProjectProvider } from '../providers/project.provider'
 import type { ProjectBootstrapArgs } from '../types/project.types'
 import { apiEnvelopeOf } from '../utils/api-envelope'
 
 /**
- * @description Disposes the library's state on shutdown, after every module has closed its connections.
+ * @description Disposes the library's state on shutdown, before any module closes its connections in
+ * `onApplicationShutdown`, so what it settles can still reach the stores.
  */
 @Module({})
-export class ProjectModule implements OnApplicationShutdown {
+export class ProjectModule implements BeforeApplicationShutdown {
 
   @Method.Instance()
   public static forRoot ({ module }: ProjectBootstrapArgs): DynamicModule {
@@ -39,10 +42,12 @@ export class ProjectModule implements OnApplicationShutdown {
           version_header: PROJECT_VERSION_HEADER,
         }),
         HealthModule.forRoot(),
+        RedisModule.forRoot(),
         module,
       ],
       providers: [
         ProjectProvider,
+        ProjectStoresProvider,
         {
           provide: APP_FILTER,
           useClass: ExceptionsFilter,
@@ -59,7 +64,7 @@ export class ProjectModule implements OnApplicationShutdown {
     }
   }
 
-  async onApplicationShutdown (): Promise<void> {
+  async beforeApplicationShutdown (): Promise<void> {
     await TsFoundation.dispose()
   }
 

@@ -34,6 +34,10 @@ const config = defineConfig({
         replacement: pathOf('../packages/openapi/src/index.ts'),
       },
       {
+        find: /^@ts-foundation\/redis$/,
+        replacement: pathOf('../packages/redis/src/index.ts'),
+      },
+      {
         find: /^@ts-foundation\/schema$/,
         replacement: pathOf('../packages/schema/src/index.ts'),
       },

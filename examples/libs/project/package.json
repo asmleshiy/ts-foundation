@@ -17,11 +17,14 @@
     "@packages/debug": "workspace:*",
     "@packages/docs": "workspace:*",
     "@packages/health": "workspace:*",
+    "@packages/redis": "workspace:*",
     "@ts-foundation/config": "workspace:*",
     "@ts-foundation/core": "workspace:*",
     "@ts-foundation/openapi": "workspace:*",
+    "@ts-foundation/redis": "workspace:*",
     "@ts-foundation/schema": "workspace:*",
     "fastify": "^5.12.8",
+    "ioredis": "^6.0.0",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
