@@ -12,5 +12,5 @@ export type ProjectConfig = {
   env: AppEnv
   port: number
   project: string
-  version?: string
+  version: string
 }

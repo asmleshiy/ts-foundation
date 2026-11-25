@@ -263,7 +263,7 @@ describe('Project.bootstrap', () => {
           args: {
             missings: expect.any(Array),
             state: expect.any(String),
-            version: undefined,
+            version: 'v0.0.0',
           },
           message: `some-project (dev) listening on ${ await sut.getUrl() }`,
           sender: 'Project',

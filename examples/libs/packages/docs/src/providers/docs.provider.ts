@@ -97,7 +97,7 @@ export class DocsProvider {
     const { version_header, ...args } = this.options
     const info: OpenApiInfo = {
       title,
-      version: version ?? '0.0.0',
+      version: version ?? 'v0.0.0',
     }
     const routes = this.routes()
     const versions = [...new Set(routes.flatMap(({ versions: own }) => own))]

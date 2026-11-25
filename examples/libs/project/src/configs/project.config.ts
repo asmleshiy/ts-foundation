@@ -33,11 +33,11 @@ class ProjectEnvConfig implements ProjectConfig {
 
   @Field.String({
     alias: 'PROJECT_VERSION',
-    description: 'The build version, set by the image build',
-    example: '1.0.0',
-    optional: true,
+    default: 'v0.0.0',
+    description: 'The build version, set by the image build; v0.0.0 when left out',
+    example: 'v1.0.0',
   })
-  version?: string
+  version: string
 
 }
 

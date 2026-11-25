@@ -258,11 +258,11 @@ describe(DocsModule, () => {
       await sut.app.close()
     })
 
-    it('should version the document 0.0.0 when the project has no version', () => {
+    it('should version the document v0.0.0 when the project has no version', () => {
       // Then:
       expect(sut.provider.document({}).info).toEqual({
         title: 'some-project',
-        version: '0.0.0',
+        version: 'v0.0.0',
       })
     })
 

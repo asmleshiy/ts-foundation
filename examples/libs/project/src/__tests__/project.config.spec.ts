@@ -70,13 +70,13 @@ describe('projectConfig', () => {
       expect(projectConfig()).toEqual(expect.objectContaining({ version }))
     })
 
-    it('should leave the version out without PROJECT_VERSION', () => {
+    it('should version the project v0.0.0 without PROJECT_VERSION', () => {
       // Given:
       stubValid()
       vi.stubEnv('PROJECT_VERSION', undefined)
 
       // Then:
-      expect(projectConfig().version).toBeUndefined()
+      expect(projectConfig().version).toBe('v0.0.0')
     })
 
   })
