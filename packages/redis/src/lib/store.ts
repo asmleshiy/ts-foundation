@@ -22,8 +22,8 @@ export abstract class RedisStore {
     this.prefix = prefix
   }
 
-  protected keyOf (key: StoreKey): string {
-    return redisKey(this.prefix, this.kind, key)
+  protected keyOf (key: StoreKey, kind: StoreKind = this.kind): string {
+    return redisKey(this.prefix, kind, key)
   }
 
 }

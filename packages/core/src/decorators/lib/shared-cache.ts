@@ -1,6 +1,11 @@
 import { TypeFailure } from '../../exceptions'
 import { scopeOf, storeOf } from '../../lifecycle/lib/scope'
-import { CacheStore, StoreKey } from '../../stores'
+import {
+  CacheEntry,
+  CacheSetArgs,
+  CacheStore,
+  StoreKey,
+} from '../../stores'
 import {
   Decoded,
   decodeValue,
@@ -26,6 +31,12 @@ import { recordEvent } from './telemetry'
 type SharedCall = {
   call: Call
   id?: string
+}
+
+type ResolveArgs = {
+  cache: CacheStore | undefined
+  call: Call
+  key: StoreKey
 }
 
 export type SharedCache = (call: SharedCall) => Promise<unknown>
@@ -128,26 +139,54 @@ const restored = (serializer: Serializer<unknown>, encoded: string): Decoded | u
   }
 }
 
-const read = async (cache: CacheStore, key: StoreKey, serializer: Serializer<unknown>): Promise<Decoded | undefined> => {
-  let encoded: string | undefined
+/**
+ * @description The pending runs of each `shared` name in this process: the map of every decorated method or wrapper
+ * with a run in flight, keyed by id.
+ */
+const inFlight = new Map<string, Set<Map<string, Promise<unknown>>>>()
 
+const track = (shared: string, pending: Map<string, Promise<unknown>>): void => {
+  const known = inFlight.get(shared)
+
+  if (known) known.add(pending)
+  else inFlight.set(shared, new Set([pending]))
+}
+
+const untrack = (shared: string, pending: Map<string, Promise<unknown>>): void => {
+  inFlight.get(shared)?.delete(pending)
+}
+
+/**
+ * @description Detaches this process's runs in flight for `shared` and `id`, in every scope: the calls that joined
+ * them keep their result, a later call starts a new run.
+ */
+export const detachRuns = (shared: string, id: string | undefined): void => {
+  inFlight.get(shared)?.forEach(pending => {
+    pending.delete(id ?? '')
+
+    if (!pending.size) untrack(shared, pending)
+  })
+}
+
+/**
+ * @description The entry and generation in the store; `undefined` when the store fails.
+ */
+const read = async (cache: CacheStore, key: StoreKey): Promise<CacheEntry | undefined> => {
   try {
-    encoded = await cache.get({ key })
+    return await cache.get({ key })
   }
   catch {
     return undefined
   }
-
-  return encoded === undefined ? undefined : restored(serializer, encoded)
 }
 
-const write = async (cache: CacheStore, key: StoreKey, ttl_ms: number, value: string): Promise<void> => {
+/**
+ * @description Writes a value while `generation` is still current; a refused write or a store error leaves the
+ * result uncached.
+ */
+const write = async (cache: CacheStore, args: Required<CacheSetArgs>): Promise<void> => {
   try {
-    await cache.set({
-      key,
-      ttl_ms,
-      value,
-    })
+    await cache.set(args)
   }
   catch {
     // a cache fails open: the result is returned uncached
@@ -155,12 +194,16 @@ const write = async (cache: CacheStore, key: StoreKey, ttl_ms: number, value: st
 }
 
 /**
- * @description The shared-mode call of one decorated method: concurrent calls with the same `id` share one
- * promise; a hit is decoded from the store; a miss runs the method, stores its encoded result with `ttl_ms`
- * and returns the decoded copy. With `shared: { key, decode, encode }`, a result is stored through `encode` and read
- * back through `decode`; a stored value `decode` throws on is a miss, a result `encode` throws on is returned uncached. A store
- * error counts as a miss or a skipped write; no store at all, or a method that returns a non-promise, rejects with
- * `TypeFailure`.
+ * @description The shared-mode call of one decorated method: concurrent calls with the same `id` share one run in
+ * the process; a hit is decoded from the store; a miss runs the method, stores its encoded result with `ttl_ms`
+ * and returns the decoded copy. The write goes through only while the generation read with the entry is current,
+ * so a run started before `Method.forget` does not write its result after it; `Method.forget` also detaches the
+ * runs in flight for its key, so a later call starts a new run.
+ *
+ * With `shared: { key, decode, encode }`, a result is stored through `encode` and read back through `decode`; a
+ * stored value `decode` throws on is a miss, a result `encode` throws on is returned uncached. A failed read counts
+ * as a miss and skips the write, which could otherwise bring back a forgotten value; a failed write is skipped. No
+ * store at all, or a method that returns a non-promise, rejects with `TypeFailure`.
  */
 export const sharedCache = (decorator: string, args: SharedCacheArgs, method: Invoke, scope: Scope): SharedCache => {
   const { ttl_ms } = args
@@ -176,20 +219,15 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: In
     scope: foundationScope.name,
   })
 
-  const resolve = async ({ call, id }: SharedCall): Promise<unknown> => {
-    const cache = storeOf('cache', foundationScope)
-
+  const resolve = async ({ cache, call, key }: ResolveArgs): Promise<unknown> => {
     if (!cache) {
       throw new TypeFailure({
         message: `${ decorator }({ shared: '${ shared }' }) needs a cache store: set one on the scope '${ foundationScope.name }'`,
       })
     }
 
-    const key: StoreKey = { name: shared }
-
-    if (id !== undefined) key.id = id
-
-    const hit = await read(cache, key, serializer)
+    const entry = await read(cache, key)
+    const hit = entry?.value === undefined ? undefined : restored(serializer, entry.value)
 
     answer(call, hit ? 'hit' : 'miss')
 
@@ -206,7 +244,14 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: In
 
     if (encoded === undefined) return value
 
-    await write(cache, key, ttl_ms, encoded)
+    if (entry) {
+      await write(cache, {
+        generation: entry.generation,
+        key,
+        ttl_ms,
+        value: encoded,
+      })
+    }
 
     return (restored(serializer, encoded) ?? { value }).value
   }
@@ -226,18 +271,33 @@ export const sharedCache = (decorator: string, args: SharedCacheArgs, method: In
       return followPromise(known, signal)
     }
 
+    const cache = storeOf('cache', foundationScope)
+    const key: StoreKey = { name: shared }
+
+    if (id !== undefined) key.id = id
+
     const prepared = prepareRun(call.context)
     const promise = resolve({
+      cache,
       call: {
         ...call,
         context: prepared.context,
       },
-      id,
+      key,
     })
-    const settle = (): void => { pending.delete(flight) }
+    const settle = (): void => {
+      if (pending.get(flight) !== promise) return
+
+      pending.delete(flight)
+
+      if (!pending.size) untrack(shared, pending)
+    }
 
     trackRun(promise, prepared.run)
     pending.set(flight, promise)
+
+    if (pending.size === 1) track(shared, pending)
+
     promise.then(settle, settle)
 
     return followPromise(promise, signal)

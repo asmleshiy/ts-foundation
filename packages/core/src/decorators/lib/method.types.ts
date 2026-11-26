@@ -478,6 +478,28 @@ export type SharedCacheArgs<T = any> = {
 }
 
 /**
+ * @description `Method.forget`: the shared cache entry to drop, `{ name: shared, id }` in the scope's `CacheStore`.
+ */
+export type ForgetArgs = {
+
+  /**
+   * The entry of `HashTable({ shared, by })`: the value `by` returned for it. Without it, the `Instance({ shared })`
+   * value.
+   */
+  id?: string
+
+  /**
+   * The scope whose `CacheStore` holds the entry; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * The `shared` key of the cache, the `key` of `shared: { key, decode, encode }`.
+   */
+  shared: string
+}
+
+/**
  * @description Rejects a method whose awaited result is not the type its `decode` and `encode` work on.
  */
 export type Cacheable<F extends AsyncMethod, T> = [Awaited<ReturnType<F>>] extends [T]

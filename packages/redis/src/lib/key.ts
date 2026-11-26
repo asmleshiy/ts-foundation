@@ -1,7 +1,7 @@
 import { TypeFailure } from '@ts-foundation/core/exceptions'
 import { StoreKey } from '@ts-foundation/core/stores'
 
-export type StoreKind = 'cache' | 'lock' | 'queue' | 'rate'
+export type StoreKind = 'cache' | 'generation' | 'lock' | 'queue' | 'rate'
 
 const BRACES = /[{}]/
 

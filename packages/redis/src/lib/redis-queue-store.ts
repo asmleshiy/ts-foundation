@@ -89,7 +89,7 @@ export class RedisQueueStore extends RedisStore implements QueueStore {
     await runScript({
       args: [FIELD, ...values],
       client: this.client,
-      key: this.keyOf(key),
+      keys: [this.keyOf(key)],
       script: PUSH,
     })
   }
@@ -100,7 +100,7 @@ export class RedisQueueStore extends RedisStore implements QueueStore {
     const entries = await runScript({
       args: [GROUP, CONSUMER, pxOf(ttl_ms), Math.floor(limit)],
       client: this.client,
-      key: this.keyOf(key),
+      keys: [this.keyOf(key)],
       script: CLAIM,
     }) as StreamEntry[]
 
@@ -118,7 +118,7 @@ export class RedisQueueStore extends RedisStore implements QueueStore {
     await runScript({
       args: [GROUP, CONSUMER, ...entries, 'JUSTID'],
       client: this.client,
-      key: this.keyOf(key),
+      keys: [this.keyOf(key)],
       script: EXTEND,
     })
   }
@@ -131,7 +131,7 @@ export class RedisQueueStore extends RedisStore implements QueueStore {
     await runScript({
       args: [GROUP, ...entries],
       client: this.client,
-      key: this.keyOf(key),
+      keys: [this.keyOf(key)],
       script: ACK,
     })
   }

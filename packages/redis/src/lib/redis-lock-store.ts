@@ -48,7 +48,7 @@ export class RedisLockStore extends RedisStore implements LockStore {
     const extended = await runScript({
       args: [token, pxOf(ttl_ms)],
       client: this.client,
-      key: this.keyOf(key),
+      keys: [this.keyOf(key)],
       script: EXTEND,
     })
 
@@ -59,7 +59,7 @@ export class RedisLockStore extends RedisStore implements LockStore {
     await runScript({
       args: [token],
       client: this.client,
-      key: this.keyOf(key),
+      keys: [this.keyOf(key)],
       script: RELEASE,
     })
   }

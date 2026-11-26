@@ -3,6 +3,7 @@ import { Broadcast, BroadcastListener } from './broadcast'
 import { Bulk } from './bulk'
 import { Concurrency } from './concurrency'
 import { Delay } from './delay'
+import { forget } from './forget'
 import { HashTable } from './hash-table'
 import { Instance } from './instance'
 import { Interval } from './interval'
@@ -21,6 +22,7 @@ type MethodDecorators = {
   Bulk: typeof Bulk
   Concurrency: typeof Concurrency
   Delay: typeof Delay
+  forget: typeof forget
   HashTable: typeof HashTable
   Instance: typeof Instance
   Interval: typeof Interval
@@ -49,6 +51,8 @@ type MethodDecorators = {
  * which `TsFoundation.dispose(scope)` settles; without it, the global scope. `scope.Method` holds the same
  * decorators with the scope passed to each. Once the scope has a telemetry hook (`setTelemetry`), `Trace` opens a
  * span per call and the other decorators record events on the active span.
+ *
+ * `Method.forget({ shared, id })` drops a shared cache entry of `Instance` or `HashTable` before its `ttl_ms`.
  */
 export const Method: Readonly<MethodDecorators> = Object.freeze({
   Args,
@@ -57,6 +61,7 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Bulk,
   Concurrency,
   Delay,
+  forget,
   HashTable,
   Instance,
   Interval,

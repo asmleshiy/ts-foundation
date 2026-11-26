@@ -11,27 +11,40 @@ export type CacheDeleteArgs = {
   key: StoreKey
 }
 
+/**
+ * @description What `CacheStore.get` reads: the value, absent when missing or expired, and the generation of the
+ * key's name, `'0'` before any `delete` of that name.
+ */
+export type CacheEntry = {
+  generation: string
+  value?: string
+}
+
 export type CacheGetArgs = {
   key: StoreKey
 }
 
 export type CacheSetArgs = {
+  generation?: string
   key: StoreKey
   ttl_ms?: number
   value: string
 }
 
 /**
- * @description A shared cache of encoded values.
+ * @description A shared cache of encoded values, with a generation per key name that every `delete` of the name
+ * advances, so a value computed before a delete is not written after it.
  *
- * - `get`: the value last set, or `undefined` when missing or expired;
- * - `set`: replaces the value; with `ttl_ms` it expires `ttl_ms` later, without it never expires;
- * - `delete`: removes the value; a missing key is not an error.
+ * - `get`: the value last set, unless missing or expired, and the generation of `key.name`;
+ * - `set`: replaces the value; with `ttl_ms` it expires `ttl_ms` later, without it never expires; with
+ *   `generation`, it writes only while that is still the generation of `key.name`, and returns `false` otherwise;
+ * - `delete`: advances the generation of `key.name` and removes the value, in one atomic step; a missing key is
+ *   not an error.
  */
 export type CacheStore = {
   delete: (args: CacheDeleteArgs) => Promise<void>
-  get: (args: CacheGetArgs) => Promise<string | undefined>
-  set: (args: CacheSetArgs) => Promise<void>
+  get: (args: CacheGetArgs) => Promise<CacheEntry>
+  set: (args: CacheSetArgs) => Promise<boolean>
 }
 
 export type LockAcquireArgs = {

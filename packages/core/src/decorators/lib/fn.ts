@@ -4,6 +4,7 @@ import { BulkFn } from './bulk'
 import { compose } from './compose'
 import { ConcurrencyFn } from './concurrency'
 import { DelayFn } from './delay'
+import { forget } from './forget'
 import { HashTableFn } from './hash-table'
 import { InstanceFn } from './instance'
 import { IntervalFn } from './interval'
@@ -23,6 +24,7 @@ type FnDecorators = {
   compose: typeof compose
   Concurrency: typeof ConcurrencyFn
   Delay: typeof DelayFn
+  forget: typeof forget
   HashTable: typeof HashTableFn
   Instance: typeof InstanceFn
   Interval: typeof IntervalFn
@@ -42,7 +44,8 @@ type FnDecorators = {
  * `TsFoundation.dispose(wrapper)`. Wrappers nest like stacked decorators, the outer one being the upper decorator.
  * An `AbortSignal` among the arguments cancels a call as it does for `Method`, and each takes the same `scope` option;
  * `scope.Fn` holds the same wrappers with the scope passed to each. `Fn.compose(a, b, fn)` applies a stack of wrappers
- * in one call, the first outermost.
+ * in one call, the first outermost. `Fn.forget` is `Method.forget`: a `shared` key names the cache whichever form
+ * wrote it.
  *
  * @example
  *
@@ -72,6 +75,7 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   compose,
   Concurrency: ConcurrencyFn,
   Delay: DelayFn,
+  forget,
   HashTable: HashTableFn,
   Instance: InstanceFn,
   Interval: IntervalFn,

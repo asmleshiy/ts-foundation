@@ -44,7 +44,7 @@ export class RedisRateStore extends RedisStore implements RateStore {
     const [allowed, retry_in_ms] = await runScript({
       args: [limit, per_ms, randomUUID()],
       client: this.client,
-      key: this.keyOf(key),
+      keys: [this.keyOf(key)],
       script: TAKE,
     }) as [number, number]
 
