@@ -141,7 +141,21 @@ describe.each(REDIS_TARGETS)('Redis stores on %s', (_name, start) => {
       })
 
       // Then:
-      await expect(sut.get({ key })).resolves.toBe(value)
+      await expect(sut.get({ key })).resolves.toEqual({
+        generation: '0',
+        value,
+      })
+    })
+
+    it('should keep the generation under <prefix>{<name>}:generation without expiry', async () => {
+      // When:
+      await sut.delete({ key })
+
+      // Then:
+      const generation = `${ prefix }{${ key.name }}:generation`
+
+      await expect(redis.client.get(generation)).resolves.toBe('1')
+      await expect(redis.client.pttl(generation)).resolves.toBe(-1)
     })
 
   })

@@ -17,12 +17,14 @@ import {
 } from './helpers/containers'
 
 const ECHO = scriptOf('return { KEYS[1], ARGV[1] }')
+const ECHO_KEYS = scriptOf('return { KEYS[1], KEYS[2], ARGV[1] }')
 const FAILING = scriptOf('return redis.error_reply(ARGV[1])')
 
 describe.each(REDIS_TARGETS)('runScript on %s', (_name, start) => {
 
   let redis: StartedRedis
   let key: string
+  let other: string
   let value: string
 
   beforeAll(async () => {
@@ -34,7 +36,10 @@ describe.each(REDIS_TARGETS)('runScript on %s', (_name, start) => {
   })
 
   beforeAll(() => {
-    key = `test:{${ faker.string.alpha(10) }}:cache`
+    const tag = faker.string.alpha(10)
+
+    key = `test:{${ tag }}:cache`
+    other = `test:{${ tag }}:generation`
     value = faker.string.alpha(10)
   })
 
@@ -45,7 +50,7 @@ describe.each(REDIS_TARGETS)('runScript on %s', (_name, start) => {
       await runScript({
         args: [value],
         client: redis.client,
-        key,
+        keys: [key],
         script: ECHO,
       })
 
@@ -53,12 +58,29 @@ describe.each(REDIS_TARGETS)('runScript on %s', (_name, start) => {
       const sut = await runScript({
         args: [value],
         client: redis.client,
-        key,
+        keys: [key],
         script: ECHO,
       })
 
       // Then:
       expect(sut).toEqual([key, value])
+    })
+
+  })
+
+  describe('when the script takes several keys', () => {
+
+    it('should pass every key in order', async () => {
+      // When:
+      const sut = await runScript({
+        args: [value],
+        client: redis.client,
+        keys: [key, other],
+        script: ECHO_KEYS,
+      })
+
+      // Then:
+      expect(sut).toEqual([key, other, value])
     })
 
   })
@@ -73,7 +95,7 @@ describe.each(REDIS_TARGETS)('runScript on %s', (_name, start) => {
       const sut = await runScript({
         args: [value],
         client: redis.client,
-        key,
+        keys: [key],
         script: ECHO,
       })
 
@@ -90,7 +112,7 @@ describe.each(REDIS_TARGETS)('runScript on %s', (_name, start) => {
       const sut = runScript({
         args: [value],
         client: redis.client,
-        key,
+        keys: [key],
         script: FAILING,
       })
 

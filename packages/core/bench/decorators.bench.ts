@@ -1,6 +1,7 @@
 
 import { Method } from '@ts-foundation/core/decorators'
 import { Telemetry, TsFoundation } from '@ts-foundation/core/lifecycle'
+import { MemoryCacheStore } from '@ts-foundation/core/stores'
 import {
   afterAll,
   beforeAll,
@@ -13,6 +14,8 @@ const KEY = 'key'
 const BATCH = 100
 const SIGNAL = new AbortController().signal
 const GROUPS = Array.from({ length: 1_000 }, (_, index) => `group-${ index }`)
+const MISS = 'miss'
+const SHARED = 'bench.find'
 
 const noopTelemetry: Telemetry = {
   event: () => undefined,
@@ -105,6 +108,15 @@ class Target {
     return key
   }
 
+  @Method.HashTable({
+    by: (key: string) => key,
+    shared: SHARED,
+    ttl_ms: 60_000,
+  })
+  async sharedFind (key: string): Promise<string> {
+    return key
+  }
+
 }
 
 describe('the decorators', () => {
@@ -153,6 +165,32 @@ describe('the decorators', () => {
       bench('bare', () => target.bareSync(KEY)),
       bench('Instance, a hit', () => target.cached(KEY)),
     )
+  })
+
+  test('caching in a shared CacheStore, in memory', { timeout: BENCH_TIMEOUT_MS }, async ({ bench }) => {
+    const cache = new MemoryCacheStore()
+
+    TsFoundation.setStore({ cache })
+    await target.sharedFind(KEY)
+
+    try {
+      await bench.compare(
+        bench('bare', () => target.bare(KEY)),
+        bench('HashTable({ shared }), a hit', () => target.sharedFind(KEY)),
+        bench('HashTable({ shared }), a miss, then a delete', async () => {
+          await target.sharedFind(MISS)
+          await cache.delete({
+            key: {
+              id: MISS,
+              name: SHARED,
+            },
+          })
+        }),
+      )
+    }
+    finally {
+      TsFoundation.reset()
+    }
   })
 
   describe('with a no-op telemetry hook', () => {

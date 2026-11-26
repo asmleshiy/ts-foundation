@@ -23,6 +23,10 @@ export const describeCacheStoreContract = (name: string, factory: StoreFactory<C
     let key: StoreKey
     let value: string
 
+    const valueOf = async (of: StoreKey): Promise<string | undefined> => (await sut.get({ key: of })).value
+
+    const generationOf = async (of: StoreKey): Promise<string> => (await sut.get({ key: of })).generation
+
     beforeEach(async () => {
       sut = await factory()
       key = freshKey()
@@ -43,11 +47,14 @@ export const describeCacheStoreContract = (name: string, factory: StoreFactory<C
         })
 
         // Then:
-        await expect(sut.get({ key })).resolves.toBe(value)
+        await expect(sut.get({ key })).resolves.toEqual({
+          generation: '0',
+          value,
+        })
       })
 
-      it('should return undefined for a missing key', async () => {
-        await expect(sut.get({ key })).resolves.toBeUndefined()
+      it('should return no value for a missing key', async () => {
+        await expect(sut.get({ key })).resolves.toEqual({ generation: '0' })
       })
 
       it.each([
@@ -62,7 +69,10 @@ export const describeCacheStoreContract = (name: string, factory: StoreFactory<C
         })
 
         // Then:
-        await expect(sut.get({ key: { ...key, ...change } })).resolves.toBeUndefined()
+        await expect(valueOf({
+          ...key,
+          ...change,
+        })).resolves.toBeUndefined()
       })
 
     })
@@ -78,10 +88,10 @@ export const describeCacheStoreContract = (name: string, factory: StoreFactory<C
         })
 
         // Then:
-        await expect(sut.get({ key })).resolves.toBe(value)
+        await expect(valueOf(key)).resolves.toBe(value)
 
         await sleep(TTL_MS * 2)
-        await expect(sut.get({ key })).resolves.toBeUndefined()
+        await expect(valueOf(key)).resolves.toBeUndefined()
       })
 
     })
@@ -99,7 +109,7 @@ export const describeCacheStoreContract = (name: string, factory: StoreFactory<C
         await sleep(TTL_MS * 2)
 
         // Then:
-        await expect(sut.get({ key })).resolves.toBe(value)
+        await expect(valueOf(key)).resolves.toBe(value)
       })
 
     })
@@ -117,11 +127,131 @@ export const describeCacheStoreContract = (name: string, factory: StoreFactory<C
         await sut.delete({ key })
 
         // Then:
-        await expect(sut.get({ key })).resolves.toBeUndefined()
+        await expect(valueOf(key)).resolves.toBeUndefined()
       })
 
       it('should resolve for a missing key', async () => {
         await expect(sut.delete({ key })).resolves.toBeUndefined()
+      })
+
+    })
+
+    describe('generation', () => {
+
+      it('should advance on delete', async () => {
+        // Given:
+        const before = await generationOf(key)
+
+        // When:
+        await sut.delete({ key })
+
+        // Then:
+        await expect(generationOf(key)).resolves.not.toBe(before)
+      })
+
+      it('should advance for every id of the name', async () => {
+        // Given:
+        const before = await generationOf(key)
+
+        // When:
+        await sut.delete({
+          key: {
+            id: faker.string.uuid(),
+            name: key.name,
+          },
+        })
+
+        // Then:
+        await expect(generationOf(key)).resolves.not.toBe(before)
+      })
+
+      it('should keep apart another name', async () => {
+        // When:
+        await sut.delete({ key: freshKey() })
+
+        // Then:
+        await expect(generationOf(key)).resolves.toBe('0')
+      })
+
+    })
+
+    describe('set with generation', () => {
+
+      it('should write while the generation is current', async () => {
+        // Given:
+        await sut.delete({ key })
+
+        const generation = await generationOf(key)
+
+        // When:
+        const written = await sut.set({
+          generation,
+          key,
+          value,
+        })
+
+        // Then:
+        expect(written).toBe(true)
+        await expect(valueOf(key)).resolves.toBe(value)
+      })
+
+      it('should not write once a delete advanced the generation', async () => {
+        // Given: a run read the generation, then the key was deleted
+        const generation = await generationOf(key)
+
+        await sut.delete({ key })
+
+        // When:
+        const written = await sut.set({
+          generation,
+          key,
+          ttl_ms: TTL_MS,
+          value,
+        })
+
+        // Then:
+        expect(written).toBe(false)
+        await expect(valueOf(key)).resolves.toBeUndefined()
+      })
+
+      it('should keep the value a stale write meets', async () => {
+        // Given: a value set after the delete
+        const generation = await generationOf(key)
+
+        await sut.delete({ key })
+        await sut.set({
+          key,
+          value,
+        })
+
+        // When:
+        await sut.set({
+          generation,
+          key,
+          value: faker.lorem.word(),
+        })
+
+        // Then:
+        await expect(valueOf(key)).resolves.toBe(value)
+      })
+
+    })
+
+    describe('set without generation', () => {
+
+      it('should write after a delete', async () => {
+        // Given:
+        await sut.delete({ key })
+
+        // When:
+        const written = await sut.set({
+          key,
+          value,
+        })
+
+        // Then:
+        expect(written).toBe(true)
+        await expect(valueOf(key)).resolves.toBe(value)
       })
 
     })

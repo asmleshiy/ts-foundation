@@ -84,7 +84,7 @@ describe('Method.Instance and Method.HashTable with shared { key, decode, encode
     return new Rates()
   }
 
-  const storedValue = async (): Promise<string | undefined> => cache.get({ key: { name: shared } })
+  const storedValue = async (): Promise<string | undefined> => (await cache.get({ key: { name: shared } })).value
 
   beforeEach(() => {
     cache = new MemoryCacheStore()

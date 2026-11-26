@@ -4,6 +4,7 @@ import {
   BusStore,
   BusSubscribeArgs,
   BusUnsubscribe,
+  CacheEntry,
   CacheSetArgs,
   CacheStore,
   LockAcquireArgs,
@@ -28,7 +29,8 @@ describe('stores', () => {
   })
 
   it('should return promises', () => {
-    expectTypeOf<CacheStore['get']>().returns.toEqualTypeOf<Promise<string | undefined>>()
+    expectTypeOf<CacheStore['get']>().returns.toEqualTypeOf<Promise<CacheEntry>>()
+    expectTypeOf<CacheStore['set']>().returns.toEqualTypeOf<Promise<boolean>>()
     expectTypeOf<LockStore['extend']>().returns.toEqualTypeOf<Promise<boolean>>()
     expectTypeOf<RateStore['take']>().returns.toEqualTypeOf<Promise<RateTakeResult>>()
     expectTypeOf<QueueStore['claim']>().returns.toEqualTypeOf<Promise<QueueEntry[]>>()
@@ -44,9 +46,9 @@ describe('stores', () => {
 
       delete = async (): Promise<void> => undefined
 
-      get = async (): Promise<string | undefined> => undefined
+      get = async (): Promise<CacheEntry> => ({ generation: '0' })
 
-      set = async (): Promise<void> => undefined
+      set = async (): Promise<boolean> => true
 
     }
 

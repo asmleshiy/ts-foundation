@@ -47,11 +47,14 @@ describe(MemoryCacheStore.name, () => {
       })
 
       // Then:
-      await expect(sut.get({ key })).resolves.toBe(value)
+      await expect(sut.get({ key })).resolves.toEqual({
+        generation: '0',
+        value,
+      })
     })
 
-    it('should return undefined for a missing key', async () => {
-      await expect(sut.get({ key })).resolves.toBeUndefined()
+    it('should return no value for a missing key', async () => {
+      await expect(sut.get({ key })).resolves.toEqual({ generation: '0' })
     })
 
     it.each([
@@ -66,7 +69,12 @@ describe(MemoryCacheStore.name, () => {
       })
 
       // Then:
-      await expect(sut.get({ key: { ...key, ...change } })).resolves.toBeUndefined()
+      await expect(sut.get({
+        key: {
+          ...key,
+          ...change,
+        },
+      })).resolves.toEqual({ generation: '0' })
     })
 
   })
@@ -86,7 +94,10 @@ describe(MemoryCacheStore.name, () => {
       vi.advanceTimersByTime(TTL_MS - 1)
 
       // Then:
-      await expect(sut.get({ key })).resolves.toBe(value)
+      await expect(sut.get({ key })).resolves.toEqual({
+        generation: '0',
+        value,
+      })
     })
 
     it('should expire the value once ttl_ms has passed', async () => {
@@ -94,7 +105,7 @@ describe(MemoryCacheStore.name, () => {
       vi.advanceTimersByTime(TTL_MS)
 
       // Then:
-      await expect(sut.get({ key })).resolves.toBeUndefined()
+      await expect(sut.get({ key })).resolves.toEqual({ generation: '0' })
     })
 
   })
@@ -112,7 +123,10 @@ describe(MemoryCacheStore.name, () => {
       vi.advanceTimersByTime(TTL_MS * 1_000)
 
       // Then:
-      await expect(sut.get({ key })).resolves.toBe(value)
+      await expect(sut.get({ key })).resolves.toEqual({
+        generation: '0',
+        value,
+      })
     })
 
   })
@@ -129,8 +143,8 @@ describe(MemoryCacheStore.name, () => {
       // When:
       await sut.delete({ key })
 
-      // Then:
-      await expect(sut.get({ key })).resolves.toBeUndefined()
+      // Then: the generation of the name advanced
+      await expect(sut.get({ key })).resolves.toEqual({ generation: '1' })
     })
 
     it('should resolve for a missing key', async () => {

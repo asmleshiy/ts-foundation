@@ -125,6 +125,7 @@ describe('Method.Instance({ shared })', () => {
 
         // Then:
         expect(set).toHaveBeenCalledExactlyOnceWith({
+          generation: '0',
           key: { name: SHARED },
           ttl_ms: TTL_MS,
           value: JSON.stringify({ value }),
@@ -237,7 +238,10 @@ describe('Method.Instance({ shared })', () => {
 
         // Then:
         expect(sut).toEqual(value)
-        await expect(cache.get({ key: { name: SHARED } })).resolves.toBe(JSON.stringify({ value }))
+        await expect(cache.get({ key: { name: SHARED } })).resolves.toEqual({
+          generation: '0',
+          value: JSON.stringify({ value }),
+        })
       })
 
     })
@@ -258,6 +262,20 @@ describe('Method.Instance({ shared })', () => {
 
         // Then:
         expect(sut).toEqual(value)
+      })
+
+      it('should NOT store the result, which could bring back a forgotten value', async () => {
+        // Given:
+        const set = vi.spyOn(cache, 'set')
+
+        vi.spyOn(cache, 'get').mockRejectedValue(error)
+        produce.mockResolvedValue(value)
+
+        // When:
+        await new Target().load()
+
+        // Then:
+        expect(set).not.toHaveBeenCalled()
       })
 
     })

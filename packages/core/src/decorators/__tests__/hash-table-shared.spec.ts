@@ -148,6 +148,7 @@ describe('Method.HashTable({ shared })', () => {
 
         // Then:
         expect(set).toHaveBeenCalledExactlyOnceWith({
+          generation: '0',
           key: {
             id: keyOf([id], 'shared'),
             name: SHARED,

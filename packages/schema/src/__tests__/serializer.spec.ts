@@ -226,12 +226,15 @@ describe('Schema.serializer in a shared cache', () => {
     // Then:
     expect(result).toBeInstanceOf(User)
     expect(body).toHaveBeenCalledOnce()
-    await expect(cache.get({ key: { name: shared } })).resolves.toBe(JSON.stringify({
-      value: {
-        name: 'Ann',
-        born_at: AT,
-      },
-    }))
+    await expect(cache.get({ key: { name: shared } })).resolves.toEqual({
+      generation: '0',
+      value: JSON.stringify({
+        value: {
+          name: 'Ann',
+          born_at: AT,
+        },
+      }),
+    })
   })
 
 })

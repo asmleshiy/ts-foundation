@@ -12,6 +12,7 @@ const config: UserConfig = defineConfig({
     'core/decorators/index': 'packages/core/src/decorators/index.ts',
     'core/exceptions/index': 'packages/core/src/exceptions/index.ts',
     'core/lifecycle/index': 'packages/core/src/lifecycle/index.ts',
+    'core/stores/index': 'packages/core/src/stores/index.ts',
     'schema/index': 'packages/schema/src/index.ts',
   },
   format: ['esm'],
