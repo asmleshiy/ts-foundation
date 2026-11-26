@@ -32,8 +32,6 @@ describe('Method.Throttle({ shared })', () => {
   let rate: MemoryRateStore
   let value: string
   let error: Error
-  let gate: Promise<void>
-  let release: () => void
 
   /**
    * One process: each call declares the decorated methods anew, so their queues are their own while the
@@ -80,13 +78,14 @@ describe('Method.Throttle({ shared })', () => {
       }
 
       @Method.Throttle({
-        concurrency: 1,
-        shared: 'target.serial',
-        timeout_ms: TIMEOUT_MS,
+        by: (group: string) => group,
+        limit: 1,
+        per_ms: PER_MS,
+        shared: SHARED,
+        timeout_ms: 0,
       })
-      async serial (input: string): Promise<string> {
+      async grouped (group: string, input: string): Promise<string> {
         calls(this, input)
-        await gate
 
         return input
       }
@@ -122,13 +121,11 @@ describe('Method.Throttle({ shared })', () => {
     rate = new MemoryRateStore()
     value = faker.string.alpha(10)
     error = new Error(faker.lorem.word())
-    gate = new Promise(resolve => { release = resolve })
 
     TsFoundation.setStore({ rate })
   })
 
   afterEach(async () => {
-    release()
     await TsFoundation.dispose()
     TsFoundation.reset()
     vi.useRealTimers()
@@ -222,26 +219,46 @@ describe('Method.Throttle({ shared })', () => {
 
     })
 
-    describe('when concurrency calls are running in the process', () => {
+    describe('when by is given', () => {
 
-      it('should not ask the store until a running call finishes', async () => {
-        // Given: one call running
+      it('should count starts under the shared key with the group as id', async () => {
+        // Given:
         const take = vi.spyOn(rate, 'take')
-        const pod = podOf()
-
-        fire(pod.serial('a'))
 
         // When:
-        const sut = pod.serial(value)
-
-        await flush()
+        await podOf().grouped('a', value)
 
         // Then:
-        expect(take).toHaveBeenCalledOnce()
+        expect(take).toHaveBeenCalledWith({
+          key: {
+            id: 'a',
+            name: SHARED,
+          },
+          limit: 1,
+          per_ms: PER_MS,
+        })
+      })
 
-        release()
+      it('should share the window of a group across processes', async () => {
+        // Given: group a used its start in another process
+        await podOf().grouped('a', faker.string.alpha(5))
+
+        // When:
+        const sut = podOf().grouped('a', value)
+
+        // Then:
+        await expect(sut).rejects.toBeInstanceOf(OperationThrottledIssue)
+      })
+
+      it('should keep the groups apart', async () => {
+        // Given: group a used its start
+        await podOf().grouped('a', faker.string.alpha(5))
+
+        // When:
+        const sut = podOf().grouped('b', value)
+
+        // Then:
         await expect(sut).resolves.toBe(value)
-        expect(take).toHaveBeenCalledTimes(2)
       })
 
     })

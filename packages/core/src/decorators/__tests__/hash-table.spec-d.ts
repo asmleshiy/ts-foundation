@@ -96,4 +96,55 @@ describe('Method.HashTable', () => {
 
   })
 
+  describe('with by', () => {
+
+    it('should keep the type of a sync or async method whose arguments by takes', () => {
+      class Target {
+
+        @Method.HashTable({ by: (id: string) => id })
+        find (id: string, page: number): string {
+          return `${ id }:${ page }`
+        }
+
+        @Method.HashTable({
+          by: (id: string) => id,
+          shared: 'target.load',
+          ttl_ms: 1_000,
+        })
+        async load (id: string): Promise<string> {
+          return id
+        }
+
+      }
+
+      expectTypeOf(new Target().find('', 1)).toEqualTypeOf<string>()
+      expectTypeOf(new Target().load('')).toEqualTypeOf<Promise<string>>()
+    })
+
+    it('should reject a method whose arguments by cannot take', () => {
+      class Target {
+
+        // @ts-expect-error by must take the arguments of the method
+        @Method.HashTable({ by: (id: string) => id })
+        find (page: number): number {
+          return page
+        }
+
+        // @ts-expect-error by must take the arguments of the method
+        @Method.HashTable({
+          by: (id: string) => id,
+          shared: 'target.load',
+          ttl_ms: 1_000,
+        })
+        async load (page: number): Promise<number> {
+          return page
+        }
+
+      }
+
+      expectTypeOf(Target).toBeConstructibleWith()
+    })
+
+  })
+
 })

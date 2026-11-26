@@ -67,6 +67,7 @@ describe('Fn', () => {
 
       it.each<[string, (fn: Send) => Send]>([
         ['Bulk', Fn.Bulk<string>({ per_ms: PER_MS })],
+        ['Concurrency', Fn.Concurrency({ limit: 1 })],
         ['Delay', Fn.Delay({ delay_ms: PER_MS })],
         ['HashTable', Fn.HashTable()],
         ['Instance', Fn.Instance()],
@@ -87,6 +88,7 @@ describe('Fn', () => {
 
       it.each<[string, (fn: Send) => Send]>([
         ['Bulk', Fn.Bulk<string>({ per_ms: PER_MS })],
+        ['Concurrency', Fn.Concurrency({ limit: 1 })],
         ['Delay', Fn.Delay({ delay_ms: PER_MS })],
         ['HashTable', Fn.HashTable()],
         ['Instance', Fn.Instance()],
@@ -258,16 +260,10 @@ describe('Fn', () => {
 
     describe('when the wrapper is disposed', () => {
 
-      it('should cancel the queued Throttle calls of that wrapper only', async () => {
+      it('should cancel the queued Concurrency calls of that wrapper only', async () => {
         // Given:
-        const sut = Fn.Throttle({
-          concurrency: 1,
-          timeout_ms: PER_MS,
-        })(blocked)
-        const other = Fn.Throttle({
-          concurrency: 1,
-          timeout_ms: PER_MS,
-        })(blocked)
+        const sut = Fn.Concurrency({ limit: 1 })(blocked)
+        const other = Fn.Concurrency({ limit: 1 })(blocked)
 
         void sut()
         void other()

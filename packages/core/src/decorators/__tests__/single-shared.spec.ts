@@ -46,6 +46,15 @@ describe('Method.Single({ shared })', () => {
       return produce(this)
     }
 
+    @Method.Single({
+      by: (account: string) => account,
+      shared: SHARED,
+      ttl_ms: TTL_MS,
+    })
+    async sync (account: string): Promise<string | undefined> {
+      return produce(this, account)
+    }
+
     @Method.Single({ shared: 'target.defaults' })
     async defaults (): Promise<void> {
       await produce(this)
@@ -72,6 +81,15 @@ describe('Method.Single({ shared })', () => {
     })
     async run (): Promise<string | undefined> {
       return produce(this)
+    }
+
+    @Method.Single({
+      by: (account: string) => account,
+      shared: SHARED,
+      ttl_ms: TTL_MS,
+    })
+    async sync (account: string): Promise<string | undefined> {
+      return produce(this, account)
     }
 
   }
@@ -353,6 +371,64 @@ describe('Method.Single({ shared })', () => {
         expect(() => Reflect.apply(Method.Single, undefined, [args])).toThrow(TypeFailure)
       })
 
+    })
+
+  })
+
+  describe('when by is given', () => {
+
+    it('should take the lease under the shared key with the group as id', async () => {
+      // Given:
+      const acquire = vi.spyOn(lock, 'acquire')
+
+      produce.mockResolvedValue(value)
+
+      // When:
+      await new Target().sync('a')
+
+      // Then:
+      expect(acquire).toHaveBeenCalledWith({
+        key: {
+          id: 'a',
+          name: SHARED,
+        },
+        ttl_ms: TTL_MS,
+      })
+    })
+
+    it('should skip a call of a group another process runs', async () => {
+      // Given: group a runs in another process
+      produce.mockReturnValueOnce(gate.then(() => value))
+
+      const running = new OtherPod().sync('a')
+
+      await vi.waitFor(() => expect(produce).toHaveBeenCalledOnce())
+
+      // When:
+      const sut = await new Target().sync('a')
+
+      // Then:
+      expect(sut).toBeUndefined()
+      open()
+      await expect(running).resolves.toBe(value)
+    })
+
+    it('should run a call of another group', async () => {
+      // Given: group a runs in another process
+      produce.mockReturnValueOnce(gate.then(() => value))
+
+      const running = new OtherPod().sync('a')
+
+      await vi.waitFor(() => expect(produce).toHaveBeenCalledOnce())
+      produce.mockResolvedValue('b')
+
+      // When:
+      const sut = await new Target().sync('b')
+
+      // Then:
+      expect(sut).toBe('b')
+      open()
+      await running
     })
 
   })

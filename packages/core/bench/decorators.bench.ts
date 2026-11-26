@@ -12,6 +12,7 @@ const BENCH_TIMEOUT_MS = 60_000
 const KEY = 'key'
 const BATCH = 100
 const SIGNAL = new AbortController().signal
+const GROUPS = Array.from({ length: 1_000 }, (_, index) => `group-${ index }`)
 
 const noopTelemetry: Telemetry = {
   event: () => undefined,
@@ -65,6 +66,36 @@ class Target {
     return key
   }
 
+  @Method.Throttle({
+    limit: Number.MAX_SAFE_INTEGER,
+    per_ms: 1,
+  })
+  async throttled (key: string): Promise<string> {
+    return key
+  }
+
+  @Method.Throttle({
+    by: (key: string) => key,
+    limit: Number.MAX_SAFE_INTEGER,
+    per_ms: 1,
+  })
+  async throttledBy (key: string): Promise<string> {
+    return key
+  }
+
+  @Method.Concurrency({ limit: Number.MAX_SAFE_INTEGER })
+  async concurrent (key: string): Promise<string> {
+    return key
+  }
+
+  @Method.Concurrency({
+    by: (key: string) => key,
+    limit: Number.MAX_SAFE_INTEGER,
+  })
+  async concurrentBy (key: string): Promise<string> {
+    return key
+  }
+
   bareSync (key: string): string {
     return key
   }
@@ -98,6 +129,22 @@ describe('the decorators', () => {
     await bench.compare(
       bench('bare', () => Promise.all(keys.map(key => target.bare(key)))),
       bench('Timeout', () => Promise.all(keys.map(key => target.limited(key)))),
+    )
+  })
+
+  test('limiting calls that never wait', { timeout: BENCH_TIMEOUT_MS }, async ({ bench }) => {
+    let next = 0
+
+    const group = (): string => GROUPS[next++ % GROUPS.length] ?? KEY
+
+    await bench.compare(
+      bench('bare', () => target.bare(KEY)),
+      bench('Throttle', () => target.throttled(KEY)),
+      bench('Throttle, by, one group', () => target.throttledBy(KEY)),
+      bench('Throttle, by, 1,000 groups', () => target.throttledBy(group())),
+      bench('Concurrency', () => target.concurrent(KEY)),
+      bench('Concurrency, by, one group', () => target.concurrentBy(KEY)),
+      bench('Concurrency, by, 1,000 groups', () => target.concurrentBy(group())),
     )
   })
 

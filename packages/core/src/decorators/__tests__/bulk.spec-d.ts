@@ -11,7 +11,7 @@ describe('Method.Bulk', () => {
   it('should accept an async method taking the entries', () => {
     class Target {
 
-      @Method.Bulk<Event>({ group_by: event => event.app })
+      @Method.Bulk<Event>({ by: event => event.app })
       async track (events: Event[]): Promise<void> {
         await Promise.resolve(events)
       }
@@ -54,11 +54,11 @@ describe('Method.Bulk', () => {
     expectTypeOf(Target).toBeConstructibleWith()
   })
 
-  it('should reject a method whose entries do not match group_by', () => {
+  it('should reject a method whose entries do not match by', () => {
     class Target {
 
       // @ts-expect-error the entries are Event[]
-      @Method.Bulk<Event>({ group_by: event => event.app })
+      @Method.Bulk<Event>({ by: event => event.app })
       async send (entries: number[]): Promise<void> {
         await Promise.resolve(entries)
       }
@@ -74,7 +74,7 @@ describe('Method.Bulk', () => {
       class Target {
 
         @Method.Bulk<Event>({
-          group_by: event => event.app,
+          by: event => event.app,
           shared: 'target.track',
           ttl_ms: 60_000,
         })

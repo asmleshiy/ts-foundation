@@ -59,10 +59,18 @@ describe('AbortSignal cancellation', () => {
     }
 
     @Method.Throttle({
-      concurrency: 1,
+      limit: 1,
+      per_ms: DELAY_MS,
       timeout_ms: 10 * DELAY_MS,
     })
     async throttled (signal?: AbortSignal): Promise<string> {
+      body(signal)
+
+      return value
+    }
+
+    @Method.Concurrency({ limit: 1 })
+    async concurrent (signal?: AbortSignal): Promise<string> {
       body(signal)
       await gate
 
@@ -181,6 +189,7 @@ describe('AbortSignal cancellation', () => {
         ['Retry', (target, signal) => target.retried(signal)],
         ['Delay', (target, signal) => target.delayed(signal)],
         ['Throttle', (target, signal) => target.throttled(signal)],
+        ['Concurrency', (target, signal) => target.concurrent(signal)],
         ['Single', (target, signal) => target.single(signal)],
         ['Bulk', (target, signal) => target.send([value], signal)],
         ['Once', (target, signal) => target.init(signal)],
@@ -311,13 +320,37 @@ describe('AbortSignal cancellation', () => {
     describe('when a Throttle call waits in the queue', () => {
 
       it('should leave the queue and let the next call start', async () => {
-        // Given: one call running, the aborted one and another queued
+        // Given: one call started, the aborted one and another queued
         const target = new Target()
 
         fire(target.throttled())
 
         const sut = target.throttled(controller.signal)
         const next = target.throttled()
+        const settled = expect(sut).rejects.toBeInstanceOf(OperationCanceledIssue)
+
+        // When:
+        controller.abort(reason)
+        await settled
+        await vi.advanceTimersByTimeAsync(DELAY_MS)
+
+        // Then:
+        await expect(next).resolves.toBe(value)
+        expect(body).not.toHaveBeenCalledWith(controller.signal)
+      })
+
+    })
+
+    describe('when a Concurrency call waits for a slot', () => {
+
+      it('should leave the queue and let the next call take the slot', async () => {
+        // Given: one call running, the aborted one and another queued
+        const target = new Target()
+
+        fire(target.concurrent())
+
+        const sut = target.concurrent(controller.signal)
+        const next = target.concurrent()
         const settled = expect(sut).rejects.toBeInstanceOf(OperationCanceledIssue)
 
         // When:

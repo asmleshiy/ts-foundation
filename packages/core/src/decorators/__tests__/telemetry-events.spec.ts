@@ -238,6 +238,34 @@ describe('the events of the decorators', () => {
 
     })
 
+    describe('Method.Concurrency', () => {
+
+      it('should record how long each call waited for a slot', async () => {
+        // Given:
+        const sut = Fn.Concurrency({ limit: 1 })(async function load (key: string): Promise<string> {
+          await sleep(PER_MS)
+
+          return body(key)
+        })
+
+        // When:
+        const results = Promise.all([sut(id), sut(id)])
+
+        await vi.advanceTimersByTimeAsync(2 * PER_MS)
+
+        // Then:
+        await expect(results).resolves.toEqual([value, value])
+        expect(recording.events).toEqual([0, PER_MS].map(wait_ms => ({
+          decorator: 'Method.Concurrency',
+          function: 'load',
+          name: 'admitted',
+          scope: 'global',
+          wait_ms,
+        })))
+      })
+
+    })
+
     describe('Method.Single', () => {
 
       it('should record a call skipped while another runs', async () => {

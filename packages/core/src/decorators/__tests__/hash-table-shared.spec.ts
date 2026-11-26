@@ -43,6 +43,15 @@ describe('Method.HashTable({ shared })', () => {
       return produce(this, ...keys)
     }
 
+    @Method.HashTable({
+      by: (point: Point) => String(point.x),
+      shared: SHARED,
+      ttl_ms: TTL_MS,
+    })
+    async at (point: Point): Promise<unknown> {
+      return produce(this, point)
+    }
+
   }
 
   /**
@@ -265,6 +274,52 @@ describe('Method.HashTable({ shared })', () => {
         expect(() => Reflect.apply(Method.HashTable, undefined, [args])).toThrow(TypeFailure)
       })
 
+    })
+
+  })
+
+  describe('when by is given', () => {
+
+    it('should store the result under the shared key with the value of by as id', async () => {
+      // Given:
+      const set = vi.spyOn(cache, 'set')
+
+      produce.mockResolvedValue(value)
+
+      // When:
+      await new Target().at(new Point(1))
+
+      // Then:
+      await vi.waitFor(() => expect(set).toHaveBeenCalledWith(expect.objectContaining({
+        key: {
+          id: '1',
+          name: SHARED,
+        },
+      })))
+    })
+
+    it('should accept an argument that matches by identity', async () => {
+      // Given:
+      produce.mockResolvedValue(value)
+
+      // When:
+      const sut = await new Target().at(new Point(1))
+
+      // Then:
+      expect(sut).toEqual(value)
+    })
+
+    it('should return the result another instance cached for the value', async () => {
+      // Given:
+      produce.mockResolvedValue(value)
+      await new Target().at(new Point(1))
+
+      // When:
+      const sut = await new Target().at(new Point(1))
+
+      // Then:
+      expect(sut).toEqual(value)
+      expect(produce).toHaveBeenCalledOnce()
     })
 
   })

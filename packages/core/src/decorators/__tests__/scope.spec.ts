@@ -373,17 +373,13 @@ describe('the scope option', () => {
 
     describe('when a scope is disposed', () => {
 
-      it('should cancel the queued Throttle calls of that scope only', async () => {
+      it('should cancel the queued Concurrency calls of that scope only', async () => {
         // Given:
-        const args = {
-          concurrency: 1,
-          timeout_ms: TTL_MS,
-        }
-        const sut = Fn.Throttle({
-          ...args,
+        const sut = Fn.Concurrency({
+          limit: 1,
           scope,
         })(blocked)
-        const other = Fn.Throttle(args)(blocked)
+        const other = Fn.Concurrency({ limit: 1 })(blocked)
 
         void sut()
         void other()

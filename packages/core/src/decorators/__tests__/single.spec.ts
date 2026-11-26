@@ -10,7 +10,7 @@ import {
 } from 'vitest'
 
 import { Method } from '..'
-import { OperationAbortedIssue } from '../../exceptions'
+import { OperationAbortedIssue, TypeFailure } from '../../exceptions'
 
 import { contextOf } from './context'
 
@@ -49,6 +49,14 @@ describe('Method.Single', () => {
       await gate
 
       throw new Error('boom')
+    }
+
+    @Method.Single({ by: (account: string) => account })
+    async sync (account: string): Promise<string | undefined> {
+      calls(this.id, account)
+      await gate
+
+      return account
     }
 
     @Method.Single()
@@ -238,6 +246,89 @@ describe('Method.Single', () => {
 
     it('should keep the method name', () => {
       expect(sut.name).toBe('run')
+    })
+
+  })
+
+  describe('when by is given', () => {
+
+    it('should skip a call of a group already running', async () => {
+      // Given: group a runs
+      const target = new Target(faker.string.uuid())
+      const running = target.sync('a')
+
+      // When:
+      const sut = await target.sync('a')
+
+      // Then:
+      expect(sut).toBeUndefined()
+      release()
+      await expect(running).resolves.toBe('a')
+    })
+
+    it('should run a call of another group at once', async () => {
+      // Given: group a runs
+      const target = new Target(faker.string.uuid())
+      const running = target.sync('a')
+
+      // When:
+      const sut = target.sync('b')
+
+      release()
+
+      // Then:
+      await expect(sut).resolves.toBe('b')
+      await expect(running).resolves.toBe('a')
+    })
+
+    it('should keep groups per instance', async () => {
+      // Given: group a runs on one instance
+      const running = new Target(faker.string.uuid()).sync('a')
+
+      // When:
+      const sut = new Target(faker.string.uuid()).sync('a')
+
+      release()
+
+      // Then:
+      await expect(sut).resolves.toBe('a')
+      await expect(running).resolves.toBe('a')
+    })
+
+    it('should run a group again once its call settled', async () => {
+      // Given: group a ran
+      const target = new Target(faker.string.uuid())
+
+      release()
+      await target.sync('a')
+
+      // When:
+      const sut = await target.sync('a')
+
+      // Then:
+      expect(sut).toBe('a')
+      expect(calls).toHaveBeenCalledTimes(2)
+    })
+
+    it('should reject with TypeFailure when by returns no string', async () => {
+      // Given:
+      class Numbered {
+
+        @Method.Single({ by: (id: number) => id as unknown as string })
+        async run (id: number): Promise<number | undefined> {
+          calls(id)
+
+          return id
+        }
+
+      }
+
+      // When:
+      const sut = new Numbered().run(faker.number.int())
+
+      // Then:
+      await expect(sut).rejects.toBeInstanceOf(TypeFailure)
+      expect(calls).not.toHaveBeenCalled()
     })
 
   })

@@ -127,4 +127,67 @@ describe('Method.Single', () => {
 
   })
 
+  describe('with by', () => {
+
+    it('should keep the type of a method whose arguments by takes', () => {
+      class Target {
+
+        @Method.Single({ by: (account: string) => account })
+        async sync (account: string): Promise<number | undefined> {
+          return account.length
+        }
+
+        @Method.Single({
+          by: (account: string) => account,
+          error: true,
+        })
+        async pull (account: string): Promise<number> {
+          return account.length
+        }
+
+        @Method.Single({
+          by: (account: string) => account,
+          shared: 'target.sync',
+        })
+        async syncShared (account: string): Promise<number | undefined> {
+          return account.length
+        }
+
+      }
+
+      expectTypeOf(new Target().sync('')).toEqualTypeOf<Promise<number | undefined>>()
+      expectTypeOf(new Target().pull('')).toEqualTypeOf<Promise<number>>()
+      expectTypeOf(new Target().syncShared('')).toEqualTypeOf<Promise<number | undefined>>()
+    })
+
+    it('should reject a method whose arguments by cannot take', () => {
+      class Target {
+
+        // @ts-expect-error by must take the arguments of the method
+        @Method.Single({ by: (account: string) => account })
+        async sync (page: number): Promise<number | undefined> {
+          return page
+        }
+
+      }
+
+      expectTypeOf(Target).toBeConstructibleWith()
+    })
+
+    it('should still reject a method whose result cannot be undefined without error: true', () => {
+      class Target {
+
+        // @ts-expect-error a skipped call resolves to undefined
+        @Method.Single({ by: (account: string) => account })
+        async sync (account: string): Promise<number> {
+          return account.length
+        }
+
+      }
+
+      expectTypeOf(Target).toBeConstructibleWith()
+    })
+
+  })
+
 })

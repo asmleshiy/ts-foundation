@@ -210,6 +210,7 @@ describe(otelTelemetry.name, () => {
     describe('when an event is recorded', () => {
 
       it.each<[string, TelemetryEvent['name'], object, string, object, number]>([
+        ['admitted', 'admitted', { wait_ms: 500 }, 'ts_foundation.concurrency.wait.duration', {}, 0.5],
         ['broadcast.published', 'broadcast.published', { channel: 'users' }, 'ts_foundation.broadcast.published', { 'messaging.destination.name': 'users' }, 1],
         ['broadcast.received', 'broadcast.received', { channel: 'users' }, 'ts_foundation.broadcast.received', { 'messaging.destination.name': 'users' }, 1],
         ['bulk.sent size', 'bulk.sent', {
@@ -256,6 +257,7 @@ describe(otelTelemetry.name, () => {
       })
 
       it.each<[TelemetryEvent['name'], object, object]>([
+        ['admitted', { wait_ms: 500 }, { 'ts_foundation.wait.duration': 0.5 }],
         ['bulk.sent', {
           duration_ms: 200,
           size: 3,

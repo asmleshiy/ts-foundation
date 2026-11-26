@@ -10,6 +10,7 @@ import {
 } from 'vitest'
 
 import { Method } from '..'
+import { TypeFailure } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
 
 import { contextOf } from './context'
@@ -46,7 +47,7 @@ describe('Method.Bulk', () => {
 
     @Method.Bulk<Event>({
       amount: AMOUNT,
-      group_by: event => event.app,
+      by: event => event.app,
       per_ms: PER_MS,
     })
     async track (events: Event[]): Promise<void> {
@@ -147,7 +148,7 @@ describe('Method.Bulk', () => {
 
   })
 
-  describe('when group_by is set', () => {
+  describe('when by is set', () => {
 
     it('should batch each group on its own', async () => {
       // Given:
@@ -175,6 +176,25 @@ describe('Method.Bulk', () => {
 
       // Then: group a is full, group b waits
       expect(sent).toHaveBeenCalledExactlyOnceWith(target, [events[0], events[2], events[3]])
+    })
+
+    it('should reject with TypeFailure when by returns no string', async () => {
+      // Given:
+      class Numbered {
+
+        @Method.Bulk<Event>({ by: event => event.id as unknown as string })
+        async track (events: Event[]): Promise<void> {
+          await sent(this, events)
+        }
+
+      }
+
+      // When:
+      const sut = new Numbered().track([eventOf('a', 1)])
+
+      // Then:
+      await expect(sut).rejects.toBeInstanceOf(TypeFailure)
+      expect(sent).not.toHaveBeenCalled()
     })
 
   })

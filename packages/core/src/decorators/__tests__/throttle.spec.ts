@@ -10,7 +10,7 @@ import {
 } from 'vitest'
 
 import { Method } from '..'
-import { OperationCanceledIssue, OperationThrottledIssue } from '../../exceptions'
+import { OperationCanceledIssue, OperationThrottledIssue, TypeFailure } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
 
 import { contextOf } from './context'
@@ -79,14 +79,25 @@ describe('Method.Throttle', () => {
       }
 
       @Method.Throttle({
-        concurrency: 1,
-        limit: LIMIT,
+        by: (group: string) => group,
+        limit: 1,
         per_ms: PER_MS,
         timeout_ms: TIMEOUT_MS,
       })
-      async serial (input: string): Promise<string> {
-        calls(input)
-        await gate
+      async grouped (group: string, input: string): Promise<string> {
+        calls(group, input)
+
+        return input
+      }
+
+      @Method.Throttle({
+        by: (group: string) => group,
+        limit: 1,
+        per_ms: PER_MS,
+        timeout_ms: 0,
+      })
+      async groupedNoWait (group: string, input: string): Promise<string> {
+        calls(group, input)
 
         return input
       }
@@ -200,6 +211,42 @@ describe('Method.Throttle', () => {
       expect(calls.mock.calls).toEqual([['a'], ['b'], ['c'], ['d']])
     })
 
+    it('should queue a call after calls that started at once filled the window', async () => {
+      // Given: two calls started at once
+      const target = new Target()
+
+      await target.rate('a')
+      await target.rate('b')
+
+      // When:
+      const sut = target.rate(value)
+
+      await flush()
+
+      // Then: queued until a ages out
+      expect(calls).not.toHaveBeenCalledWith(value)
+
+      await vi.advanceTimersByTimeAsync(PER_MS)
+      await expect(sut).resolves.toBe(value)
+    })
+
+    it('should start a queued call before a later one once the window frees', async () => {
+      // Given: a call queued behind a full window
+      const target = new Target()
+
+      fire(target.rate('a'))
+      fire(target.rate('b'))
+      fire(target.rate('c'))
+
+      // When: the window frees for one start
+      await vi.advanceTimersByTimeAsync(PER_MS)
+      fire(target.rate('d'))
+      await flush()
+
+      // Then: c started before d
+      expect(calls.mock.calls.map(([input]) => input)).toEqual(['a', 'b', 'c', 'd'])
+    })
+
     it('should count starts only, so a call starts while earlier ones still run', async () => {
       // Given: two calls started and still running
       const target = new Target()
@@ -233,24 +280,138 @@ describe('Method.Throttle', () => {
 
   })
 
-  describe('when concurrency calls are running', () => {
+  describe('when by is given', () => {
 
-    it('should queue the next call until a running call finishes', async () => {
-      // Given: one call running
+    it('should keep a window per group', async () => {
+      // Given: the window of group a is full
       const target = new Target()
-      const first = target.serial('a')
+
+      fire(target.grouped('a', 'first'))
 
       // When:
-      const sut = target.serial(value)
+      const sut = target.grouped('b', value)
 
       await flush()
 
-      // Then: queued while a runs
-      expect(calls).not.toHaveBeenCalledWith(value)
-
-      release()
-      await expect(first).resolves.toBe('a')
+      // Then:
       await expect(sut).resolves.toBe(value)
+    })
+
+    it('should queue a call over the limit of its group', async () => {
+      // Given: the window of group a is full
+      const target = new Target()
+
+      fire(target.grouped('a', 'first'))
+
+      // When:
+      const sut = target.grouped('a', value)
+
+      await vi.advanceTimersByTimeAsync(PER_MS - 1)
+
+      // Then: still queued
+      expect(calls).not.toHaveBeenCalledWith('a', value)
+
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(sut).resolves.toBe(value)
+    })
+
+    it('should start the queued calls of a group in call order', async () => {
+      // Given: the window of group a is full
+      const target = new Target()
+
+      fire(target.grouped('a', 'first'))
+
+      // When:
+      fire(target.grouped('a', 'second'))
+      fire(target.grouped('a', 'third'))
+      await vi.advanceTimersByTimeAsync(PER_MS * 2)
+
+      // Then:
+      expect(calls.mock.calls).toEqual([['a', 'first'], ['a', 'second'], ['a', 'third']])
+    })
+
+    it('should share the window of a group across instances', async () => {
+      // Given: the window of group a is full on another instance
+      fire(new Target().grouped('a', 'first'))
+
+      // When:
+      fire(new Target().grouped('a', value))
+      await flush()
+
+      // Then:
+      expect(calls).not.toHaveBeenCalledWith('a', value)
+    })
+
+    it('should reject at once with timeout_ms: 0 only in the full group', async () => {
+      // Given: the window of group a is full
+      const target = new Target()
+
+      await target.groupedNoWait('a', 'first')
+
+      // When:
+      const full = target.groupedNoWait('a', value)
+      const free = target.groupedNoWait('b', value)
+
+      // Then:
+      await expect(full).rejects.toBeInstanceOf(OperationThrottledIssue)
+      await expect(free).resolves.toBe(value)
+    })
+
+    it('should leave no timer behind once a group is idle', async () => {
+      // Given: a call in group a
+      await new Target().grouped('a', value)
+
+      // When:
+      await vi.advanceTimersByTimeAsync(PER_MS)
+
+      // Then:
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('should throw TypeFailure when by returns no string', async () => {
+      // Given:
+      class Numbered {
+
+        @Method.Throttle({ by: (id: number) => id as unknown as string })
+        async run (id: number): Promise<number> {
+          calls(id)
+
+          return id
+        }
+
+      }
+
+      // When:
+      const sut = new Numbered().run(faker.number.int())
+
+      // Then:
+      await expect(sut).rejects.toBeInstanceOf(TypeFailure)
+      expect(calls).not.toHaveBeenCalled()
+    })
+
+    it('should reject with the error by throws', async () => {
+      // Given:
+      const error = new Error(faker.lorem.word())
+
+      class Failing {
+
+        @Method.Throttle({
+          by: (): string => {
+            throw error
+          },
+        })
+        async run (): Promise<void> {
+          calls()
+        }
+
+      }
+
+      // When:
+      const sut = new Failing().run()
+
+      // Then:
+      await expect(sut).rejects.toBe(error)
+      expect(calls).not.toHaveBeenCalled()
     })
 
   })
@@ -336,11 +497,11 @@ describe('Method.Throttle', () => {
 
   describe('when TsFoundation.dispose is called', () => {
 
-    it('should cancel queued calls and let the running one finish', async () => {
-      // Given: one call running, one queued
+    it('should cancel queued calls and let the running ones finish', async () => {
+      // Given: two calls running, one queued
       const target = new Target()
-      const running = target.serial('a')
-      const queued = target.serial(value)
+      const running = Promise.all([target.slow('a'), target.slow('b')])
+      const queued = target.slow(value)
       const canceled = expect(queued).rejects.toBeInstanceOf(OperationCanceledIssue)
 
       await flush()
@@ -351,8 +512,29 @@ describe('Method.Throttle', () => {
       // Then:
       await canceled
       release()
-      await expect(running).resolves.toBe('a')
+      await expect(running).resolves.toEqual(['a', 'b'])
       expect(calls).not.toHaveBeenCalledWith(value)
+    })
+
+    it('should cancel the queued calls of every group', async () => {
+      // Given: a call queued in groups a and b
+      const target = new Target()
+
+      fire(target.grouped('a', 'first'))
+      fire(target.grouped('b', 'first'))
+
+      const canceled = Promise.all([
+        expect(target.grouped('a', value)).rejects.toBeInstanceOf(OperationCanceledIssue),
+        expect(target.grouped('b', value)).rejects.toBeInstanceOf(OperationCanceledIssue),
+      ])
+
+      await flush()
+
+      // When:
+      await TsFoundation.dispose()
+
+      // Then:
+      await canceled
     })
 
     it('should keep throttling later calls', async () => {

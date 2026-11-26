@@ -58,7 +58,7 @@ describe('Method.Bulk({ shared })', () => {
 
       @Method.Bulk<Event>({
         amount: AMOUNT,
-        group_by: event => event.app,
+        by: event => event.app,
         per_ms: PER_MS,
         shared: 'target.grouped',
         ttl_ms: TTL_MS,
@@ -238,7 +238,7 @@ describe('Method.Bulk({ shared })', () => {
 
     })
 
-    describe('when group_by is given', () => {
+    describe('when by is given', () => {
 
       it('should send one batch per group', async () => {
         // Given:

@@ -47,6 +47,16 @@ describe('Method.HashTable', () => {
       return produce(this, key)
     }
 
+    @Method.HashTable({ by: (point: Point) => String(point.x) })
+    at (point: Point, label: string): unknown {
+      return produce(this, point, label)
+    }
+
+    @Method.HashTable({ by: (point: Point) => point.x as unknown as string })
+    numbered (point: Point): unknown {
+      return produce(this, point)
+    }
+
     @Method.HashTable()
     static shared (key: string): unknown {
       return produce(this, key)
@@ -361,6 +371,61 @@ describe('Method.HashTable', () => {
 
     it('should keep the method name', () => {
       expect(sut.name).toBe('run')
+    })
+
+  })
+
+  describe('when by is given', () => {
+
+    it('should key the entry by its value, whatever the other arguments', () => {
+      // Given:
+      const target = new Target()
+
+      produce.mockReturnValueOnce(value).mockReturnValue(faker.string.alpha(10))
+      target.at(new Point(1), 'a')
+
+      // When:
+      const sut = target.at(new Point(1), 'b')
+
+      // Then:
+      expect(sut).toBe(value)
+      expect(produce).toHaveBeenCalledOnce()
+    })
+
+    it('should keep an entry per value', () => {
+      // Given:
+      const target = new Target()
+
+      target.at(new Point(1), 'a')
+
+      // When:
+      target.at(new Point(2), 'a')
+
+      // Then:
+      expect(produce).toHaveBeenCalledTimes(2)
+    })
+
+    it('should keep entries per instance', () => {
+      // Given:
+      new Target().at(new Point(1), 'a')
+
+      // When:
+      new Target().at(new Point(1), 'a')
+
+      // Then:
+      expect(produce).toHaveBeenCalledTimes(2)
+    })
+
+    it('should throw TypeFailure when by returns no string', () => {
+      // Given:
+      const target = new Target()
+
+      // When:
+      const sut = (): unknown => target.numbered(new Point(1))
+
+      // Then:
+      expect(sut).toThrow(TypeFailure)
+      expect(produce).not.toHaveBeenCalled()
     })
 
   })
