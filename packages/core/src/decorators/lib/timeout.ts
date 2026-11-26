@@ -187,13 +187,13 @@ const buildTimeout = (args: TimeoutArgs): Wrap => {
 }
 
 /**
- * @description Rejects a call that has not settled within `timeout_ms` with `OperationTimedOutIssue`. The
- * decorators below stop on the timeout as on a cancel: a `Retry` makes no further attempt, a `Throttle` or
- * `Concurrency` call leaves its queue, a waiter on a shared run stops waiting. A method whose arguments hold an `AbortSignal` gets one
- * that also aborts at the timeout, so its own work can stop; any other method keeps running and its result is
- * dropped. The caller's own abort still rejects with `OperationCanceledIssue`. A timeout is not a cancel: `Retry`
- * retries it and `TryCatch` reports it. Above `Retry`, `timeout_ms` limits the whole call, retries included; below
- * it, each attempt. `timeout_ms` must be positive, else `TypeFailure`.
+ * @description Rejects a call that has not settled within `timeout_ms` with `OperationTimedOutIssue`. The decorators
+ * below stop on the timeout as on a cancel: a `Retry` makes no further attempt, a `Throttle` or `Concurrency` call
+ * leaves its queue, a waiter on a shared run stops waiting. A method whose arguments hold an `AbortSignal` gets one
+ * that also aborts at the timeout, so its own work can stop; any other method keeps running and its result is dropped.
+ * The caller's own abort still rejects with `OperationCanceledIssue`. A timeout is not a cancel: `Retry` retries it and
+ * `TryCatch` reports it. Above `Retry`, `timeout_ms` limits the whole call, retries included; below it, each attempt.
+ * `timeout_ms` must be positive, else `TypeFailure`.
  *
  * @example
  *
