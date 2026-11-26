@@ -32,50 +32,150 @@ export type Skippable<F extends AsyncMethod> = undefined extends Awaited<ReturnT
 
 /**
  * @description `Method.Single()` without `error: true`: the method's promise must be able to resolve to
- * `undefined`, the result of a skipped call.
+ * `undefined`, the result of a skipped call, and `by` must take the method's arguments.
  */
-export interface SingleDecorator {
+export interface SingleDecorator<P extends unknown[] = unknown[]> {
   <F extends AsyncMethod>(
     target: object,
     key: string | symbol,
-    descriptor: TypedPropertyDescriptor<F> & Skippable<F>,
+    descriptor: TypedPropertyDescriptor<F> & Groupable<F, P> & Skippable<F>,
   ): TypedPropertyDescriptor<F>
-  <This, F extends AsyncMethod>(method: F & Skippable<F>, context: ClassMethodDecoratorContext<This, F>): F
+  <This, F extends AsyncMethod>(
+    method: F & Groupable<F, P> & Skippable<F>,
+    context: ClassMethodDecoratorContext<This, F>,
+  ): F
 }
 
 export type SingleArgs = {
+
+  /**
+   * `true` throws `OperationAbortedIssue` on a skipped call instead of resolving to `undefined`.
+   *
+   * @default false
+   */
   error: boolean
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+}
+
+/**
+ * @description `SingleArgs` with `by`: one run at a time per instance and group.
+ */
+export type SingleByArgs<P extends unknown[]> = {
+
+  /**
+   * The group of a call, one run at a time per value: takes the method's arguments and returns a string.
+   */
+  by: By<P>
+
+  /**
+   * `true` throws `OperationAbortedIssue` on a skipped call instead of resolving to `undefined`.
+   *
+   * @default false
+   */
+  error?: false
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 
 /**
  * @description `Method.Single({ error: true })`: a skipped call throws, so any async method is accepted.
  */
-export type SingleErrorArgs = {
+export type SingleErrorArgs<P extends unknown[] = unknown[]> = {
+
+  /**
+   * The group of a call, one run at a time per value: takes the method's arguments and returns a string.
+   */
+  by?: By<P>
+
+  /**
+   * `true` throws `OperationAbortedIssue` on a skipped call instead of resolving to `undefined`.
+   *
+   * @default false
+   */
   error: true
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 
 /**
  * @description Shared mode of `Single`: one run at a time across every instance in every process, through a
- * lease on the `LockStore` key `{ name: shared }`, held for `ttl_ms` (30 s by default) and renewed while the
- * method runs, in the `LockStore` set with `TsFoundation.setStore`, read at call time. A skipped call
- * resolves to `undefined`.
+ * lease on the `LockStore` key `{ name: shared }`, renewed while the method runs, in the `LockStore` set with
+ * `TsFoundation.setStore`, read at call time. A skipped call resolves to `undefined`.
  */
-export type SharedSingleArgs = {
+export type SharedSingleArgs<P extends unknown[] = unknown[]> = {
+
+  /**
+   * The group of a call, one run at a time per value: takes the method's arguments and returns a string.
+   */
+  by?: By<P>
+
+  /**
+   * `true` throws `OperationAbortedIssue` on a skipped call instead of resolving to `undefined`.
+   *
+   * @default false
+   */
   error?: false
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * The `LockStore` key one run at a time holds across every process; with `by`, `{ name: shared, id: <group> }`.
+   */
   shared: string
+
+  /**
+   * How long the lease lasts without a renewal, in milliseconds; renewed every `ttl_ms / 3` while the method runs.
+   *
+   * @default 30_000
+   */
   ttl_ms?: number
 }
 
 /**
  * @description `SharedSingleArgs` with `error: true`: a skipped call throws, so any async method is accepted.
  */
-export type SharedSingleErrorArgs = {
+export type SharedSingleErrorArgs<P extends unknown[] = unknown[]> = {
+
+  /**
+   * The group of a call, one run at a time per value: takes the method's arguments and returns a string.
+   */
+  by?: By<P>
+
+  /**
+   * `true` throws `OperationAbortedIssue` on a skipped call instead of resolving to `undefined`.
+   *
+   * @default false
+   */
   error: true
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * The `LockStore` key one run at a time holds across every process; with `by`, `{ name: shared, id: <group> }`.
+   */
   shared: string
+
+  /**
+   * How long the lease lasts without a renewal, in milliseconds; renewed every `ttl_ms / 3` while the method runs.
+   *
+   * @default 30_000
+   */
   ttl_ms?: number
 }
 
@@ -126,12 +226,99 @@ export type TimeoutArgs = {
   timeout_ms: number
 }
 
+/**
+ * @description Puts a call in a group of its own: takes the method's arguments as the caller passed them and
+ * returns the group's name.
+ */
+export type By<P extends unknown[]> = (...params: P) => string
+
+/**
+ * @description Rejects a method whose arguments `by` cannot take.
+ */
+export type Groupable<F extends AnyMethod, P extends unknown[]> = [(...params: P) => unknown] extends [
+  (...params: Parameters<F>) => unknown
+]
+  ? unknown
+  : { 'by must take the arguments of the method': never }
+
+/**
+ * @description A decorator taking `by`: a method of the kind `M` (async by default) whose arguments `by` takes.
+ */
+export interface GroupedDecorator<P extends unknown[], M extends AnyMethod = AsyncMethod> {
+  <F extends M>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Groupable<F, P>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends M>(method: F & Groupable<F, P>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
 export type ThrottleArgs = {
-  concurrency: number
+
+  /**
+   * Calls started in any `per_ms` window.
+   *
+   * @default 100
+   */
   limit: number
+
+  /**
+   * The window's length, in milliseconds.
+   *
+   * @default 1_000
+   */
   per_ms: number
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * How long a call over the limit waits in the queue, in milliseconds, before it throws `OperationThrottledIssue`;
+   * `0` throws at once when the window is full.
+   *
+   * @default 500
+   */
   timeout_ms: number
+}
+
+/**
+ * @description `ThrottleArgs` with `by`: a window and a queue per group.
+ */
+export type ThrottleByArgs<P extends unknown[]> = {
+
+  /**
+   * The group of a call, a window and a queue per value: takes the method's arguments and returns a string.
+   */
+  by: By<P>
+
+  /**
+   * Calls started in any `per_ms` window.
+   *
+   * @default 100
+   */
+  limit?: number
+
+  /**
+   * The window's length, in milliseconds.
+   *
+   * @default 1_000
+   */
+  per_ms?: number
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * How long a call over the limit waits in the queue, in milliseconds, before it throws `OperationThrottledIssue`;
+   * `0` throws at once when the window is full.
+   *
+   * @default 500
+   */
+  timeout_ms?: number
 }
 
 /**
@@ -139,12 +326,70 @@ export type ThrottleArgs = {
  * `limit` per `per_ms` holds across every process; each process must pass the same `limit` and `per_ms` for
  * one key. The `RateStore` is the one set with `TsFoundation.setStore`, read at call time.
  */
-export type SharedThrottleArgs = {
-  concurrency?: number
+export type SharedThrottleArgs<P extends unknown[] = unknown[]> = {
+
+  /**
+   * The group of a call, a window and a queue per value: takes the method's arguments and returns a string.
+   */
+  by?: By<P>
+
+  /**
+   * Calls started in any `per_ms` window.
+   *
+   * @default 100
+   */
   limit?: number
+
+  /**
+   * The window's length, in milliseconds.
+   *
+   * @default 1_000
+   */
   per_ms?: number
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * The `RateStore` key counting starts across every process; with `by`, `{ name: shared, id: <group> }`.
+   */
   shared: string
+
+  /**
+   * How long a call over the limit waits in the queue, in milliseconds, before it throws `OperationThrottledIssue`;
+   * `0` throws at once when the window is full.
+   *
+   * @default 500
+   */
+  timeout_ms?: number
+}
+
+/**
+ * @description `Method.Concurrency` args.
+ */
+export type ConcurrencyArgs<P extends unknown[] = unknown[]> = {
+
+  /**
+   * The group of a call, `limit` slots per value: takes the method's arguments and returns a string.
+   */
+  by?: By<P>
+
+  /**
+   * Calls running at once.
+   */
+  limit: number
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * How long a call waits for a slot, in milliseconds, before it throws `OperationThrottledIssue`; `0` throws at
+   * once when no slot is free. Unlimited when left out.
+   */
   timeout_ms?: number
 }
 
@@ -243,24 +488,91 @@ export type Cacheable<F extends AsyncMethod, T> = [Awaited<ReturnType<F>>] exten
 
 /**
  * @description `Instance` or `HashTable` with `shared`: async methods, whose result `shared.decode` and
- * `shared.encode` work on.
+ * `shared.encode` work on, and whose arguments `HashTable`'s `by` takes.
  */
-export interface SharedCacheDecorator<T> {
+export interface SharedCacheDecorator<T, P extends unknown[] = unknown[]> {
   <F extends AsyncMethod>(
     target: object,
     key: string | symbol,
-    descriptor: TypedPropertyDescriptor<F> & Cacheable<F, T>,
+    descriptor: TypedPropertyDescriptor<F> & Cacheable<F, T> & Groupable<F, P>,
   ): TypedPropertyDescriptor<F>
-  <This, F extends AsyncMethod>(method: F & Cacheable<F, T>, context: ClassMethodDecoratorContext<This, F>): F
+  <This, F extends AsyncMethod>(
+    method: F & Cacheable<F, T> & Groupable<F, P>,
+    context: ClassMethodDecoratorContext<This, F>,
+  ): F
 }
 
 /**
  * @description The function form of `SharedCacheDecorator`.
  */
-export type SharedCacheFnDecorator<T> = <F extends AsyncMethod>(fn: F & Cacheable<F, T>) => F
+export type SharedCacheFnDecorator<T, P extends unknown[] = unknown[]> = <F extends AsyncMethod>(
+  fn: F & Cacheable<F, T> & Groupable<F, P>,
+) => F
 
 export type HashTableArgs = {
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * How long a result stays cached, in milliseconds.
+   *
+   * @default Infinity
+   */
+  ttl_ms: number
+}
+
+/**
+ * @description `HashTableArgs` with `by`: an entry per group instead of per arguments.
+ */
+export type HashTableByArgs<P extends unknown[]> = {
+
+  /**
+   * The entry of a call, named by its value instead of the arguments' key: takes the method's arguments and returns
+   * a string.
+   */
+  by: By<P>
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * How long a result stays cached, in milliseconds.
+   *
+   * @default Infinity
+   */
+  ttl_ms?: number
+}
+
+/**
+ * @description Shared mode of `HashTable`: `SharedCacheArgs` with `by`, results under
+ * `{ name: shared, id: <group> }`.
+ */
+export type SharedHashTableArgs<T = any, P extends unknown[] = unknown[]> = {
+
+  /**
+   * The entry of a call, named by its value instead of the arguments' key: takes the method's arguments and returns
+   * a string.
+   */
+  by?: By<P>
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * The `CacheStore` key of the results, alone or with the `decode` and `encode` a result goes through.
+   */
+  shared: SharedCacheKey<T>
+
+  /**
+   * How long a result stays in the store, in milliseconds.
+   */
   ttl_ms: number
 }
 
@@ -284,9 +596,29 @@ export interface OnceDecorator {
 }
 
 export type BulkArgs<T> = {
+
+  /**
+   * Entries in a batch: a batch reaching it is sent at once.
+   *
+   * @default 100
+   */
   amount: number
-  group_by: (entry: T) => string
+
+  /**
+   * The group of an entry, batches of its own per value: takes one entry and returns a string.
+   */
+  by: (entry: T) => string
+
+  /**
+   * How long a batch waits after its first entry before it is sent, in milliseconds.
+   *
+   * @default 1_000
+   */
   per_ms: number
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 
@@ -296,11 +628,42 @@ export type BulkArgs<T> = {
  * `ttl_ms` (30 s by default) while it is sent.
  */
 export type SharedBulkArgs<T> = {
+
+  /**
+   * Entries a send claims, and pushes of a process that start a send at once.
+   *
+   * @default 100
+   */
   amount?: number
-  group_by?: (entry: T) => string
+
+  /**
+   * The group of an entry, kept with it in the store and sent in batches of its own per value: takes one entry and
+   * returns a string.
+   */
+  by?: (entry: T) => string
+
+  /**
+   * How long a process waits after its first push since its last send before it sends, in milliseconds.
+   *
+   * @default 1_000
+   */
   per_ms?: number
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * The `QueueStore` key the entries go to.
+   */
   shared: string
+
+  /**
+   * How long a send holds the entries it claimed, in milliseconds; extended while the method runs.
+   *
+   * @default 30_000
+   */
   ttl_ms?: number
 }
 
@@ -504,9 +867,11 @@ export type FnDecorator<M extends (...args: any[]) => unknown> = <F extends M>(f
 
 /**
  * @description `Fn.Single()` without `error: true`: the function's promise must be able to resolve to
- * `undefined`.
+ * `undefined`, and `by` must take the function's arguments.
  */
-export type SingleFnDecorator = <F extends AsyncMethod>(fn: F & Skippable<F>) => F
+export type SingleFnDecorator<P extends unknown[] = unknown[]> = <F extends AsyncMethod>(
+  fn: F & Groupable<F, P> & Skippable<F>,
+) => F
 
 /**
  * @description `Fn.Once()`: the function must return `void` or `Promise<void>`.
@@ -517,6 +882,13 @@ export type OnceFnDecorator = <F extends AnyMethod>(fn: F & VoidResult<F>) => F
  * @description `Fn.Bulk()`: the function takes the entries array and returns `Promise<void>`.
  */
 export type BulkFnDecorator<T> = <F extends BulkMethod<T>>(fn: F & VoidResult<F>) => F
+
+/**
+ * @description A `Fn` wrapper taking `by`: a function of the kind `M` (async by default) whose arguments `by` takes.
+ */
+export type GroupedFnDecorator<P extends unknown[], M extends AnyMethod = AsyncMethod> = <F extends M>(
+  fn: F & Groupable<F, P>,
+) => F
 
 /**
  * @description `Fn.Trace()`: `attributes` takes the function's arguments.

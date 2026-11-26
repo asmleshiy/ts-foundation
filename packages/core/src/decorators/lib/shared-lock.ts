@@ -18,6 +18,7 @@ export type StoreFailureArgs = {
 
 export type LeaseArgs = {
   decorator: string
+  id?: string
   method: string
   shared: string
   store: LockStore
@@ -89,14 +90,24 @@ export const toStoreFailure = ({ cause, decorator, method, shared }: StoreFailur
 })
 
 /**
- * @description Acquires the lock `{ name: shared }` for `ttl_ms` and renews it every `ttl_ms / 3` until
- * released; `undefined` when another holder has it. A store error on acquire throws `StoreFailure`. Renewal
- * stops when `extend` returns `false`, or when it keeps failing until `ttl_ms` has passed since the last
- * renewal: the lease is lost. A release error is ignored; the lease then expires on its own.
+ * @description Acquires the lock `{ name: shared }`, `{ name: shared, id }` with an `id`, for `ttl_ms` and renews
+ * it every `ttl_ms / 3` until released; `undefined` when another holder has it. A store error on acquire throws
+ * `StoreFailure`. Renewal stops when `extend` returns `false`, or when it keeps failing until `ttl_ms` has passed
+ * since the last renewal: the lease is lost. A release error is ignored; the lease then expires on its own.
  */
 export const acquireLease = async (args: LeaseArgs): Promise<Lease | undefined> => {
-  const { shared, store, ttl_ms } = args
-  const key: StoreKey = { name: shared }
+  const {
+    id,
+    shared,
+    store,
+    ttl_ms,
+  } = args
+  const key: StoreKey = id === undefined
+    ? { name: shared }
+    : {
+      id,
+      name: shared,
+    }
 
   let token: string | undefined
 

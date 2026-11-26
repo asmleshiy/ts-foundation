@@ -8,6 +8,7 @@ import {
   trackRun,
   withoutSignal,
 } from './abort'
+import { checkBy, groupOf } from './by'
 import {
   answerOf,
   Entry,
@@ -24,28 +25,39 @@ import { keyOf } from './key'
 import {
   AnyMethod,
   FnDecorator,
+  GroupedDecorator,
+  GroupedFnDecorator,
   HashTableArgs,
+  HashTableByArgs,
   NotShared,
-  SharedCacheArgs,
   SharedCacheDecorator,
   SharedCacheFnDecorator,
+  SharedHashTableArgs,
   TypedMethodDecorator,
 } from './method.types'
 import { isShared, sharedCache } from './shared-cache'
 import { recordEvent } from './telemetry'
 
-const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap => {
-  if (isShared('Method.HashTable', args)) {
+const DECORATOR = 'Method.HashTable'
+
+type HashTableOptions = Checkbox<HashTableArgs> | HashTableByArgs<unknown[]> | SharedHashTableArgs
+
+const buildHashTable = (args?: HashTableOptions): Wrap => {
+  const { by } = (args || {}) as Partial<HashTableByArgs<unknown[]>>
+
+  checkBy(DECORATOR, by)
+
+  if (isShared(DECORATOR, args)) {
     const shared = args
 
     return (method, scope) => {
-      const resolve = sharedCache('Method.HashTable', shared, method, scope)
+      const resolve = sharedCache(DECORATOR, shared, method, scope)
 
       return call => {
         let id: string
 
         try {
-          id = keyOf(withoutSignal(call.params), 'shared')
+          id = by ? groupOf(DECORATOR, by, call.params) as string : keyOf(withoutSignal(call.params), 'shared')
         }
         catch (error) {
           return Promise.reject(error)
@@ -62,7 +74,7 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
   const { ttl_ms } = args || {}
   const ttl = ttlOf(ttl_ms)
 
-  const foundationScope = scopeOf('Method.HashTable', args?.scope)
+  const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   const sweep = (cache: Map<string, Entry>): void => {
     if (ttl === Infinity) return
@@ -93,14 +105,14 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
 
       if (aborted) return aborted
 
-      const key = keyOf(withoutSignal(call.params))
+      const key = by ? groupOf(DECORATOR, by, call.params) as string : keyOf(withoutSignal(call.params))
       const cache = cacheOf(scope.ownerOf(call.self))
       const cached = cache.get(key)
 
       const answer = cached && isFresh(cached, ttl) ? answerOf(cached) : 'miss'
 
       recordEvent(foundationScope, {
-        decorator: 'Method.HashTable',
+        decorator: DECORATOR,
         function: scope.functionOf(call.self),
         name: 'cache',
         result: answer,
@@ -133,10 +145,16 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
  * throw is not cached. With `ttl_ms`, a result expires `ttl_ms` after it was cached, and each cache miss
  * drops the expired results. A circular argument throws `TypeFailure`.
  *
- * With `shared`, results go to a `CacheStore` instead, under `{ name: shared, id: <arguments' key> }`, for
- * `ttl_ms`: every instance in every process reads them. Only async methods; `ttl_ms` is required. An argument
- * that matches by identity (a class instance, a `Map`, a function, a symbol) has no meaning in another
- * process, so the call rejects with `TypeFailure`. Otherwise as `Method.Instance({ shared })`: one promise
+ * `by` names a call's entry instead of the arguments' key: it takes the method's arguments as the caller passed
+ * them and returns a string, so a caller knowing the value can name the entry; a value that is not a string throws
+ * `TypeFailure`, and a `by` that throws fails the call with its error. Calls with one value share one entry,
+ * whatever their other arguments.
+ *
+ * With `shared`, results go to a `CacheStore` instead, under `{ name: shared, id: <arguments' key> }`, or
+ * `<by's value>` with `by`, for `ttl_ms`: every instance in every process reads them. Only async methods; `ttl_ms`
+ * is required. Without `by`, an argument that matches by identity (a class instance, a `Map`, a function, a symbol)
+ * has no meaning in another process, so the call rejects with `TypeFailure`; with `by`, only its value reaches the
+ * store, so any argument is accepted. Otherwise as `Method.Instance({ shared })`: one promise
  * per arguments in a process, results as the store gives them back (JSON), a failing store counts as a miss
  * or a skipped write, and no store registered rejects with `TypeFailure`.
  *
@@ -149,17 +167,21 @@ const buildHashTable = (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Wrap 
  *   async find (id: string): Promise<Account> { … }
  *
  *   @Method.HashTable({
+ *     by: (account: Account) => account.id,
  *     shared: 'accounts.profile',
  *     ttl_ms: 300_000,
  *   })
- *   async profile (id: string): Promise<Profile> { … }
+ *   async profile (account: Account): Promise<Profile> { … }
  *
  * }
  * ```
  */
 export function HashTable (args?: Checkbox<HashTableArgs> & NotShared): TypedMethodDecorator<AnyMethod>
-export function HashTable<T = any> (args: SharedCacheArgs<T>): SharedCacheDecorator<T>
-export function HashTable (args?: Checkbox<HashTableArgs> | SharedCacheArgs): TypedMethodDecorator<AnyMethod> {
+export function HashTable<P extends unknown[]> (args: HashTableByArgs<P> & NotShared): GroupedDecorator<P, AnyMethod>
+export function HashTable<T = any, P extends unknown[] = unknown[]> (
+  args: SharedHashTableArgs<T, P>,
+): SharedCacheDecorator<T, P>
+export function HashTable (args?: HashTableOptions): TypedMethodDecorator<AnyMethod> {
   return decorate(buildHashTable(args))
 }
 
@@ -168,7 +190,12 @@ export function HashTable (args?: Checkbox<HashTableArgs> | SharedCacheArgs): Ty
  * type that owns its state.
  */
 export function HashTableFn (args?: Checkbox<HashTableArgs> & NotShared): FnDecorator<AnyMethod>
-export function HashTableFn<T = any> (args: SharedCacheArgs<T>): SharedCacheFnDecorator<T>
-export function HashTableFn (args?: Checkbox<HashTableArgs> | SharedCacheArgs): FnDecorator<AnyMethod> {
+export function HashTableFn<P extends unknown[]> (
+  args: HashTableByArgs<P> & NotShared,
+): GroupedFnDecorator<P, AnyMethod>
+export function HashTableFn<T = any, P extends unknown[] = unknown[]> (
+  args: SharedHashTableArgs<T, P>,
+): SharedCacheFnDecorator<T, P>
+export function HashTableFn (args?: HashTableOptions): FnDecorator<AnyMethod> {
   return decorateFn(buildHashTable(args))
 }

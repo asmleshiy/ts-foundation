@@ -3,6 +3,7 @@ import { scopeOf } from '../../lifecycle/lib/scope'
 import { Checkbox } from '../../types'
 
 import { checkSignal } from './abort'
+import { checkBy, groupOf } from './by'
 import {
   decorate,
   decorateFn,
@@ -29,9 +30,13 @@ type Batch = {
   unregister: () => void
 }
 
+const DECORATOR = 'Method.Bulk'
+
 const ALL_ENTRIES: unique symbol = Symbol('all-entries')
 
 const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>): Wrap => {
+  checkBy(DECORATOR, args?.by)
+
   if (isSharedBulk<T>(args)) {
     const shared = args
 
@@ -40,10 +45,10 @@ const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>)
 
   const {
     amount = 100,
-    group_by,
+    by,
     per_ms = 1_000,
   } = args || {}
-  const foundationScope = scopeOf('Method.Bulk', args?.scope)
+  const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   const size = Math.max(1, amount)
 
@@ -120,7 +125,7 @@ const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>)
       const touched = new Set<Batch>()
 
       entries.forEach(entry => {
-        const key = group_by ? group_by(entry) : ALL_ENTRIES
+        const key = groupOf(DECORATOR, by, [entry]) ?? ALL_ENTRIES
         const batch = batches.get(key) ?? open(call.self, owner, batches, key)
 
         batch.entries.push(entry)
@@ -136,8 +141,9 @@ const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>)
 
 /**
  * @description Collects the entries of every call into batches and calls the method once per batch: when a
- * batch reaches `amount` entries, or `per_ms` after its first entry. With `group_by`, each key gets its own
- * batches; without it, all entries share one. State is per instance (per class for a static method). A call
+ * batch reaches `amount` entries, or `per_ms` after its first entry. With `by`, each group gets its own
+ * batches; without it, all entries share one. `by` takes one entry and returns a string, else the call throws
+ * `TypeFailure`. State is per instance (per class for a static method). A call
  * resolves once every batch holding its entries is sent, and rejects with the error of a batch that failed.
  * `TsFoundation.dispose()` (or `dispose(instance)`) sends the open batches at once; entries still buffered when
  * the process exits without it are lost.
@@ -162,7 +168,7 @@ const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>)
  *
  *   @Method.Bulk<Event>({
  *     amount: 100,
- *     group_by: event => event.app_id,
+ *     by: event => event.app_id,
  *     per_ms: 1_000,
  *   })
  *   async send (events: Event[]): Promise<void> { … }

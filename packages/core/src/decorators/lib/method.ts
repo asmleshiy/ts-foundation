@@ -1,6 +1,7 @@
 import { Args } from './args'
 import { Broadcast, BroadcastListener } from './broadcast'
 import { Bulk } from './bulk'
+import { Concurrency } from './concurrency'
 import { Delay } from './delay'
 import { HashTable } from './hash-table'
 import { Instance } from './instance'
@@ -18,6 +19,7 @@ type MethodDecorators = {
   Broadcast: typeof Broadcast
   BroadcastListener: typeof BroadcastListener
   Bulk: typeof Bulk
+  Concurrency: typeof Concurrency
   Delay: typeof Delay
   HashTable: typeof HashTable
   Instance: typeof Instance
@@ -37,7 +39,7 @@ type MethodDecorators = {
  *
  * A call is canceled by an `AbortSignal` among its arguments, bare or as `{ signal }`: once it aborts, the call
  * rejects with `OperationCanceledIssue` (the signal's `reason` as `cause`) instead of waiting in a `Throttle`
- * queue, a `Delay`, a `Retry` backoff or a run shared with other callers (`Instance`, `HashTable`, `Once`), and a
+ * or `Concurrency` queue, a `Delay`, a `Retry` backoff or a run shared with other callers (`Instance`, `HashTable`, `Once`), and a
  * signal aborted before the call rejects without running the method. The method still receives its arguments,
  * signal included. A shared run gets a signal of its own, aborted only once every caller waiting on it has
  * aborted, and a `Timeout` one that also aborts at its deadline; either takes the caller's place in the
@@ -53,6 +55,7 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Broadcast,
   BroadcastListener,
   Bulk,
+  Concurrency,
   Delay,
   HashTable,
   Instance,

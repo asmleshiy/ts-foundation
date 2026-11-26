@@ -31,7 +31,7 @@ const isDue = ({ owner, scope }: Registration, target: object | undefined): bool
  *   }))
  *
  * process.once('SIGTERM', async () => {
- *   await TsFoundation.dispose() // sends buffered Bulk batches, settles queued Throttle calls
+ *   await TsFoundation.dispose() // sends buffered Bulk batches, settles queued Throttle and Concurrency calls
  *   process.exit(0)
  * })
  * ```

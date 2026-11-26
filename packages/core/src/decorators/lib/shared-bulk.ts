@@ -5,6 +5,7 @@ import { QueueEntry, QueueStore, StoreKey } from '../../stores'
 import { decodeValue, encodeValue } from '../../stores/lib/codec'
 
 import { checkSignal } from './abort'
+import { groupOf } from './by'
 import { Invoke, Scope } from './decorate'
 import { SharedBulkArgs } from './method.types'
 import {
@@ -133,7 +134,7 @@ const groupsOf = (claimed: QueueEntry[]): unknown[][] => {
 export const sharedBulk = <T> (args: SharedBulkArgs<T>, method: Invoke, scope: Scope): Invoke => {
   const {
     amount = 100,
-    group_by,
+    by,
     per_ms = 1_000,
     shared,
     ttl_ms = DEFAULT_LEASE_MS,
@@ -294,7 +295,7 @@ export const sharedBulk = <T> (args: SharedBulkArgs<T>, method: Invoke, scope: S
     const values = entries
       .map(entry => encodeValue({
         entry,
-        group: group_by?.(entry),
+        group: groupOf(DECORATOR, by, [entry]),
       }))
       .filter((value): value is string => value !== undefined)
 

@@ -2,6 +2,7 @@ import { ArgsFn } from './args'
 import { BroadcastFn, BroadcastListenerFn } from './broadcast'
 import { BulkFn } from './bulk'
 import { compose } from './compose'
+import { ConcurrencyFn } from './concurrency'
 import { DelayFn } from './delay'
 import { HashTableFn } from './hash-table'
 import { InstanceFn } from './instance'
@@ -20,6 +21,7 @@ type FnDecorators = {
   BroadcastListener: typeof BroadcastListenerFn
   Bulk: typeof BulkFn
   compose: typeof compose
+  Concurrency: typeof ConcurrencyFn
   Delay: typeof DelayFn
   HashTable: typeof HashTableFn
   Instance: typeof InstanceFn
@@ -68,6 +70,7 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   BroadcastListener: BroadcastListenerFn,
   Bulk: BulkFn,
   compose,
+  Concurrency: ConcurrencyFn,
   Delay: DelayFn,
   HashTable: HashTableFn,
   Instance: InstanceFn,

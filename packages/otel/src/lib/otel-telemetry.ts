@@ -54,6 +54,7 @@ type Start = {
 type Instruments = {
   batch_size: Histogram
   cache_requests: Counter
+  concurrency_wait: Histogram
   interval_runs: Counter
   lock_skipped: Counter
   lock_wait: Histogram
@@ -73,6 +74,10 @@ const instrumentsOf = (meter: Meter): Instruments => ({
   cache_requests: meter.createCounter('ts_foundation.cache.requests', {
     description: 'Calls Instance and HashTable answered, by result',
     unit: '{request}',
+  }),
+  concurrency_wait: meter.createHistogram('ts_foundation.concurrency.wait.duration', {
+    description: 'Time a Concurrency call waited for a slot',
+    unit: 's',
   }),
   interval_runs: meter.createCounter('ts_foundation.interval.runs', {
     description: 'Runs Interval made, by result',
@@ -103,7 +108,7 @@ const instrumentsOf = (meter: Meter): Instruments => ({
     unit: 's',
   }),
   throttle_wait: meter.createHistogram('ts_foundation.throttle.wait.duration', {
-    description: 'Time a Throttle call waited to start',
+    description: 'Time a Throttle call waited for its rate',
     unit: 's',
   }),
   timeouts: meter.createCounter('ts_foundation.timeouts', {
@@ -195,6 +200,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
 
   const measure = (event: TelemetryEvent, attributes: Attributes): Attributes => {
     switch (event.name) {
+      case 'admitted':
+        instruments.concurrency_wait.record(secondsOf(event.wait_ms), attributes)
+
+        return { 'ts_foundation.wait.duration': secondsOf(event.wait_ms) }
       case 'broadcast.published':
         instruments.published.add(1, attributes)
 
