@@ -32,6 +32,7 @@ describe(AppModule, () => {
 
   beforeAll(async () => {
     Logger.overrideLogger(false)
+    vi.stubEnv('AUTH_CLIENT_URL', 'http://localhost:3001')
     vi.stubEnv('PROJECT_NAME', 'some-project')
     vi.stubEnv('PROJECT_ENV', 'dev')
     vi.stubEnv('PROJECT_PORT', '0')

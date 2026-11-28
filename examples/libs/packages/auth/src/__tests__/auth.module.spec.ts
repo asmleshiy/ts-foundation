@@ -119,7 +119,7 @@ const callers = new Map<string, AuthCaller>()
   exports: [API_KEY_VERIFY_SERVICE],
   providers: [{
     provide: API_KEY_VERIFY_SERVICE,
-    useValue: { verify: async key => callers.get(key) } satisfies ApiKeyVerifyService,
+    useValue: { verify: async ({ key }) => callers.get(key) } satisfies ApiKeyVerifyService,
   }],
 })
 class VerifyServiceModule {}
