@@ -126,7 +126,7 @@ describe('Project stores', () => {
       await vi.waitFor(() => {
         expect(handler).toHaveBeenCalledExactlyOnceWith(message)
       })
-      await expect(stores.cache?.get({ key: { name: channel } })).resolves.toBeUndefined()
+      await expect(stores.cache?.get({ key: { name: channel } })).resolves.toEqual({ generation: '0' })
       await unsubscribe?.()
     })
 

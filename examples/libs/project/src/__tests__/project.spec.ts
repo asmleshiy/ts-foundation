@@ -119,14 +119,14 @@ type Served = {
 class ListeningProbe {
 
   @Bootstrap.OnCreate()
-  onCreated ({ app }: BootstrapHookArgs): void {
+  onCreated ({ app }: BootstrapHookArgs<INestApplication>): void {
     const server: Served = app.getHttpServer()
 
     created(server.listening)
   }
 
   @Bootstrap.OnRunning()
-  onRunning ({ app }: BootstrapHookArgs): void {
+  onRunning ({ app }: BootstrapHookArgs<INestApplication>): void {
     const server: Served = app.getHttpServer()
 
     running(server.listening)
