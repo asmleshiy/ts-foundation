@@ -11,7 +11,14 @@ import {
   API_KEY_VERIFY_SERVICE,
 } from '../const/api-key.const'
 import type { ApiKeyVerifyService } from '../interfaces/api-key.interfaces'
-import type { ApiKeyVerifyArgs } from '../types/api-key.types'
+
+/**
+ * @description A request's key, missing when it sent no `x-api-key` header.
+ */
+type CheckArgs = {
+  ip: string
+  key?: string
+}
 
 /**
  * @description Proves who calls by the `x-api-key` header. The client IP is Fastify's `request.ip`, which follows
@@ -40,16 +47,16 @@ export class ApiKeyStrategyProvider implements AuthStrategy {
    * `OperationThrottledIssue` (429).
    */
   @Method.Throttle({
-    by: ({ ip }: ApiKeyVerifyArgs) => ip,
+    by: ({ ip }: CheckArgs) => ip,
     limit: 60,
     per_ms: 60_000,
     shared: API_KEY_RATE_SHARED,
     timeout_ms: 0,
   })
-  private async verify ({ key }: ApiKeyVerifyArgs): Promise<AuthCaller | never> {
+  private async verify ({ ip, key }: CheckArgs): Promise<AuthCaller | never> {
     if (!key) throw new Http401ApiKeyFailure({ message: `The ${ API_KEY_HEADER } header is missing` })
 
-    const caller = await this.verifyService.verify(key)
+    const caller = await this.verifyService.verify({ ip, key })
 
     if (!caller) throw new Http401ApiKeyFailure({ message: 'The API key is unknown or revoked' })
 

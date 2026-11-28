@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common'
 import type { AuthCaller } from '@packages/auth'
 import { AuthRole, isRoleAbove } from '@packages/auth'
-import type { ApiKeyVerifyService } from '@packages/auth/api-key'
+import type { ApiKeyVerifyArgs, ApiKeyVerifyService } from '@packages/auth/api-key'
+import { apiKeyHashOf } from '@packages/auth/api-key'
 import { Method } from '@ts-foundation/core/decorators'
 import { Http403PermissionFailure, NotFoundFailure } from '@ts-foundation/core/exceptions'
 import { Resolve } from '@ts-foundation/core/operators'
@@ -21,7 +22,7 @@ import type {
   ApiKeyLookup,
   ApiKeyRevokeArgs,
 } from '../types/api-keys.types'
-import { apiKeyHashOf, newApiKeySecret } from '../utils/api-key-secret'
+import { newApiKeySecret } from '../utils/api-key-secret'
 
 const apiKeyOf = (row: ApiKeyRow): ApiKeyResponseDto => Object.assign(new ApiKeyResponseDto(), {
   created_at: row.created_at,
@@ -112,10 +113,11 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
   }
 
   /**
-   * @description The caller of a secret, `undefined` for an unknown or revoked key; a known key's use is noted for
-   * `last_used_at` without waiting for it, a lost use not being worth a failed request.
+   * @description The caller of a secret, `undefined` for an unknown or revoked key, the client IP left unused: this is
+   * the app holding the keys. A known key's use is noted for `last_used_at` without waiting for it, a lost use not
+   * being worth a failed request.
    */
-  async verify (key: string): Promise<AuthCaller | undefined> {
+  async verify ({ key }: ApiKeyVerifyArgs): Promise<AuthCaller | undefined> {
     const { caller } = await this.findCaller(apiKeyHashOf(key))
 
     if (caller) {

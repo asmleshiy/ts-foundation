@@ -1,5 +1,6 @@
 | Variable             | Type                           | Required | Default  | Description                                                          | Read by                  |
 |----------------------|--------------------------------|----------|----------|----------------------------------------------------------------------|--------------------------|
+| AUTH_CLIENT_URL      | string (uri)                   | yes      |          | The auth app, which verifies the API keys this app is called with    | AuthClientEnvConfig.url  |
 | DATABASE_CONFIG_JSON | json, secret                   | yes      |          | The app's PostgreSQL database and the size of its pool, as JSON      | DatabaseEnvConfig.config |
 | DEBUG_LOG_LEVEL      | debug \| info \| warn \| error | no       | `info`   | The lowest level written, info when left out                         | DebugEnvConfig.level     |
 | PROJECT_ENV          | local \| dev \| prod           | yes      |          | The environment the process runs in                                  | ProjectEnvConfig.env     |
@@ -11,6 +12,7 @@
 ## Example
 
 ```dotenv
+AUTH_CLIENT_URL=http://localhost:3001
 DATABASE_CONFIG_JSON='{"pool_max":10,"url":"postgres://user:password@localhost:5432/app"}'
 # DEBUG_LOG_LEVEL=info
 PROJECT_ENV=local
