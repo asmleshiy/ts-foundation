@@ -329,6 +329,19 @@ const buildThrottle = (args?: ThrottleOptions): Wrap => {
       track(group)
     }
 
+    /**
+     * @description A call that never waits, in shared mode: it asks the store itself instead of queueing behind a call
+     * whose answer is pending, so concurrent calls under the limit all start; over it, `OperationThrottledIssue`.
+     */
+    const admitAtOnce = async (group: Group): Promise<void | never> => {
+      try {
+        if (await group.gate.admit() > 0) throw new OperationThrottledIssue()
+      }
+      finally {
+        forget(group)
+      }
+    }
+
     const acquire = (group: Group, signal: AbortSignal | undefined): Promise<void> => new Promise((resolve, reject) => {
       if (timeout_ms <= 0 && group.queue.length) {
         reject(new OperationThrottledIssue())
@@ -379,6 +392,9 @@ const buildThrottle = (args?: ThrottleOptions): Wrap => {
       if (!shared && !group.queue.length && group.wait_timer === undefined && group.gate.admit() === 0) {
         forget(group)
       }
+      else if (shared && timeout_ms <= 0) {
+        await admitAtOnce(group)
+      }
       else {
         await acquire(group, signal)
       }
@@ -410,7 +426,8 @@ const buildThrottle = (args?: ThrottleOptions): Wrap => {
  * With `shared`, starts are counted in the `RateStore` key `{ name: shared }`, `{ name: shared, id: <group> }`
  * with `by`, so `limit` per `per_ms` holds across every instance in every process; each user of a key must pass
  * the same `limit` and `per_ms`. The queues stay per process: only the call at the head of a queue asks the store,
- * and a denied call waits the `retry_in_ms` the store returns. A failing store rejects that call with
+ * and a denied call waits the `retry_in_ms` the store returns; with `timeout_ms: 0` no call waits, so each asks the
+ * store itself and concurrent calls under the limit all start. A failing store rejects that call with
  * `StoreFailure` and the method does not run; no store set with `TsFoundation.setStore` rejects with
  * `TypeFailure`.
  *

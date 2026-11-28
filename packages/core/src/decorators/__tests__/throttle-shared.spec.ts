@@ -296,6 +296,21 @@ describe('Method.Throttle({ shared })', () => {
 
     })
 
+    describe('when calls of one process arrive at once with timeout_ms: 0', () => {
+
+      it('should start every call under the limit and throw over it', async () => {
+        // Given:
+        const pod = podOf()
+
+        // When:
+        const results = await Promise.allSettled([pod.noWait('a'), pod.noWait('b'), pod.noWait('c')])
+
+        // Then: none waits behind a take in flight
+        expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled', 'rejected'])
+      })
+
+    })
+
     describe('when a granted call timed out while its take was in flight', () => {
 
       it('should give the start to the next queued call', async () => {
