@@ -582,6 +582,14 @@ describe('Project responses', () => {
           expect(pinoError).not.toHaveBeenCalled()
         })
 
+        it('should log a client error without its stack', async () => {
+          // When:
+          await request(url).get('/fail/failure')
+
+          // Then:
+          expect(pinoDebug).toHaveBeenCalledWith(expect.not.objectContaining({ stack: expect.any(String) }))
+        })
+
       })
 
       describe('when a route throws an issue without a status', () => {

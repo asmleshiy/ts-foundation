@@ -126,8 +126,9 @@ const publicErrorOf = ({ error, http_status }: ExceptionReport): ApiError => {
  * `http_status` (500 when they carry none), the generic failures meaning the client's request with the status of
  * `HTTP_STATUS_RULES` instead (a `NotFoundFailure` answers 404, its code `2.4` kept); Nest's `HttpException`s,
  * Fastify's body errors among them (a bad body, an unsupported content type), with the `3.<status>` code of their
- * status; anything else as 500. A server error is logged with its stack, a client error at `debug`. Outside production
- * the answer carries the error as is; in production it leaves out `issues` and gives a server error a generic message.
+ * status; anything else as 500. A server error is logged with its stack, a client error at `debug` without it. Outside
+ * production the answer carries the error as is; in production it leaves out `issues` and gives a server error a
+ * generic message.
  */
 @Catch()
 export class ExceptionsFilter implements ExceptionFilter {
@@ -180,7 +181,7 @@ export class ExceptionsFilter implements ExceptionFilter {
       message,
       method: failure?.method,
       sender: failure?.sender ?? ExceptionsFilter.name,
-      stack: exception instanceof Error ? exception.stack : undefined,
+      stack: http_status >= HttpStatus.InternalServerError && exception instanceof Error ? exception.stack : undefined,
     }
 
     if (http_status >= HttpStatus.InternalServerError) {

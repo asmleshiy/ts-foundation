@@ -299,6 +299,19 @@ describe('Project.bootstrap', () => {
         expect(response.headers['x-content-type-options']).toBe('nosniff')
       })
 
+      it('should answer /favicon.ico with 204, so a browser\'s request is no 404', async () => {
+        // Given:
+        stubProject(0)
+        sut = await Project.bootstrap({ module: PingModule })
+
+        // When:
+        const response = await request(await sut.getUrl()).get('/favicon.ico')
+
+        // Then:
+        expect(response.status).toBe(204)
+        expect(response.text).toBe('')
+      })
+
       it('should route by the version header', async () => {
         // Given:
         stubProject(0)
