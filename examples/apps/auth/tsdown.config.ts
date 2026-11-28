@@ -7,7 +7,10 @@ import { defineConfig } from 'tsdown'
 const config = defineConfig({
   deps: { alwaysBundle: [/^@examples\//, /^@packages\//, /^@ts-foundation\//] },
   dts: false,
-  entry: { main: 'src/main.ts' },
+  entry: {
+    main: 'src/main.ts',
+    'main.cli': 'src/main.cli.ts',
+  },
   fixedExtension: false,
   format: ['esm'],
   platform: 'node',

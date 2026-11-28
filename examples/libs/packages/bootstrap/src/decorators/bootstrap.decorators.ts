@@ -1,9 +1,12 @@
 import { SetMetadata } from '@nestjs/common'
 
 import { ON_CREATE, ON_RUNNING } from '../const/bootstrap.const'
-import type { BootstrapHook, BootstrapHookOptions } from '../types/bootstrap.types'
+import type { BootstrapHookArgs, BootstrapHookOptions } from '../types/bootstrap.types'
 
-type HookDecorator = <T extends BootstrapHook>(
+/**
+ * @description A hook takes the args of any app: the CLI's context, or the served app for a hook needing HTTP.
+ */
+type HookDecorator = <T extends (args: BootstrapHookArgs<never>) => Promise<void> | void>(
   target: object,
   method: string | symbol,
   descriptor: TypedPropertyDescriptor<T>,

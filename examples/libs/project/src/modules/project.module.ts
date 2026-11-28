@@ -21,6 +21,7 @@ import { ProjectStoresProvider } from '../providers/project-stores.provider'
 import { ProjectProvider } from '../providers/project.provider'
 import type { ProjectBootstrapArgs } from '../types/project.types'
 import { apiEnvelopeOf } from '../utils/api-envelope'
+import { toDatabaseFailure } from '../utils/database-failure'
 
 /**
  * @description Disposes the library's state on shutdown, before any module closes its connections in
@@ -36,7 +37,7 @@ export class ProjectModule implements BeforeApplicationShutdown {
       imports: [
         ConfModule.forRoot({ configs: [projectConfig] }),
         BootstrapModule.forRoot(),
-        DatabaseModule.forRoot(),
+        DatabaseModule.forRoot({ failure: toDatabaseFailure }),
         DebugModule.forRoot(),
         DocsModule.forRoot({
           envelope: apiEnvelopeOf,

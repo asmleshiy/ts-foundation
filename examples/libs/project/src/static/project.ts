@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common'
+import { INestApplication, INestApplicationContext } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import { BOOTSTRAP_MANAGER, BootstrapManager } from '@packages/bootstrap'
@@ -12,26 +12,31 @@ import { DEBUG_SERVICE, DebugService } from '@packages/debug'
 import { Config } from '@ts-foundation/config'
 import { ValidationFailure } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
+import { CommandFactory } from 'nest-commander'
 
 import {
   PROJECT_CONFIG,
   PROJECT_FASTIFY_OPTIONS,
   PROJECT_HOST,
 } from '../const/project.const'
+import { ProjectCliModule } from '../modules/project-cli.module'
 import { ProjectModule } from '../modules/project.module'
 import type { ProjectBootstrapArgs, ProjectConfig } from '../types/project.types'
 import { configReportOf } from '../utils/config-report'
 import { foundationLoggerOf } from '../utils/foundation-logger'
 
-/**
- * @description Builds `ProjectModule` before checking the configs, so `ConfModule` has loaded `.env` into the
- * environment and a process with bad variables stops before Nest starts: it lists them all on stderr and exits with
- * code 1. `return503OnClosing` answers new requests with 503 from Nest's first shutdown step, before modules close
- * their connections. An app whose `Bootstrap.OnCreate` hooks fail is closed before the failure is thrown.
- */
-const bootstrap = async ({ module }: ProjectBootstrapArgs): Promise<INestApplication> => {
-  const project = ProjectModule.forRoot({ module })
+type CreatedApp<T extends INestApplicationContext> = {
+  app: T
+  debugService: DebugService
+  manager: BootstrapManager
+  settings: ProjectConfig
+}
 
+/**
+ * @description Checks every registered config once `ConfModule` has loaded `.env` into the environment, so a process
+ * with bad variables stops before Nest starts: it lists them all on stderr and exits with code 1.
+ */
+const checkConfigs = (): void => {
   try {
     Config.check()
   }
@@ -41,15 +46,13 @@ const bootstrap = async ({ module }: ProjectBootstrapArgs): Promise<INestApplica
     process.stderr.write(`${ configReportOf({ issues: e.issues }) }\n`)
     process.exit(1)
   }
+}
 
-  const app = await NestFactory.create<NestFastifyApplication>(
-    project,
-    new FastifyAdapter(PROJECT_FASTIFY_OPTIONS),
-    {
-      bufferLogs: true,
-      return503OnClosing: true,
-    },
-  )
+/**
+ * @description Hands the library's logs to the app's debug service and runs the app's `Bootstrap.OnCreate` hooks; an
+ * app whose hooks fail is closed before the failure is thrown.
+ */
+const created = async <T extends INestApplicationContext> (app: T): Promise<CreatedApp<T> | never> => {
   const debugService = app.get<DebugService>(DEBUG_SERVICE)
 
   TsFoundation.setLogger({ logger: foundationLoggerOf({ service: debugService }) })
@@ -57,7 +60,6 @@ const bootstrap = async ({ module }: ProjectBootstrapArgs): Promise<INestApplica
   const settings = app
     .get<ConfService>(CONF_SERVICE)
     .get<ProjectConfig>(PROJECT_CONFIG)
-  const { env, port, version } = settings
   const manager = app.get<BootstrapManager>(BOOTSTRAP_MANAGER)
 
   try {
@@ -69,6 +71,47 @@ const bootstrap = async ({ module }: ProjectBootstrapArgs): Promise<INestApplica
 
     throw e
   }
+
+  return {
+    app,
+    debugService,
+    manager,
+    settings,
+  }
+}
+
+/**
+ * @description Builds `ProjectModule` around the app's module, checks the configs and runs the create hooks.
+ */
+const create = async ({ module }: ProjectBootstrapArgs): Promise<CreatedApp<NestFastifyApplication> | never> => {
+  const project = ProjectModule.forRoot({ module })
+
+  checkConfigs()
+
+  const app = await NestFactory.create<NestFastifyApplication>(
+    project,
+    new FastifyAdapter(PROJECT_FASTIFY_OPTIONS),
+    {
+      bufferLogs: true,
+      return503OnClosing: true,
+    },
+  )
+
+  return created(app)
+}
+
+/**
+ * @description Starts the app: `create`, then it listens. `return503OnClosing` answers new requests with 503 from
+ * Nest's first shutdown step, before modules close their connections.
+ */
+const bootstrap = async ({ module }: ProjectBootstrapArgs): Promise<INestApplication | never> => {
+  const {
+    app,
+    debugService,
+    manager,
+    settings,
+  } = await create({ module })
+  const { env, port, version } = settings
 
   await app.listen(port, PROJECT_HOST)
 
@@ -87,8 +130,33 @@ const bootstrap = async ({ module }: ProjectBootstrapArgs): Promise<INestApplica
   return app
 }
 
-export interface Project {
-  bootstrap: (args: ProjectBootstrapArgs) => Promise<INestApplication>
+/**
+ * @description Runs the app's CLI: `ProjectCliModule` around `module`, which holds the commands, created without the
+ * HTTP server, the configs checked and the create hooks run as for the served app, then the command the arguments
+ * name; the context is closed after, whether the command resolves or throws.
+ */
+const cli = async ({ module }: ProjectBootstrapArgs): Promise<void | never> => {
+  const project = ProjectCliModule.forRoot({ module })
+
+  checkConfigs()
+
+  const context = await CommandFactory.createWithoutRunning(project, { bufferLogs: true })
+  const { app } = await created(context)
+
+  try {
+    await CommandFactory.runApplication(app)
+  }
+  finally {
+    await app.close()
+  }
 }
 
-export const Project: Readonly<Project> = Object.freeze({ bootstrap })
+export interface Project {
+  bootstrap: (args: ProjectBootstrapArgs) => Promise<INestApplication>
+  cli: (args: ProjectBootstrapArgs) => Promise<void>
+}
+
+export const Project: Readonly<Project> = Object.freeze({
+  bootstrap,
+  cli,
+})

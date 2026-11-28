@@ -1,0 +1,22 @@
+{
+  "name": "@packages/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./api-key": "./src/features/api-key/index.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@ts-foundation/core": "workspace:*",
+    "fastify": "^5.12.8"
+  },
+  "devDependencies": {
+    "@nestjs/platform-fastify": "^12.6.0",
+    "@nestjs/testing": "^12.6.0",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2"
+  }
+}

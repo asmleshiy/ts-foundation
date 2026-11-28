@@ -7,6 +7,10 @@ packages:
 linkWorkspacePackages: true
 preferWorkspacePackages: true
 
+# nest-commander pins @golevelup/nestjs-discovery 7.0.3, whose peers stop at Nest 11; 7.1.0 adds Nest 12.
+overrides:
+  nest-commander>@golevelup/nestjs-discovery: 7.1.0
+
 allowBuilds:
   cpu-features: false
   esbuild: false

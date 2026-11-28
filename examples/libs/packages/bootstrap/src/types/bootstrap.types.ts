@@ -1,5 +1,5 @@
 import { AppEnv } from '@examples/core'
-import { INestApplication } from '@nestjs/common'
+import { INestApplicationContext } from '@nestjs/common'
 
 /**
  * @description `namespace` is `<project>-<env>`.
@@ -24,13 +24,17 @@ export type BootstrapSettings = Pick<
   | 'version'
 >
 
-export type BootstrapAppArgs = {
-  app: INestApplication
+/**
+ * @description `app` is the served app (`INestApplication`), or the application context of a CLI; a hook that needs
+ * the HTTP server asks for `BootstrapHookArgs<INestApplication>` and belongs to the served app's modules only.
+ */
+export type BootstrapAppArgs<T extends INestApplicationContext = INestApplicationContext> = {
+  app: T
   settings: BootstrapSettings
 }
 
-export type BootstrapHookArgs = {
-  app: INestApplication
+export type BootstrapHookArgs<T extends INestApplicationContext = INestApplicationContext> = {
+  app: T
   project: BootstrapProject
 }
 

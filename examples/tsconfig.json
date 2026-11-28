@@ -5,6 +5,7 @@
     "isolatedDeclarations": false,
     "paths": {
       "@examples/*": ["./libs/*/src/index.ts"],
+      "@packages/auth/api-key": ["./libs/packages/auth/src/features/api-key/index.ts"],
       "@packages/*": ["./libs/packages/*/src/index.ts"],
       "@ts-foundation/config": ["../packages/config/src/index.ts"],
       "@ts-foundation/core": ["../packages/core/src/index.ts"],

@@ -1,6 +1,7 @@
 export * from './configs/project.config'
 export * from './const/database-failure.const'
 export * from './const/project.const'
+export * from './modules/project-cli.module'
 export * from './modules/project.module'
 export * from './static/project'
 export * from './types/database-failure.types'
