@@ -11,7 +11,10 @@ const ISSUE: JsonSchema = {
   type: 'object',
 }
 
-const API_ERROR: JsonSchema = {
+/**
+ * @description The `error` of `ApiResponse`, as `ExceptionsFilter` writes it: the body of every error answer.
+ */
+export const API_ERROR: JsonSchema = {
   properties: {
     code: {
       description: 'The issue code: `3.<status>` for an HTTP error',

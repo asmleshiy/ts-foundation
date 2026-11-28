@@ -72,8 +72,10 @@ class SomeAccountsQuery {
 @Controller('some')
 class SomeController {
 
-  @Docs.Operation({ summary: 'Create an account' })
-  @Docs.Response({ of: SomeAccount })
+  @Docs.Route({
+    response: SomeAccount,
+    summary: 'Create an account',
+  })
   @Post('accounts')
   create (
     @Body() body: SomeAccountBody,
@@ -81,7 +83,7 @@ class SomeController {
     return body
   }
 
-  @Docs.Response({ of: [SomeAccount] })
+  @Docs.Route({ response: [SomeAccount] })
   @Get('accounts')
   list (
     @Query() query: SomeAccountsQuery,
@@ -89,10 +91,9 @@ class SomeController {
     return query
   }
 
-  @Docs.Response({ of: SomeAccount })
-  @Docs.Response({
-    description: 'No such account',
-    status: 404,
+  @Docs.Route({
+    errors: { 404: 'No such account' },
+    response: SomeAccount,
   })
   @Get('accounts/:id')
   find (
@@ -101,16 +102,20 @@ class SomeController {
     return params
   }
 
-  @Docs.Operation({ body_media_type: 'application/x-www-form-urlencoded' })
-  @Docs.Response({
-    headers: {
-      'content-disposition': {
-        required: true,
+  @Docs.Route({
+    body_media_type: 'application/x-www-form-urlencoded',
+    responses: {
+      201: {
+        headers: {
+          'content-disposition': {
+            required: true,
+            schema: { type: 'string' },
+          },
+        },
+        media_type: 'text/csv',
         schema: { type: 'string' },
       },
     },
-    media_type: 'text/csv',
-    schema: { type: 'string' },
   })
   @Post('accounts/export')
   export (
@@ -314,7 +319,17 @@ describe('Project docs', () => {
             },
           ])
           expect(Object.keys(operation.responses)).toEqual(['200', '400', '404', '500'])
-          expect(operation.responses['404']).toEqual({ description: 'No such account' })
+          expect(operation.responses['404']).toEqual({
+            content: {
+              'application/json': {
+                schema: expect.objectContaining({
+                  properties: expect.objectContaining({ error: expect.objectContaining({ required: ['code', 'message'] }) }),
+                  required: ['error', 'request_id', 'timestamp'],
+                }),
+              },
+            },
+            description: 'No such account',
+          })
         })
 
         it('should document a route\'s media types and headers, the envelope left out', async () => {

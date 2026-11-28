@@ -7,8 +7,10 @@ import { HealthStatus } from '../../enums/health-status.enum'
 @Controller('health')
 export class HealthController {
 
-  @Docs.Operation({ summary: 'Whether the app is up' })
-  @Docs.Response({ of: HealthResponseDto })
+  @Docs.Route({
+    response: HealthResponseDto,
+    summary: 'Whether the app is up',
+  })
   @Get()
   check (): HealthResponseDto {
     return Object.assign(new HealthResponseDto(), { status: HealthStatus.Ok })

@@ -9,22 +9,17 @@ import {
   VERSION_METADATA,
 } from '@nestjs/common/constants'
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum'
+import type { Combine } from '@ts-foundation/core/types'
 import type {
   OpenApiMethod,
   OpenApiOperation,
+  OpenApiResponse,
   OpenApiResponses,
 } from '@ts-foundation/openapi'
+import type { JsonSchema } from '@ts-foundation/schema'
 
-import {
-  DOCS_EXCLUDE_METADATA,
-  DOCS_OPERATION_METADATA,
-  DOCS_RESPONSES_METADATA,
-} from '../const/docs.const'
-import type {
-  DocsOperationOptions,
-  DocsResponseOptions,
-  DocsRoute,
-} from '../types/docs.types'
+import { DOCS_EXCLUDE_METADATA, DOCS_ROUTE_METADATA } from '../const/docs.const'
+import type { DocsRoute, DocsRouteOptions } from '../types/docs.types'
 
 type Place = 'body' | 'params' | 'query'
 
@@ -37,13 +32,18 @@ type RouteArg = {
 
 type RouteArgs = {
   Controller: Type
+  error?: JsonSchema
   key: string
 }
 
-type ResponsesArgs = {
-  handler: object
-  method: OpenApiMethod
-}
+type ResponsesArgs = Combine<
+  & Pick<DocsRouteOptions, 'errors' | 'response' | 'responses'>
+  & {
+    error?: JsonSchema
+    handler: object
+    method: OpenApiMethod
+  }
+>
 
 type VersionsArgs = {
   Controller: Type
@@ -92,13 +92,40 @@ const inputsOf = ({ Controller, key }: RouteArgs): Inputs => {
     .map(([place, , of]) => [place, of])) as Inputs
 }
 
-const responsesOf = ({ handler, method }: ResponsesArgs): OpenApiResponses => {
+/**
+ * @description The answers of a route: `response` at its own status, any data without it; each of `errors` with the
+ * app's error body; `responses` over both.
+ */
+/**
+ * @description An error answer: what it means, with the app's error body when the app gives one.
+ */
+const errorAnswerOf = (description: string, error: JsonSchema | undefined): OpenApiResponse => {
+  if (error === undefined) return { description }
+
+  return {
+    description,
+    schema: error,
+  }
+}
+
+const responsesOf = (args: ResponsesArgs): OpenApiResponses => {
+  const {
+    error,
+    errors = {},
+    handler,
+    method,
+    response,
+    responses = {},
+  } = args
   const status = (Reflect.getMetadata(HTTP_CODE_METADATA, handler) ?? (method === 'post' ? 201 : 200)) as number
-  const responses = (Reflect.getMetadata(DOCS_RESPONSES_METADATA, handler) ?? []) as DocsResponseOptions[]
 
-  if (responses.length === 0) return { [status]: { schema: {} } }
-
-  return Object.fromEntries(responses.map(({ status: own = status, ...response }) => [own, response]))
+  return {
+    [status]: response === undefined ? { schema: {} } : { of: response },
+    ...Object.fromEntries(Object
+      .entries(errors)
+      .map(([code, description]) => [code, errorAnswerOf(description as string, error)])),
+    ...responses,
+  }
 }
 
 /**
@@ -117,11 +144,11 @@ const versionsOf = ({ Controller, handler }: VersionsArgs): Pick<DocsRoute, 'neu
 
 /**
  * @description The operations of one route of a controller, one per path it answers on; none for a method that is no
- * route, a route `Docs.Exclude` leaves out or a method OpenAPI has no name for (`@All()`). A route not documented by `Docs.Response` answers its status
- * with any data. The tags are the controller's first path segment unless `Docs.Operation` gives them. Each operation
- * carries the versions of the route.
+ * route, a route `Docs.Exclude` leaves out or a method OpenAPI has no name for (`@All()`). A route without a
+ * `response` in `Docs.Route` answers its status with any data; its `errors` get the app's `error` body. The tags are
+ * the controller's first path segment unless `Docs.Route` gives them. Each operation carries the versions of the route.
  */
-export const routesOf = ({ Controller, key }: RouteArgs): DocsRoute[] => {
+export const routesOf = ({ Controller, error, key }: RouteArgs): DocsRoute[] => {
   const handler = Controller.prototype[key] as object
   const route = Reflect.getMetadata(PATH_METADATA, handler) as unknown
 
@@ -131,9 +158,21 @@ export const routesOf = ({ Controller, key }: RouteArgs): DocsRoute[] => {
 
   if (method === undefined) return []
 
-  const operation = (Reflect.getMetadata(DOCS_OPERATION_METADATA, handler) ?? {}) as DocsOperationOptions
+  const {
+    errors,
+    response,
+    responses: answers,
+    ...operation
+  } = (Reflect.getMetadata(DOCS_ROUTE_METADATA, handler) ?? {}) as DocsRouteOptions
   const inputs = inputsOf({ Controller, key })
-  const responses = responsesOf({ handler, method })
+  const responses = responsesOf({
+    error,
+    errors,
+    handler,
+    method,
+    response,
+    responses: answers,
+  })
   const versions = versionsOf({ Controller, handler })
 
   return pathsOf(Reflect.getMetadata(PATH_METADATA, Controller)).flatMap(base => pathsOf(route).map(path => {

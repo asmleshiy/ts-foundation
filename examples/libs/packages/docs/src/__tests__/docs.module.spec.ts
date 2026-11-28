@@ -99,18 +99,32 @@ class RootController {
     return undefined
   }
 
+  @Docs.Route({
+    errors: { 404: 'Nothing here' },
+    responses: {
+      409: {
+        description: 'Taken',
+        schema: { type: 'object' },
+      },
+    },
+  })
+  @Get('missing')
+  missing (): void {
+    return undefined
+  }
+
 }
 
 @Controller('accounts')
 class SameNamesController {
 
-  @Docs.Response({ of: FirstAccount })
+  @Docs.Route({ response: FirstAccount })
   @Get('first')
   first (): void {
     return undefined
   }
 
-  @Docs.Response({ of: SecondAccount })
+  @Docs.Route({ response: SecondAccount })
   @Get('second')
   second (): void {
     return undefined
@@ -276,7 +290,21 @@ describe(DocsModule, () => {
         '/second/one',
         '/second/two',
         '/',
+        '/missing',
       ])
+    })
+
+    it('should document an error by its description alone when the app gives no error body', () => {
+      // Then:
+      expect(sut.provider.document({}).paths['/missing']?.get?.responses).toHaveProperty('404', { description: 'Nothing here' })
+    })
+
+    it('should document an answer of responses with its own body', () => {
+      // Then:
+      expect(sut.provider.document({}).paths['/missing']?.get?.responses).toHaveProperty('409', {
+        content: { 'application/json': { schema: { type: 'object' } } },
+        description: 'Taken',
+      })
     })
 
     it('should answer a route with its @HttpCode status', () => {

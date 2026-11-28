@@ -12,7 +12,7 @@ import { Method } from '@ts-foundation/core/decorators'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
 
 import { projectConfig } from '../configs/project.config'
-import { API_ERROR_RESPONSES } from '../const/docs.const'
+import { API_ERROR, API_ERROR_RESPONSES } from '../const/docs.const'
 import { PROJECT_VERSION_HEADER } from '../const/project.const'
 import { ExceptionsFilter } from '../filters/exceptions.filter'
 import { ResponseInterceptor } from '../interceptors/response.interceptor'
@@ -40,6 +40,7 @@ export class ProjectModule implements BeforeApplicationShutdown {
         DebugModule.forRoot(),
         DocsModule.forRoot({
           envelope: apiEnvelopeOf,
+          error: API_ERROR,
           responses: API_ERROR_RESPONSES,
           version_header: PROJECT_VERSION_HEADER,
         }),

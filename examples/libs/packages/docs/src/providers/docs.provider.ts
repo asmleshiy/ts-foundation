@@ -11,6 +11,7 @@ import type {
   OpenApiPageSource,
 } from '@ts-foundation/openapi'
 import { OpenApi } from '@ts-foundation/openapi'
+import type { JsonSchema } from '@ts-foundation/schema'
 
 import {
   DOCS_DOCUMENT_PATH,
@@ -94,12 +95,16 @@ export class DocsProvider {
 
     if (is_production) return
 
-    const { version_header, ...args } = this.options
+    const {
+      error,
+      version_header,
+      ...args
+    } = this.options
     const info: OpenApiInfo = {
       title,
       version: version ?? 'v0.0.0',
     }
-    const routes = this.routes()
+    const routes = this.routes(error)
     const versions = [...new Set(routes.flatMap(({ versions: own }) => own))]
       .sort((first, second) => first.localeCompare(second, undefined, { numeric: true }))
 
@@ -211,7 +216,7 @@ export class DocsProvider {
       })
   }
 
-  private routes (): DocsRoute[] {
+  private routes (error: JsonSchema | undefined): DocsRoute[] {
     return this.discoveryService
       .getControllers()
       .map(({ metatype }) => metatype as Type | null)
@@ -219,7 +224,11 @@ export class DocsProvider {
         && Reflect.getMetadata(DOCS_EXCLUDE_METADATA, Controller) !== true)
       .flatMap(Controller => this.metadataScanner
         .getAllMethodNames(Controller.prototype)
-        .flatMap(key => routesOf({ Controller, key })))
+        .flatMap(key => routesOf({
+          Controller,
+          error,
+          key,
+        })))
   }
 
 }
