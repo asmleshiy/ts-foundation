@@ -14,6 +14,7 @@ import {
   StreamableFile,
 } from '@nestjs/common'
 import { Config } from '@ts-foundation/config'
+import { Method } from '@ts-foundation/core/decorators'
 import {
   DatabaseUniqueFailure,
   ExistsFailure,
@@ -37,7 +38,7 @@ import {
   vi,
 } from 'vitest'
 
-import { Project } from '..'
+import { Project, SERVER_ISSUES_LOGGING } from '..'
 
 const pinoDebug = vi.hoisted(() => vi.fn())
 const pinoError = vi.hoisted(() => vi.fn())
@@ -229,6 +230,23 @@ class FailController {
   @Get('unknown')
   unknown (): never {
     throw new Error(SECRET_MESSAGE)
+  }
+
+  @Get('reported')
+  @Method.TryCatch({
+    logging: {
+      ...SERVER_ISSUES_LOGGING,
+      args: () => ({ route: 'reported' }),
+    },
+  })
+  reported (): never {
+    throw new Error(SECRET_MESSAGE)
+  }
+
+  @Get('reported-client')
+  @Method.TryCatch({ logging: SERVER_ISSUES_LOGGING })
+  reportedClient (): never {
+    throw new NotFoundFailure({ message: 'Some record is missing' })
   }
 
 }
@@ -747,6 +765,43 @@ describe('Project responses', () => {
             sender: 'ExceptionsFilter',
             stack: expect.stringContaining(SECRET_MESSAGE),
           }))
+        })
+
+      })
+
+      describe('when TryCatch reports a route\'s server error', () => {
+
+        it('should answer 500', async () => {
+          // When:
+          const response = await request(url).get('/fail/reported')
+
+          // Then:
+          expect(response.status).toBe(500)
+        })
+
+        it('should log it once, from TryCatch with its args', async () => {
+          // When:
+          await request(url).get('/fail/reported')
+
+          // Then:
+          expect(pinoError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            args: { route: 'reported' },
+            method: 'reported',
+            sender: 'FailController',
+          }))
+        })
+
+      })
+
+      describe('when TryCatch leaves a route\'s client error unreported', () => {
+
+        it('should log it at debug from ExceptionsFilter', async () => {
+          // When:
+          await request(url).get('/fail/reported-client')
+
+          // Then:
+          expect(pinoError).not.toHaveBeenCalled()
+          expect(pinoDebug).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sender: 'ExceptionsFilter' }))
         })
 
       })

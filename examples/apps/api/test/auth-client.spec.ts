@@ -18,6 +18,7 @@ import request from 'supertest'
 import {
   afterAll,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -26,11 +27,13 @@ import {
 
 import { AppModule } from '../src/app/app.module'
 
+const pinoError = vi.hoisted(() => vi.fn())
+
 vi.mock('pino', async original => ({
   ...await original<typeof import('pino')>(),
   pino: () => ({
     debug: vi.fn(),
-    error: vi.fn(),
+    error: pinoError,
     flush: vi.fn(),
     info: vi.fn(),
     warn: vi.fn(),
@@ -149,6 +152,10 @@ describe('the key verification of api', () => {
     url = await sut.getUrl()
   })
 
+  beforeEach(() => {
+    pinoError.mockReset()
+  })
+
   afterAll(async () => {
     await sut.close()
     await stub.close()
@@ -262,6 +269,17 @@ describe('the key verification of api', () => {
         expect(callsOf(key)).toHaveLength(1)
       })
 
+      it('should NOT log the 429 as an error', async () => {
+        // Given:
+        const key = keyOf({ status: 429 })
+
+        // When:
+        await get(key)
+
+        // Then:
+        expect(pinoError).not.toHaveBeenCalled()
+      })
+
     })
 
     describe('when auth fails on every attempt', () => {
@@ -282,6 +300,24 @@ describe('the key verification of api', () => {
         // Then:
         expect(response.status).toBe(503)
         expect(callsOf(key)).toHaveLength(3)
+      })
+
+      it('should log the failure once, with the client\'s IP and without the key', async () => {
+        // Given:
+        const key = keyOf({ status: 503 })
+        const ip = faker.internet.ipv4()
+
+        // When:
+        await get(key, ip)
+
+        // Then:
+        expect(pinoError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          args: expect.objectContaining({ ip }),
+          code: '3.503',
+          method: 'me',
+          sender: 'AuthClientProvider',
+        }))
+        expect(JSON.stringify(pinoError.mock.calls)).not.toContain(key)
       })
 
       it('should answer 504 when every attempt outlasts the deadline', async () => {
