@@ -1,3 +1,4 @@
+import { IssueTransformer } from '../../exceptions'
 import {
   BusStore,
   CacheStore,
@@ -59,6 +60,14 @@ export type TsFoundationLoggerArgs = {
  */
 export type TsFoundationTelemetryArgs = {
   telemetry: Telemetry | null | undefined
+}
+
+/**
+ * @description `transformers` turn the errors they recognise into issues of the library for `Method.TryCatch`, tried
+ * in order; `[]` uses none; `undefined` uses the parent scope's, none for the global scope.
+ */
+export type TsFoundationTransformersArgs = {
+  transformers: readonly IssueTransformer[] | undefined
 }
 
 export type TsFoundationScopeArgs = {

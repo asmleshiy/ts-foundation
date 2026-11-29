@@ -54,6 +54,13 @@ const responseOf = (e: unknown): SimpleResponse | undefined => {
   }
 }
 
+const isRequestError = (e: unknown): boolean => {
+  if (responseOf(e)) return true
+  if (typeof e !== 'object' || e === null || !('request' in e)) return false
+
+  return typeof e.request === 'object' && e.request !== null
+}
+
 const argsOf = (data: unknown): object | undefined => {
   if (isNil(data)) return undefined
 
@@ -137,6 +144,23 @@ export abstract class Http {
       },
       cause: e,
     })
+  }
+
+  /**
+   * @description `Http.fromError(e)` for an HTTP client's error, one carrying a `response` with a numeric `status` or a
+   * `request` that got none, and for a failure; `undefined` for anything else. An `IssueTransformer`, so a database
+   * error that reaches it is left to the next transformer instead of becoming a `ConnectionFailure`.
+   *
+   * @example
+   *
+   * ```ts
+   * TsFoundation.setTransformers({ transformers: [Http.issueOf] })
+   * ```
+   */
+  static issueOf = (e: unknown): Failure | undefined => {
+    if (!isFailure(e) && !isRequestError(e)) return undefined
+
+    return Http.fromError(e)
   }
 
   /**

@@ -3,9 +3,12 @@ import {
   isFailure,
   isIssue,
   Issue,
+  IssueTransformer,
+  markReported,
   TypeFailure,
 } from '../../exceptions'
 import { scopeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
+import { LogLevel } from '../../lifecycle/lib/types'
 import { isCanceled, messageOf } from '../../operators/lib/caught'
 
 import {
@@ -14,23 +17,27 @@ import {
   decorateFn,
   Wrap,
 } from './decorate'
+import { checkErrorFilter, matchesErrorFilter } from './error-filter'
 import {
   TryCatchArgs,
   TryCatchDecorator,
   TryCatchFnDecorator,
+  TryCatchLogging,
 } from './method.types'
 import { isPromiseLike } from './promise'
 import { recordEvent, traceIdsOf } from './telemetry'
 
 const DECORATOR = 'Method.TryCatch'
 
-export const REPORTED: unique symbol = Symbol.for('@ts-foundation/core/reported')
+/**
+ * @description The levels from the most severe, the order an issue matching several is reported in.
+ */
+const LEVELS = Object.freeze(['error', 'warn', 'info', 'debug'] as const satisfies readonly LogLevel[])
 
 export const RECORDED: unique symbol = Symbol.for('@ts-foundation/core/recorded')
 
 type Holder = {
   [RECORDED]?: WeakSet<Issue>
-  [REPORTED]?: WeakSet<Issue>
 }
 
 type Caught = {
@@ -42,25 +49,25 @@ type Caught = {
 }
 
 type UncheckedArgs = {
-  entry?: unknown
   logging?: unknown
   resolve?: unknown
+  transform?: unknown
 }
 
 type Report = {
-  entry: object | undefined
   issue: Issue
+  level: LogLevel
   method: string
+  picked: object | undefined
   scope: TsFoundationScope
   sender: string
 }
 
-const reported = (): WeakSet<Issue> => {
-  const holder = globalThis as Holder
-
-  holder[REPORTED] ??= new WeakSet()
-
-  return holder[REPORTED]
+type IssueOfArgs = {
+  caught: unknown
+  method: string
+  sender: string
+  transform: readonly IssueTransformer[]
 }
 
 const recorded = (): WeakSet<Issue> => {
@@ -73,26 +80,26 @@ const recorded = (): WeakSet<Issue> => {
 
 const senderOf = (self: unknown): string => classNameOf(self) ?? 'unknown'
 
-const mergeArgs = (entry: object | undefined, args: object | undefined): object | undefined => {
-  if (entry === undefined) return args
-  if (args === undefined) return entry
+const mergeArgs = (picked: object | undefined, args: object | undefined): object | undefined => {
+  if (picked === undefined) return args
+  if (args === undefined) return picked
 
   return {
-    ...entry,
+    ...picked,
     ...args,
   }
 }
 
 /**
- * @description Reports an issue to the scope's logger, once, never for a canceled operation; a failing logger is
- * ignored.
+ * @description Reports an issue to the scope's logger at `level`, once, never for a canceled operation; a failing
+ * logger is ignored.
  */
-export const report = ({ entry, issue, method, scope, sender }: Report): void => {
+export const report = ({ issue, level, method, picked, scope, sender }: Report): void => {
   const { logger } = scope
 
-  if (!logger || isCanceled(issue) || reported().has(issue)) return
+  if (!logger || isCanceled(issue) || issue.reported) return
 
-  reported().add(issue)
+  markReported(issue)
 
   const failure = isFailure(issue) ? issue : undefined
 
@@ -100,10 +107,10 @@ export const report = ({ entry, issue, method, scope, sender }: Report): void =>
     const ids = traceIdsOf(scope)
 
     logger.log({
-      args: mergeArgs(entry, failure?.args),
+      args: mergeArgs(picked, failure?.args),
       cause: issue.cause,
       code: issue.code,
-      level: 'error',
+      level,
       message: issue.message,
       method: failure?.method ?? method,
       name: issue.name,
@@ -135,31 +142,115 @@ const record = (issue: Issue, fn: string, scope: TsFoundationScope): void => {
   })
 }
 
-const checkArgs = (args: UncheckedArgs): void => {
-  const { entry, logging, resolve } = args
+/**
+ * @description The issue of the first transformer that recognises `caught`, the decorator's before the scope's; a
+ * transformer that throws, or returns anything but an issue, counts as not recognising it.
+ */
+const transformed = (caught: unknown, transformers: readonly IssueTransformer[]): Issue | undefined => {
+  for (const transformer of transformers) {
+    try {
+      const issue = transformer(caught)
 
-  if (entry !== undefined && typeof entry !== 'function') {
-    throw new TypeFailure({ message: `${ DECORATOR } takes a function as entry` })
+      if (isIssue(issue)) return issue
+    }
+    catch {
+      // a failing transformer never hides the method's own error
+    }
   }
+
+  return undefined
+}
+
+const issueOf = ({ caught, method, sender, transform }: IssueOfArgs): Issue => {
+  if (isIssue(caught)) return caught
+
+  return transformed(caught, transform) ?? new FailureInstance({
+    cause: caught,
+    message: messageOf(caught),
+    method,
+    sender,
+  })
+}
+
+/**
+ * @description The most severe level whose filter matches `issue`, `undefined` when none does, `error` when no level
+ * is set; a filter whose `if` throws does not match.
+ */
+const levelOf = (logging: true | Pick<TryCatchLogging, LogLevel>, issue: Issue): LogLevel | undefined => {
+  if (logging === true || LEVELS.every(level => logging[level] === undefined)) return 'error'
+
+  return LEVELS.find(level => {
+    const filter = logging[level]
+
+    if (filter === undefined) return false
+    if (filter === true) return true
+
+    try {
+      return matchesErrorFilter(filter, issue)
+    }
+    catch {
+      return false
+    }
+  })
+}
+
+const checkLogging = (logging: unknown): void => {
+  if (logging === undefined || logging === true) return
+
+  if (typeof logging !== 'object' || logging === null || Array.isArray(logging)) {
+    throw new TypeFailure({ message: `${ DECORATOR } takes logging: true or an object of levels` })
+  }
+
+  for (const [level, filter] of Object.entries(logging)) {
+    if (level === 'args') {
+      if (filter !== undefined && typeof filter !== 'function') {
+        throw new TypeFailure({ message: `${ DECORATOR } takes a function as logging.args` })
+      }
+
+      continue
+    }
+
+    if (!(LEVELS as readonly string[]).includes(level)) {
+      throw new TypeFailure({ message: `${ DECORATOR } takes args and levels ${ LEVELS.join(', ') } as logging` })
+    }
+
+    if (filter === undefined || filter === true) continue
+
+    if (typeof filter !== 'object' || filter === null) {
+      throw new TypeFailure({ message: `${ DECORATOR } takes true or a filter as logging.${ level }` })
+    }
+
+    checkErrorFilter(`${ DECORATOR } logging.${ level }`, filter)
+  }
+}
+
+const checkArgs = (args: UncheckedArgs): void => {
+  const { logging, resolve, transform } = args
 
   if (resolve !== undefined && typeof resolve !== 'function') {
     throw new TypeFailure({ message: `${ DECORATOR } takes a function as resolve` })
   }
 
-  if (logging !== undefined && logging !== true) {
-    throw new TypeFailure({ message: `${ DECORATOR } takes logging: true or no logging` })
+  if (
+    transform !== undefined
+    && !(Array.isArray(transform) && transform.every(transformer => typeof transformer === 'function'))
+  ) {
+    throw new TypeFailure({ message: `${ DECORATOR } takes an array of functions as transform` })
   }
+
+  checkLogging(logging)
 }
 
 const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCatchArgs<P, T>): Wrap => {
   checkArgs(args || {})
 
-  const { entry, logging, resolve } = args || {}
+  const { logging, resolve, transform = [] } = args || {}
   const foundationScope = scopeOf(DECORATOR, args?.scope)
+  const pick = logging === true ? undefined : logging?.args
 
-  const entryOf = (params: unknown[]): object | undefined => {
+  const pickedOf = (params: unknown[]): object | undefined => {
     try {
-      return entry?.(...(params as P))
+      return pick?.(...(params as P))
     }
     catch {
       return undefined
@@ -168,24 +259,23 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
 
   const handle = ({ caught, function: fn, method, params, self }: Caught): unknown => {
     const sender = senderOf(self)
-    const picked = entryOf(params)
-    const issue = isIssue(caught)
-      ? caught
-      : new FailureInstance({
-        args: picked,
-        cause: caught,
-        message: messageOf(caught),
-        method,
-        sender,
-      })
+    const issue = issueOf({
+      caught,
+      method,
+      sender,
+      transform: [...transform, ...foundationScope.transformers],
+    })
 
     record(issue, fn, foundationScope)
 
-    if (logging) {
+    const level = logging ? levelOf(logging, issue) : undefined
+
+    if (level) {
       report({
-        entry: picked,
         issue,
+        level,
         method,
+        picked: pickedOf(params),
         scope: foundationScope,
         sender,
       })
@@ -221,17 +311,32 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
 }
 
 /**
- * @description Catches what the method throws, or what its promise rejects with. An issue of the library is
- * kept as thrown; anything else becomes a `FailureInstance` with its message, the class and method names as
- * `sender` and `method`, `entry`'s result as `args` and the caught value as `cause`. With `logging: true`, the
- * issue is reported to the logger set with `TsFoundation.setLogger` (the console unless set, nothing for `null`; a
- * throwing logger is ignored), once across nested or stacked `TryCatch` decorators and never for a canceled
- * operation. With a telemetry hook in its scope, the issue is also recorded as an exception event on the active
- * span, once, and a report carries the span's `trace_id` and `span_id`. `entry` picks what of the arguments goes into the report and runs only on an error. With `resolve`,
- * the issue becomes the call's result (or `resolve` throws its own); without it, the issue is thrown.
+ * @description Catches what the method throws, or what its promise rejects with, and gives it the shape of the
+ * library:
  *
- * A decorator stacked above `TryCatch` sees the issue, not the original error: match the original with
- * `Retry({ if: e => isFailure(e) && e.cause instanceof VendorError })`.
+ * - an issue of the library is kept as thrown;
+ * - anything else goes through `transform`, then the scope's transformers (`TsFoundation.setTransformers`), in order,
+ *   and the first issue returned wins (`Http.issueOf` gives an HTTP client's 503 as
+ *   `Http503ServiceUnavailableFailure`); a transformer that throws counts as returning `undefined`;
+ * - an error no transformer recognises becomes a `FailureInstance` with its message, the class and method names as
+ *   `sender` and `method` and the caught value as `cause`.
+ *
+ * `logging` reports the issue to the scope's logger (the console unless set, nothing for `null`; a throwing logger is
+ * ignored). One issue gives one report: `true`, or an object without a level, reports at `error`; with levels, at the
+ * most severe one whose filter matches, so `{ debug: true, error: { where_not: [Http404NotFoundFailure] } }` reports a
+ * 404 at `debug` and anything else at `error`. An issue matching no level is not reported, so the app's error handler,
+ * or an outer `TryCatch`, decides. `logging.args` picks what of the arguments goes into the report, the failure's own
+ * `args` winning on a shared key; it runs only on a report and never changes the issue. An issue is reported once
+ * across nested or stacked `TryCatch` decorators and never for a canceled operation; once reported, `issue.reported`
+ * is `true`, so a handler skips its own log line. With a telemetry hook in its scope, the issue is also recorded as an
+ * exception event on the active span, once, reported or not, and a report carries the span's `trace_id` and
+ * `span_id`. With `resolve`, the issue becomes the call's result (or `resolve` throws its own); without it, the issue
+ * is thrown.
+ *
+ * The logging filters, `resolve` and a decorator stacked above `TryCatch` see the issue, not the original error: match
+ * an error no transformer recognises with `if: e => isFailure(e) && e.cause instanceof VendorError`. A `Retry` matching
+ * the precise failures stacks above a `TryCatch` that transforms; reporting from that low would log each failed
+ * attempt, so a `TryCatch` with `logging` goes above `Retry`.
  *
  * @example
  *
@@ -243,17 +348,29 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  *     shared: 'analytics.events',
  *   })
  *   @Method.TryCatch({
- *     entry: (events: Event[]) => ({ count: events.length }),
- *     logging: true,
+ *     logging: {
+ *       args: (events: Event[]) => ({ count: events.length }),
+ *     },
  *   })
  *   @Method.Retry({ count: 3 })
  *   async send (events: Event[]): Promise<void> { … }
  *
  *   @Method.TryCatch({
+ *     logging: {
+ *       args: (id: string) => ({ id }),
+ *       debug: true,
+ *       error: { where_not: [Http404NotFoundFailure] },
+ *     },
+ *   })
+ *   @Method.Retry({ where: [ConnectionFailure, Http503ServiceUnavailableFailure] })
+ *   @Method.TryCatch({ transform: [Http.issueOf] })
+ *   async profile (id: string): Promise<Profile> { … }
+ *
+ *   @Method.TryCatch({
  *     logging: true,
  *     resolve: () => undefined,
  *   })
- *   async profile (id: string): Promise<Profile | undefined> { … }
+ *   async avatar (id: string): Promise<Avatar | undefined> { … }
  *
  * }
  * ```

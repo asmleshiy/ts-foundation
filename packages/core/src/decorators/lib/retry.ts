@@ -1,4 +1,3 @@
-import { TypeFailure } from '../../exceptions'
 import { scopeOf } from '../../lifecycle/lib/scope'
 import { isCanceled } from '../../operators/lib/caught'
 import { Checkbox } from '../../types'
@@ -9,49 +8,35 @@ import {
   decorateFn,
   Wrap,
 } from './decorate'
+import { checkErrorFilter, matchesErrorFilter } from './error-filter'
 import {
   AsyncMethod,
-  ErrorClass,
+  ErrorFilter,
   FnDecorator,
   RetryArgs,
-  RetryFilter,
   TypedMethodDecorator,
 } from './method.types'
 import { recordEvent } from './telemetry'
 
 const DECORATOR = 'Method.Retry'
 
-const isOneOf = (classes: readonly ErrorClass[], e: unknown): boolean => classes.some(Class => e instanceof Class)
-
-const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
+const buildRetry = (args?: Checkbox<RetryArgs> & ErrorFilter): Wrap => {
   const {
     count = 3,
     delay_ms = 1_000,
     exponential = false,
-    if: predicate,
     max_delay_ms,
-    where,
-    where_not,
   } = args || {}
 
   const foundationScope = scopeOf(DECORATOR, args?.scope)
 
-  if ([where, where_not, predicate].filter(filter => filter !== undefined).length > 1) {
-    throw new TypeFailure({ message: `${ DECORATOR } takes one of where, where_not and if` })
-  }
+  checkErrorFilter(DECORATOR, args || {})
 
   const retries = Math.abs(count)
   const base = Math.abs(delay_ms)
   const cap = max_delay_ms === undefined ? Infinity : Math.abs(max_delay_ms)
 
-  const isRetried = (e: unknown): boolean => {
-    if (isCanceled(e)) return false
-    if (where?.length) return isOneOf(where, e)
-    if (where_not?.length) return !isOneOf(where_not, e)
-    if (predicate) return predicate(e)
-
-    return true
-  }
+  const isRetried = (e: unknown): boolean => !isCanceled(e) && matchesErrorFilter(args || {}, e)
 
   const delayOf = (retry: number): number => {
     if (!exponential) return base
@@ -95,7 +80,9 @@ const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
  * `delay_ms` between attempts, and rethrows the last error. With `exponential`, the wait doubles on each retry
  * with full jitter, capped by `max_delay_ms`. `where` retries only errors of the listed classes, `where_not`
  * all but them; `if` the errors the predicate accepts. At most one filter is set. A cancel
- * (`OperationCanceledIssue`) is never retried.
+ * (`OperationCanceledIssue`) is never retried. Stacked above `Method.TryCatch`, the filter sees the issue `TryCatch`
+ * throws: the precise failure its transformers give (`Http503ServiceUnavailableFailure` for an HTTP client's 503 with
+ * `Http.issueOf`), else a `FailureInstance` whose `cause` is the original error.
  *
  * @example
  *
@@ -112,7 +99,7 @@ const buildRetry = (args?: Checkbox<RetryArgs> & RetryFilter): Wrap => {
  * }
  * ```
  */
-export function Retry (args?: Checkbox<RetryArgs> & RetryFilter): TypedMethodDecorator<AsyncMethod> {
+export function Retry (args?: Checkbox<RetryArgs> & ErrorFilter): TypedMethodDecorator<AsyncMethod> {
   return decorate(buildRetry(args))
 }
 
@@ -120,6 +107,6 @@ export function Retry (args?: Checkbox<RetryArgs> & RetryFilter): TypedMethodDec
  * @description The function form of `Method.Retry`: `Fn.Retry(args)(fn)` returns a wrapper of `fn`'s
  * type that owns its state.
  */
-export function RetryFn (args?: Checkbox<RetryArgs> & RetryFilter): FnDecorator<AsyncMethod> {
+export function RetryFn (args?: Checkbox<RetryArgs> & ErrorFilter): FnDecorator<AsyncMethod> {
   return decorateFn(buildRetry(args))
 }

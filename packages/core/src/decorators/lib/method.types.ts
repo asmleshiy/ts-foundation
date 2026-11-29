@@ -1,4 +1,4 @@
-import { Issue, ValidationArgs } from '../../exceptions'
+import { Issue, IssueTransformer, ValidationArgs } from '../../exceptions'
 import { TsFoundationScope } from '../../lifecycle/lib/scope'
 import { TelemetryAttributes } from '../../lifecycle/lib/types'
 
@@ -411,11 +411,11 @@ export type RetryArgs = {
 }
 
 /**
- * @description One filter at most: `where` retries only errors of the listed classes, `where_not` all but
- * them, `if` the errors the predicate accepts (such as `isFailure`, which also matches errors from another
- * copy of the package).
+ * @description One filter at most, choosing the errors `Method.Retry` retries and a `Method.TryCatch` level reports:
+ * `where` only errors of the listed classes, `where_not` all but them, `if` the errors the predicate accepts (such as
+ * `isFailure`, which also matches errors from another copy of the package); every error when none is set.
  */
-export type RetryFilter =
+export type ErrorFilter =
   | { if?: never, where?: readonly ErrorClass[], where_not?: never }
   | { if?: never, where?: never, where_not?: readonly ErrorClass[] }
   | { if?: (e: unknown) => boolean, where?: never, where_not?: never }
@@ -707,19 +707,39 @@ export interface BulkDecorator<T> {
 }
 
 /**
- * @description `Method.TryCatch` args: `logging: true` reports an error to the logger set with
- * `TsFoundation.setLogger`; `entry` picks what of the arguments goes into the report; `resolve` turns the error into
- * the call's result, or throws its own.
+ * @description What `Method.TryCatch` reports: the levels, each matching the issues of its filter (`true` or an empty
+ * filter: every issue), and `args`, picking what of the arguments goes into the report. One issue gives one report,
+ * at the most severe level it matches, `error`, `warn`, `info`, `debug` in that order, so a lower level takes the
+ * issues the levels above leave out; one matching none is neither reported nor marked as reported. Without a level,
+ * every issue is reported at `error`, as with `logging: true`.
  */
-export type TryCatchArgs<P extends unknown[], T> = {
-  entry?: (...params: P) => object | undefined
-  logging?: true
-  resolve?: (e: Issue) => T
-  scope?: TsFoundationScope
+export type TryCatchLogging<P extends unknown[] = unknown[]> = {
+
+  /**
+   * Picks what of the arguments goes into the report's `args`; runs only on a report, and one that throws gives a
+   * report without it. It never changes the issue.
+   */
+  args?: (...params: P) => object | undefined
+  debug?: true | ErrorFilter
+  error?: true | ErrorFilter
+  info?: true | ErrorFilter
+  warn?: true | ErrorFilter
 }
 
 /**
- * @description Rejects a method whose arguments `entry` cannot take, or whose result `resolve` cannot give (the
+ * @description `Method.TryCatch` args: `transform` turns an error into an issue of the library before the scope's
+ * transformers; `logging` reports the issue to the scope's logger, `true` meaning `{ error: true }`; `resolve` turns
+ * the issue into the call's result, or throws its own.
+ */
+export type TryCatchArgs<P extends unknown[], T> = {
+  logging?: true | TryCatchLogging<P>
+  resolve?: (e: Issue) => T
+  scope?: TsFoundationScope
+  transform?: readonly IssueTransformer[]
+}
+
+/**
+ * @description Rejects a method whose arguments `logging.args` cannot take, or whose result `resolve` cannot give (the
  * awaited result for a method returning a promise).
  */
 export type Catchable<F extends AnyMethod, P extends unknown[], T> = [(...params: P) => unknown] extends [
@@ -732,10 +752,10 @@ export type Catchable<F extends AnyMethod, P extends unknown[], T> = [(...params
     : [T] extends [ReturnType<F>]
       ? unknown
       : { 'resolve must return the result type of the method': never }
-  : { 'entry must take the arguments of the method': never }
+  : { 'logging.args must take the arguments of the method': never }
 
 /**
- * @description `Method.TryCatch()`: `entry` takes the method's arguments and `resolve` returns its result type.
+ * @description `Method.TryCatch()`: `logging.args` takes the method's arguments and `resolve` returns its result type.
  */
 export interface TryCatchDecorator<P extends unknown[], T> {
   <F extends AnyMethod>(
@@ -918,6 +938,6 @@ export type GroupedFnDecorator<P extends unknown[], M extends AnyMethod = AsyncM
 export type TraceFnDecorator<P extends unknown[]> = <F extends AnyMethod>(fn: F & Traceable<F, P>) => F
 
 /**
- * @description `Fn.TryCatch()`: `entry` takes the function's arguments and `resolve` returns its result type.
+ * @description `Fn.TryCatch()`: `logging.args` takes the function's arguments and `resolve` returns its result type.
  */
 export type TryCatchFnDecorator<P extends unknown[], T> = <F extends AnyMethod>(fn: F & Catchable<F, P, T>) => F

@@ -1,6 +1,7 @@
 import { Checkbox, Combine } from '../../types'
 
 import { ISSUE_METADATA, IssueCode } from './const'
+import { isReported } from './reported'
 import {
   FailureInstanceConstructorArgs,
   IssueInstanceConstructorArgs,
@@ -161,6 +162,14 @@ export abstract class Issue extends Error implements Readonly<TIssue> {
     })
 
     Object.assign(this, { [ISSUE_METADATA]: {} })
+  }
+
+  /**
+   * @description `true` once the issue is reported to a logger, by `Method.TryCatch` or `markReported`; read from a set
+   * shared by every copy of the package, so it is neither in the issue's JSON nor among its own fields.
+   */
+  get reported (): boolean {
+    return isReported(this)
   }
 
 }

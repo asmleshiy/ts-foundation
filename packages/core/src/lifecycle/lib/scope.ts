@@ -1,5 +1,5 @@
 import { BoundDecorators, boundDecorators } from '../../decorators/lib/bound'
-import { TypeFailure } from '../../exceptions'
+import { IssueTransformer, TypeFailure } from '../../exceptions'
 
 import {
   Logger,
@@ -7,6 +7,7 @@ import {
   TsFoundationLoggerArgs,
   TsFoundationStores,
   TsFoundationTelemetryArgs,
+  TsFoundationTransformersArgs,
 } from './types'
 
 export const GLOBAL_SCOPE: unique symbol = Symbol.for('@ts-foundation/core/scope')
@@ -50,6 +51,13 @@ export const consoleLogger: Logger = {
   },
 }
 
+const checkTransformers = (transformers: unknown): void => {
+  if (transformers === undefined) return
+  if (Array.isArray(transformers) && transformers.every(transformer => typeof transformer === 'function')) return
+
+  throw new TypeFailure({ message: 'setTransformers takes an array of functions or undefined as transformers' })
+}
+
 const notifyWaiters = (): void => {
   waiters().forEach(waiter => {
     if (waiter()) waiters().delete(waiter)
@@ -57,10 +65,10 @@ const notifyWaiters = (): void => {
 }
 
 /**
- * @description A named logger, telemetry hook and a store of each kind for the decorators using it, set in builder style. A scope
- * made by `TsFoundation.newScope({ name })` uses the global scope's logger, or store of a kind, when it has none of
- * its own. The name tells scopes apart in messages and log records; it is not checked for uniqueness and does not
- * change store keys.
+ * @description A named logger, telemetry hook, issue transformers and a store of each kind for the decorators using
+ * it, set in builder style. A scope made by `TsFoundation.newScope({ name })` uses the global scope's logger,
+ * transformers, or store of a kind, when it has none of its own. The name tells scopes apart in messages and log
+ * records; it is not checked for uniqueness and does not change store keys.
  *
  * @example
  *
@@ -90,6 +98,8 @@ export class TsFoundationScope {
 
   #telemetry: Telemetry | null | undefined
 
+  #transformers: readonly IssueTransformer[] | undefined
+
   constructor ({ name, parent }: ScopeArgs) {
     if (typeof name !== 'string' || name === '') {
       throw new TypeFailure({ message: 'A TsFoundation scope takes a non-empty name' })
@@ -118,6 +128,13 @@ export class TsFoundationScope {
     if (this.#telemetry === null) return undefined
 
     return this.#telemetry ?? this.#parent?.telemetry
+  }
+
+  /**
+   * @description The scope's issue transformers; without its own, its parent's; none for the global scope until set.
+   */
+  get transformers (): readonly IssueTransformer[] {
+    return this.#transformers ?? this.#parent?.transformers ?? []
   }
 
   /**
@@ -162,6 +179,18 @@ export class TsFoundationScope {
   }
 
   /**
+   * @description Replaces the transformers `Method.TryCatch` tries, in order, on an error that is not an issue of the
+   * library, after its own `transform`; `transformers: []` tries none, `transformers: undefined` goes back to the
+   * parent scope's. Anything but an array of functions or `undefined` throws `TypeFailure`.
+   */
+  setTransformers ({ transformers }: TsFoundationTransformersArgs): this {
+    checkTransformers(transformers)
+    this.#transformers = transformers === undefined ? undefined : Object.freeze([...transformers])
+
+    return this
+  }
+
+  /**
    * @description Replaces the stores it names, a store named as `undefined` being removed, and keeps the others.
    * Decorators read stores at call time, so a store may be set before or after the modules using it are loaded.
    */
@@ -179,12 +208,13 @@ export class TsFoundationScope {
   }
 
   /**
-   * @description Removes the scope's logger, telemetry hook and stores, so it uses its parent's again, or the console
-   * logger, no telemetry and no store for the global scope.
+   * @description Removes the scope's logger, telemetry hook, transformers and stores, so it uses its parent's again,
+   * or the console logger, no telemetry, no transformer and no store for the global scope.
    */
   reset (): this {
     this.#logger = undefined
     this.#telemetry = undefined
+    this.#transformers = undefined
 
     for (const kind of Object.keys(this.#stores) as (keyof TsFoundationStores)[]) {
       delete this.#stores[kind]

@@ -1,5 +1,7 @@
 import { Combine } from '../../types'
 
+import { Issue } from './issue'
+
 /**
  * @description The plain shape of an issue.
  */
@@ -78,3 +80,9 @@ export type IssueReasonCode =
  * @description An issue code split into its numeric parts.
  */
 export type IssueReasonDecode = [scope: number, code: number, subCode?: number]
+
+/**
+ * @description Turns an error it recognises into an issue of the library, and returns `undefined` for any other, as
+ * `Method.TryCatch` tries its transformers in order.
+ */
+export type IssueTransformer = (e: unknown) => Issue | undefined

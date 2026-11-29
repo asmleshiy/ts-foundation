@@ -139,7 +139,7 @@ const schedule = ({
     }
     catch (caught: unknown) {
       report({
-        entry: undefined,
+        picked: undefined,
         issue: isIssue(caught)
           ? caught
           : new FailureInstance({
@@ -148,6 +148,7 @@ const schedule = ({
             method: method.name,
             sender,
           }),
+        level: 'error',
         method: method.name,
         scope: foundationScope,
         sender,

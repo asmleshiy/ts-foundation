@@ -178,8 +178,9 @@ const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>)
  *     shared: 'analytics.events',
  *   })
  *   @Method.TryCatch({
- *     entry: (events: Event[]) => ({ count: events.length }),
- *     logging: true,
+ *     logging: {
+ *       args: (events: Event[]) => ({ count: events.length }),
+ *     },
  *   })
  *   @Method.Retry({ count: 3 })
  *   async store (events: Event[]): Promise<void> { … }

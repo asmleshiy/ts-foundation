@@ -5,6 +5,7 @@ import {
   TsFoundationScopeArgs,
   TsFoundationStores,
   TsFoundationTelemetryArgs,
+  TsFoundationTransformersArgs,
 } from './types'
 
 const isDue = ({ owner, scope }: Registration, target: object | undefined): boolean => {
@@ -15,16 +16,18 @@ const isDue = ({ owner, scope }: Registration, target: object | undefined): bool
 }
 
 /**
- * @description Library-wide controls. `setLogger`, `setTelemetry`, `setStore` and `reset` configure the global scope, the scope of
- * every decorator that names none, and return it for the next call; `newScope` makes another scope.
+ * @description Library-wide controls. `setLogger`, `setTelemetry`, `setTransformers`, `setStore` and `reset` configure
+ * the global scope, the scope of every decorator that names none, and return it for the next call; `newScope` makes
+ * another scope.
  *
  * @example
  *
  * ```ts
- * import { TsFoundation } from '@ts-foundation/core'
+ * import { Http, TsFoundation } from '@ts-foundation/core'
  *
  * TsFoundation
  *   .setLogger({ logger: { log: args => console.error(args) } })
+ *   .setTransformers({ transformers: [Http.issueOf] })
  *   .setStore(redisStores({
  *     client: new Redis(process.env.REDIS_URL),
  *     prefix: 'billing:',
@@ -57,8 +60,15 @@ export abstract class TsFoundation {
   static setTelemetry = (args: TsFoundationTelemetryArgs): TsFoundationScope => globalScope().setTelemetry(args)
 
   /**
-   * @description Removes the global scope's logger, telemetry hook and stores: the console logger, no telemetry and
-   * no store again.
+   * @description Replaces the global scope's issue transformers, none until set, which `Method.TryCatch` tries in
+   * order on an error that is not an issue of the library; `transformers: []` and `transformers: undefined` try none.
+   */
+  static setTransformers = (args: TsFoundationTransformersArgs): TsFoundationScope => globalScope()
+    .setTransformers(args)
+
+  /**
+   * @description Removes the global scope's logger, telemetry hook, transformers and stores: the console logger, no
+   * telemetry, no transformer and no store again.
    */
   static reset = (): TsFoundationScope => globalScope().reset()
 

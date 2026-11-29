@@ -1,5 +1,6 @@
 export * from './lib/classes'
 export * from './lib/const'
 export * from './lib/issue'
+export { markReported } from './lib/reported'
 export * from './lib/types'
 export * from './lib/utils'

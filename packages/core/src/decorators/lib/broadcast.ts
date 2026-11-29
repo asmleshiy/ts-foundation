@@ -104,13 +104,14 @@ const checkListener = (args: BroadcastListenerArgs<unknown> | undefined): Listen
 }
 
 const reportBusFailure = ({ cause, channel, decorator, method, scope }: BusFailure): void => report({
-  entry: undefined,
+  picked: undefined,
   issue: new StoreFailure({
     cause,
     message: `${ decorator }({ channel: '${ channel }' }): the bus failed`,
     method,
     sender: decorator,
   }),
+  level: 'error',
   method,
   scope,
   sender: decorator,
