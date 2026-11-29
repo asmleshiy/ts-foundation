@@ -1,3 +1,4 @@
+import { SERVER_ISSUES_LOGGING } from '@examples/project'
 import { Injectable } from '@nestjs/common'
 import type { AuthCaller } from '@packages/auth'
 import { AuthRole, isRoleAbove } from '@packages/auth'
@@ -55,6 +56,16 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
     private readonly repository: ApiKeysRepository,
   ) {}
 
+  @Method.TryCatch({
+    logging: {
+      ...SERVER_ISSUES_LOGGING,
+      args: ({ caller, name, role }: ApiKeyCreateArgs) => ({
+        caller_id: caller.id,
+        name,
+        role,
+      }),
+    },
+  })
   async create ({ caller, name, role }: ApiKeyCreateArgs): Promise<CreatedApiKeyResponseDto | never> {
     checkManages(caller, role)
 
@@ -78,12 +89,19 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
     }
   }
 
+  @Method.TryCatch({ logging: SERVER_ISSUES_LOGGING })
   async list (): Promise<ApiKeyResponseDto[] | never> {
     const rows = await this.repository.findMany({ order_by: { created_at: 'desc' } })
 
     return rows.map(apiKeyOf)
   }
 
+  @Method.TryCatch({
+    logging: {
+      ...SERVER_ISSUES_LOGGING,
+      args: (caller: AuthCaller) => ({ caller_id: caller.id }),
+    },
+  })
   async me (caller: AuthCaller): Promise<ApiKeyResponseDto | never> {
     const row = await this.repository.findOne({ where: { id: caller.id } })
 
@@ -95,6 +113,15 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
   /**
    * @description Revokes a key and drops its cached verification in every process, so it is refused at once.
    */
+  @Method.TryCatch({
+    logging: {
+      ...SERVER_ISSUES_LOGGING,
+      args: ({ caller, id }: ApiKeyRevokeArgs) => ({
+        caller_id: caller.id,
+        id,
+      }),
+    },
+  })
   async revoke ({ caller, id }: ApiKeyRevokeArgs): Promise<ApiKeyResponseDto | never> {
     const found = await this.repository.findOne({ where: { id } })
 
@@ -117,6 +144,12 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
    * the app holding the keys. A known key's use is noted for `last_used_at` without waiting for it, a lost use not
    * being worth a failed request.
    */
+  @Method.TryCatch({
+    logging: {
+      ...SERVER_ISSUES_LOGGING,
+      args: ({ ip }: ApiKeyVerifyArgs) => ({ ip }),
+    },
+  })
   async verify ({ key }: ApiKeyVerifyArgs): Promise<AuthCaller | undefined> {
     const { caller } = await this.findCaller(apiKeyHashOf(key))
 

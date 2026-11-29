@@ -10,6 +10,18 @@ type PinoOptionsArgs = {
   project: BootstrapProject
 }
 
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
+
+/**
+ * @description The redaction path of `key` under `parent`, in bracket form for a key that is not an identifier
+ * (`x-api-key`).
+ */
+const pathOf = (parent: string, key: string): string => {
+  if (IDENTIFIER.test(key)) return parent ? `${ parent }.${ key }` : key
+
+  return `${ parent }["${ key }"]`
+}
+
 const PRETTY_TRANSPORT: LoggerOptions['transport'] = {
   target: 'pino-pretty',
   options: {
@@ -36,8 +48,9 @@ export const pinoOptionsOf = ({ level, project: { env, project, version } }: Pin
   redact: {
     censor: REDACTED_CENSOR,
     paths: REDACTED_KEYS.flatMap(key => [
-      key,
-      `args.${ key }`,
+      pathOf('', key),
+      pathOf('args', key),
+      pathOf('args.*', key),
     ]),
   },
   timestamp: stdTimeFunctions.isoTime,

@@ -1,3 +1,4 @@
+import { SERVER_ISSUES_LOGGING } from '@examples/project'
 import { HttpService } from '@nestjs/axios'
 import { Injectable } from '@nestjs/common'
 import type { AuthCaller } from '@packages/auth'
@@ -21,7 +22,8 @@ type CallerBody = {
 
 /**
  * @description The client of `auth`'s API, over this module's `HttpModule`. Every call forwards the client's IP, so
- * `auth` limits that client and not this app.
+ * `auth` limits that client and not this app. `Http.throwFailure` turns an axios error into the library's HTTP
+ * failure for `Retry` to match; `TryCatch` reports what is left after the retries, a server error only.
  */
 @Injectable()
 export class AuthClientProvider implements AuthClientService {
@@ -30,6 +32,12 @@ export class AuthClientProvider implements AuthClientService {
     private readonly httpService: HttpService,
   ) {}
 
+  @Method.TryCatch({
+    logging: {
+      ...SERVER_ISSUES_LOGGING,
+      args: ({ ip }: AuthClientMeArgs) => ({ ip }),
+    },
+  })
   @Method.Retry({
     count: 2,
     delay_ms: 200,

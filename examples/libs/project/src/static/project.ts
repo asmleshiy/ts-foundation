@@ -12,6 +12,7 @@ import { DEBUG_SERVICE, DebugService } from '@packages/debug'
 import { Config } from '@ts-foundation/config'
 import { ValidationFailure } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
+import { Http } from '@ts-foundation/core/operators'
 import { CommandFactory } from 'nest-commander'
 
 import {
@@ -49,13 +50,16 @@ const checkConfigs = (): void => {
 }
 
 /**
- * @description Hands the library's logs to the app's debug service and runs the app's `Bootstrap.OnCreate` hooks; an
- * app whose hooks fail is closed before the failure is thrown.
+ * @description Hands the library's logs to the app's debug service, has `Method.TryCatch` turn an HTTP client's errors
+ * into the library's HTTP failures, and runs the app's `Bootstrap.OnCreate` hooks; an app whose hooks fail is closed
+ * before the failure is thrown.
  */
 const created = async <T extends INestApplicationContext> (app: T): Promise<CreatedApp<T> | never> => {
   const debugService = app.get<DebugService>(DEBUG_SERVICE)
 
-  TsFoundation.setLogger({ logger: foundationLoggerOf({ service: debugService }) })
+  TsFoundation
+    .setLogger({ logger: foundationLoggerOf({ service: debugService }) })
+    .setTransformers({ transformers: [Http.issueOf] })
 
   const settings = app
     .get<ConfService>(CONF_SERVICE)

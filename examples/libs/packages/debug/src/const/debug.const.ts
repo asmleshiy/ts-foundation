@@ -10,7 +10,8 @@ export const DEBUG_HOOK_PRIORITY = -1_000
 export const REDACTED_CENSOR = '***REDACTED***'
 
 /**
- * @description The keys whose values are never written, at the top of a record and inside its `args`.
+ * @description The keys whose values are never written: at the top of a record, inside its `args` and one level
+ * deeper (`args.failure_args`).
  */
 export const REDACTED_KEYS = Object.freeze([
   'access_token',
@@ -21,4 +22,5 @@ export const REDACTED_KEYS = Object.freeze([
   'refresh_token',
   'secret',
   'token',
+  'x-api-key',
 ])

@@ -79,8 +79,9 @@ export class BootstrapProvider implements BootstrapManager {
   }
 
   @Method.TryCatch({
-    entry: ({ hook }: HookCall) => ({ hook: hook.name }),
-    logging: true,
+    logging: {
+      args: ({ hook }: HookCall) => ({ hook: hook.name }),
+    },
     resolve: Resolve.asVoid,
   })
   @Method.Timeout({ timeout_ms: HOOK_TIMEOUT_MS })
