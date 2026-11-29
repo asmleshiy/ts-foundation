@@ -178,4 +178,62 @@ describe(Http.name, () => {
 
   })
 
+  describe('issueOf', () => {
+
+    describe('when the error has a response', () => {
+
+      it('should return the failure of its status', () => {
+        // When:
+        const sut = Http.issueOf(clientError(503, data))
+
+        // Then:
+        expect(sut).toBeInstanceOf(Http503ServiceUnavailableFailure)
+      })
+
+    })
+
+    describe('when the error has a request and no response', () => {
+
+      it('should return a ConnectionFailure', () => {
+        // Given:
+        const error = Object.assign(new Error('connect ECONNREFUSED'), { request: {} })
+
+        // When:
+        const sut = Http.issueOf(error)
+
+        // Then:
+        expect(sut).toBeInstanceOf(ConnectionFailure)
+      })
+
+    })
+
+    describe('when given a failure', () => {
+
+      it('should return it untouched', () => {
+        // Given:
+        const failure = new NotFoundFailure()
+
+        // Then:
+        expect(Http.issueOf(failure)).toBe(failure)
+      })
+
+    })
+
+    describe('when the error is not an HTTP client\'s', () => {
+
+      it.each<[string, unknown]>([
+        ['a plain error', new Error(faker.lorem.sentence())],
+        ['a driver error with a code', Object.assign(new Error(faker.lorem.sentence()), { code: '23505' })],
+        ['a response without a numeric status', Object.assign(new Error(), { response: { status: '503' } })],
+        ['a null request', Object.assign(new Error(), { request: null })],
+        ['a string', faker.lorem.word()],
+        ['undefined', undefined],
+      ])('should return undefined for %s', (_name, error) => {
+        expect(Http.issueOf(error)).toBeUndefined()
+      })
+
+    })
+
+  })
+
 })

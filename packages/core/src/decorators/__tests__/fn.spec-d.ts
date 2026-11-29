@@ -61,12 +61,22 @@ describe('Fn', () => {
     Fn.Bulk<number>()(send)
   })
 
-  it('should check entry and resolve of TryCatch against the function', () => {
-    expectTypeOf(Fn.TryCatch({ entry: (id: string) => ({ id }) })(find)).toEqualTypeOf<Find>()
+  it('should check logging.args and resolve of TryCatch against the function', () => {
+    expectTypeOf(Fn.TryCatch({
+      logging: {
+        args: (id: string) => ({ id }),
+      },
+    })(find)).toEqualTypeOf<Find>()
     expectTypeOf(Fn.TryCatch({ resolve: () => '' })(find)).toEqualTypeOf<Find>()
 
-    // @ts-expect-error entry takes a number, the function a string
-    Fn.TryCatch({ entry: (page: number) => ({ page }) })(find)
+    const paged = Fn.TryCatch({
+      logging: {
+        args: (page: number) => ({ page }),
+      },
+    })
+
+    // @ts-expect-error args takes a number, the function a string
+    paged(find)
 
     // @ts-expect-error resolve returns a number, the function a string
     Fn.TryCatch({ resolve: () => 1 })(find)

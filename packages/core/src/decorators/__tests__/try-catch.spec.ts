@@ -38,39 +38,43 @@ describe('Method.TryCatch', () => {
   class Target {
 
     @Method.TryCatch({
-      entry: (key: string) => ({ id: key }),
-      logging: true,
+      logging: {
+        args: (key: string) => ({ id: key }),
+      },
     })
     static async lookup (key: string): Promise<string> {
       return body(key)
     }
 
     @Method.TryCatch({
-      entry: (key: string) => ({ id: key }),
-      logging: true,
+      logging: {
+        args: (key: string) => ({ id: key }),
+      },
     })
     async fetch (key: string): Promise<string> {
       return body(key)
     }
 
     @Method.TryCatch({
-      entry: (key: string) => ({ id: key }),
-      logging: true,
+      logging: {
+        args: (key: string) => ({ id: key }),
+      },
     })
     read (key: string): string {
       return body(key)
     }
 
-    @Method.TryCatch({ entry: (key: string) => ({ id: key }) })
+    @Method.TryCatch()
     async quiet (key: string): Promise<string> {
       return body(key)
     }
 
     @Method.TryCatch({
-      entry: () => {
-        throw new Error('entry')
+      logging: {
+        args: () => {
+          throw new Error('args')
+        },
       },
-      logging: true,
     })
     async picky (key: string): Promise<string> {
       return body(key)
@@ -150,15 +154,14 @@ describe('Method.TryCatch', () => {
         expect(sut).toBe(value)
       })
 
-      it('should NOT report or pick an entry', async () => {
+      it('should NOT report or pick args', async () => {
         // Given:
-        const entry = vi.fn()
+        const args = vi.fn()
 
         class Picker {
 
           @Method.TryCatch({
-            entry,
-            logging: true,
+            logging: { args },
           })
           async run (): Promise<string> {
             return value
@@ -170,7 +173,7 @@ describe('Method.TryCatch', () => {
         await new Picker().run()
 
         // Then:
-        expect(entry).not.toHaveBeenCalled()
+        expect(args).not.toHaveBeenCalled()
         expect(log).not.toHaveBeenCalled()
       })
 
@@ -189,7 +192,7 @@ describe('Method.TryCatch', () => {
         await expect(sut).rejects.toBeInstanceOf(FailureInstance)
       })
 
-      it('should carry the message, the place, the entry and the original as cause', async () => {
+      it('should carry the message, the place and the original as cause, without the picked args', async () => {
         // Given:
         body.mockRejectedValue(error)
 
@@ -198,7 +201,7 @@ describe('Method.TryCatch', () => {
 
         // Then:
         await expect(sut).rejects.toMatchObject({
-          args: { id },
+          args: undefined,
           cause: error,
           message: error.message,
           method: 'fetch',
@@ -245,7 +248,7 @@ describe('Method.TryCatch', () => {
         await expect(sut).rejects.toBe(issue)
       })
 
-      it('should report it with the class and method names and the entry', async () => {
+      it('should report it with the class and method names and the picked args', async () => {
         // Given:
         const issue = new IssueInstance({
           cause: error,
@@ -276,7 +279,7 @@ describe('Method.TryCatch', () => {
 
     describe('when the issue is a failure naming its own place and args', () => {
 
-      it('should report its sender and method and merge its args over the entry', async () => {
+      it('should report its sender and method and merge its args over the picked ones', async () => {
         // Given:
         const scope = faker.lorem.word()
         const own = faker.string.uuid()
@@ -307,7 +310,7 @@ describe('Method.TryCatch', () => {
 
     })
 
-    describe('when the method has no entry and the failure has args', () => {
+    describe('when the method picks no args and the failure has args', () => {
 
       it('should report the args of the failure', async () => {
         // Given:
@@ -436,7 +439,7 @@ describe('Method.TryCatch', () => {
         expect(log).not.toHaveBeenCalled()
       })
 
-      it('should still reject with a FailureInstance carrying the entry', async () => {
+      it('should still reject with a FailureInstance', async () => {
         // Given:
         body.mockRejectedValue(error)
 
@@ -444,7 +447,7 @@ describe('Method.TryCatch', () => {
         const sut = new Target().quiet(id)
 
         // Then:
-        await expect(sut).rejects.toMatchObject({ args: { id } })
+        await expect(sut).rejects.toBeInstanceOf(FailureInstance)
       })
 
     })
@@ -567,7 +570,7 @@ describe('Method.TryCatch', () => {
 
     })
 
-    describe('when entry throws', () => {
+    describe('when logging.args throws', () => {
 
       it('should report without args', async () => {
         // Given:
@@ -675,9 +678,17 @@ describe('Method.TryCatch', () => {
        * Args the types reject at compile time, called past the types to check the runtime guard.
        */
       it.each<[string, object]>([
-        ['an entry that is not a function', { entry: 'id' }],
         ['a resolve that is not a function', { resolve: 'value' }],
-        ['logging other than true', { logging: false }],
+        ['logging other than true or an object', { logging: false }],
+        ['logging as an array', { logging: [] }],
+        ['logging args that is not a function', { logging: { args: 'id' } }],
+        ['a logging level that does not exist', { logging: { fatal: true } }],
+        ['a logging level that is not true or a filter', { logging: { error: 'all' } }],
+        ['a logging level with two filters', { logging: { error: { if: () => true, where: [] } } }],
+        ['a logging level whose where is not an array of classes', { logging: { warn: { where: ['Failure'] } } }],
+        ['a logging level whose if is not a function', { logging: { debug: { if: true } } }],
+        ['a transform that is not an array', { transform: () => undefined }],
+        ['a transform holding a value that is not a function', { transform: ['Http.issueOf'] }],
       ])('should throw TypeFailure for %s', (_name, args) => {
         expect(() => Reflect.apply(Method.TryCatch, undefined, [args])).toThrow(TypeFailure)
       })

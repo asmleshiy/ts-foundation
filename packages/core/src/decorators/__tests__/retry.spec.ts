@@ -347,6 +347,22 @@ describe('Method.Retry', () => {
 
   })
 
+  describe('when a filter is not of its type', () => {
+
+    /**
+     * Filters the types reject at compile time, called past the types to check the runtime guard.
+     */
+    it.each<[string, object]>([
+      ['a where that is not an array', { where: Error }],
+      ['a where holding a value that is not a class', { where: ['Error'] }],
+      ['a where_not holding a value that is not a class', { where_not: [404] }],
+      ['an if that is not a function', { if: true }],
+    ])('should throw TypeFailure for %s', (_name, args) => {
+      expect(() => Reflect.apply(Method.Retry, undefined, [args])).toThrow(TypeFailure)
+    })
+
+  })
+
   it('should keep the method name', () => {
     expect(new Target().run.name).toBe('run')
   })

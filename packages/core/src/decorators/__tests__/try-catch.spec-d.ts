@@ -1,8 +1,13 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
 import { Method } from '..'
-import { Issue } from '../../exceptions'
-import { Resolve } from '../../operators'
+import {
+  ConnectionFailure,
+  Http404NotFoundFailure,
+  isFailure,
+  Issue,
+} from '../../exceptions'
+import { Http, Resolve } from '../../operators'
 
 describe('Method.TryCatch', () => {
 
@@ -24,15 +29,23 @@ describe('Method.TryCatch', () => {
     expectTypeOf(Target).toBeConstructibleWith()
   })
 
-  it('should accept an entry taking the arguments of the method, or fewer', () => {
+  it('should accept logging.args taking the arguments of the method, or fewer', () => {
     class Target {
 
-      @Method.TryCatch({ entry: (id: string, page: number) => ({ id, page }) })
+      @Method.TryCatch({
+        logging: {
+          args: (id: string, page: number) => ({ id, page }),
+        },
+      })
       async fetch (id: string, page: number): Promise<string> {
         return `${ id }${ page }`
       }
 
-      @Method.TryCatch({ entry: () => ({ scope: 'all' }) })
+      @Method.TryCatch({
+        logging: {
+          args: () => ({ scope: 'all' }),
+        },
+      })
       async list (id: string): Promise<string> {
         return id
       }
@@ -42,11 +55,15 @@ describe('Method.TryCatch', () => {
     expectTypeOf(Target).toBeConstructibleWith()
   })
 
-  it('should reject an entry not taking the arguments of the method', () => {
+  it('should reject logging.args not taking the arguments of the method', () => {
     class Target {
 
-      // @ts-expect-error entry takes a number, the method a string
-      @Method.TryCatch({ entry: (page: number) => ({ page }) })
+      // @ts-expect-error args takes a number, the method a string
+      @Method.TryCatch({
+        logging: {
+          args: (page: number) => ({ page }),
+        },
+      })
       async fetch (id: string): Promise<string> {
         return id
       }
@@ -113,10 +130,59 @@ describe('Method.TryCatch', () => {
   })
 
   it('should reject logging other than true', () => {
-    // @ts-expect-error logging takes true only
+    // @ts-expect-error logging takes true or an object
     Method.TryCatch({ logging: false })
 
     expectTypeOf(Method.TryCatch).toBeCallableWith()
+  })
+
+  it('should accept levels taking true or one filter, beside args', () => {
+    class Target {
+
+      @Method.TryCatch({
+        logging: {
+          args: (id: string) => ({ id }),
+          debug: true,
+          error: { where_not: [Http404NotFoundFailure] },
+          info: { if: isFailure },
+          warn: { where: [ConnectionFailure] },
+        },
+      })
+      async fetch (id: string): Promise<string> {
+        return id
+      }
+
+    }
+
+    expectTypeOf(Target).toBeConstructibleWith()
+  })
+
+  it('should reject a level that does not exist', () => {
+    Method.TryCatch({
+      logging: {
+        // @ts-expect-error fatal is not a level
+        fatal: true,
+      },
+    })
+  })
+
+  it('should reject a level with two filters', () => {
+    Method.TryCatch({
+      logging: {
+        error: {
+          if: isFailure,
+          // @ts-expect-error one of where, where_not and if
+          where: [ConnectionFailure],
+        },
+      },
+    })
+  })
+
+  it('should accept transform as a list of issue transformers', () => {
+    Method.TryCatch({ transform: [Http.issueOf] })
+
+    // @ts-expect-error a transformer returns an issue or undefined
+    Method.TryCatch({ transform: [(e: unknown) => String(e)] })
   })
 
 })
