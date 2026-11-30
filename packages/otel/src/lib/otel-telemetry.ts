@@ -55,6 +55,7 @@ type Instruments = {
   batch_size: Histogram
   cache_requests: Counter
   concurrency_wait: Histogram
+  filter_skipped: Counter
   interval_runs: Counter
   lock_skipped: Counter
   lock_wait: Histogram
@@ -78,6 +79,10 @@ const instrumentsOf = (meter: Meter): Instruments => ({
   concurrency_wait: meter.createHistogram('ts_foundation.concurrency.wait.duration', {
     description: 'Time a Concurrency call waited for a slot',
     unit: 's',
+  }),
+  filter_skipped: meter.createCounter('ts_foundation.filter.skipped', {
+    description: 'Calls Filter skipped',
+    unit: '{call}',
   }),
   interval_runs: meter.createCounter('ts_foundation.interval.runs', {
     description: 'Runs Interval made, by result',
@@ -225,6 +230,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
 
         return {}
       case 'exception':
+        return {}
+      case 'filtered':
+        instruments.filter_skipped.add(1, attributes)
+
         return {}
       case 'interval.run':
         instruments.interval_runs.add(1, attributes)

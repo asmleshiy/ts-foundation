@@ -50,7 +50,10 @@ const segmentOf = (segment: PropertyKey | { readonly key: PropertyKey }): string
   return typeof key === 'number' ? `[${ key }]` : `.${ String(key) }`
 }
 
-const issueOf = (label: string, { code, message, path = [] }: StandardIssueLike): ValidationIssue => ({
+/**
+ * @description A Standard Schema issue as a `ValidationIssue`, its path starting at `label`.
+ */
+export const validationIssueOf = (label: string, { code, message, path = [] }: StandardIssueLike): ValidationIssue => ({
   code: typeof code === 'string' ? code : 'custom',
   message,
   path: `${ label }${ path.map(segmentOf).join('') }`,
@@ -97,7 +100,7 @@ const buildArgs = <O extends readonly ArgEntry[]> (args: ArgsArgs<O>): Wrap => {
         throw new TypeFailure({ message: `${ DECORATOR } takes a Standard Schema that validates synchronously` })
       }
 
-      if (result.issues) issues.push(...result.issues.map(found => issueOf(labelOf(index), found)))
+      if (result.issues) issues.push(...result.issues.map(found => validationIssueOf(labelOf(index), found)))
       else params[index] = result.value
     })
 

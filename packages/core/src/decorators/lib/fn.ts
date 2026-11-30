@@ -4,12 +4,14 @@ import { BulkFn } from './bulk'
 import { compose } from './compose'
 import { ConcurrencyFn } from './concurrency'
 import { DelayFn } from './delay'
+import { FilterFn } from './filter'
 import { forget } from './forget'
 import { HashTableFn } from './hash-table'
 import { InstanceFn } from './instance'
 import { IntervalFn } from './interval'
 import { OnceFn } from './once'
 import { RetryFn } from './retry'
+import { ReturnFn } from './return'
 import { SingleFn } from './single'
 import { ThrottleFn } from './throttle'
 import { TimeoutFn } from './timeout'
@@ -24,12 +26,14 @@ type FnDecorators = {
   compose: typeof compose
   Concurrency: typeof ConcurrencyFn
   Delay: typeof DelayFn
+  Filter: typeof FilterFn
   forget: typeof forget
   HashTable: typeof HashTableFn
   Instance: typeof InstanceFn
   Interval: typeof IntervalFn
   Once: typeof OnceFn
   Retry: typeof RetryFn
+  Return: typeof ReturnFn
   Single: typeof SingleFn
   Throttle: typeof ThrottleFn
   Timeout: typeof TimeoutFn
@@ -75,12 +79,14 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   compose,
   Concurrency: ConcurrencyFn,
   Delay: DelayFn,
+  Filter: FilterFn,
   forget,
   HashTable: HashTableFn,
   Instance: InstanceFn,
   Interval: IntervalFn,
   Once: OnceFn,
   Retry: RetryFn,
+  Return: ReturnFn,
   Single: SingleFn,
   Throttle: ThrottleFn,
   Timeout: TimeoutFn,

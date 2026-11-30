@@ -179,8 +179,27 @@ export type SharedSingleErrorArgs<P extends unknown[] = unknown[]> = {
   ttl_ms?: number
 }
 
+/**
+ * @description `Method.Delay`: a wait before each call, fixed or a random time in a range.
+ */
 export type DelayArgs = {
+
+  /**
+   * The wait before each call, in milliseconds; with `max_delay_ms`, the shortest wait. Below `0` counts as `0`.
+   *
+   * @default 0
+   */
   delay_ms: number
+
+  /**
+   * The longest wait, in milliseconds: each call waits a uniform random time between `delay_ms` and it, so callers
+   * released together do not run together. Below `delay_ms` throws `TypeFailure`.
+   */
+  max_delay_ms?: number
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 
@@ -796,6 +815,47 @@ export interface TraceDecorator<P extends unknown[]> {
 }
 
 /**
+ * @description `Method.Filter` args: `if` decides from the arguments whether a call runs.
+ */
+export type FilterArgs<P extends unknown[] = unknown[]> = {
+
+  /**
+   * Whether the call runs: takes the method's arguments; `true` runs the method, anything else skips it and the call
+   * resolves to `undefined`. One that throws rejects the call with its error.
+   */
+  if: (...params: P) => boolean
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+}
+
+/**
+ * @description Rejects a method whose arguments `if` cannot take, or whose promise cannot resolve to `undefined`.
+ */
+export type Filterable<F extends AsyncMethod, P extends unknown[]> = [(...params: P) => unknown] extends [
+  (...params: Parameters<F>) => unknown
+]
+  ? undefined extends Awaited<ReturnType<F>>
+    ? unknown
+    : { 'a filtered call resolves to undefined: return Promise<T | undefined>': never }
+  : { 'if must take the arguments of the method': never }
+
+/**
+ * @description `Method.Filter()`: an async method whose promise can resolve to `undefined`, and whose arguments `if`
+ * takes.
+ */
+export interface FilterDecorator<P extends unknown[]> {
+  <F extends AsyncMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Filterable<F, P>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AsyncMethod>(method: F & Filterable<F, P>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
  * @description The Standard Schema interface `Method.Args` reads: `validate` gives a value of type `T` or issues,
  * each with a `message`, a `path` and, as some libraries give it, a `code`.
  */
@@ -902,6 +962,92 @@ export interface ArgsDecorator<O extends readonly ArgEntry[]> {
 export type ArgsFnDecorator<O extends readonly ArgEntry[]> = <F extends AnyMethod>(fn: F & Mappable<F, O>) => F
 
 /**
+ * @description What `Method.Return` takes for the result: a Standard Schema, or a function mapping it (given the
+ * method's arguments as well).
+ */
+export type ReturnEntry = StandardSchemaLike<any> | ((value: any, args: unknown[]) => unknown)
+
+/**
+ * @description A result holding the value `Method.Return` checks, an `Output` mostly (`Output.wrap`).
+ */
+export type ReturnWrap<R = any, V = any> = {
+
+  /**
+   * Takes the value out of the result for `of`, given the method's arguments as well.
+   */
+  get: (result: R, args: unknown[]) => V
+
+  /**
+   * Puts what `of` gives back into a new result; without it, `of` only validates and the result is returned as it is.
+   */
+  set?: (value: V, result: R) => R
+}
+
+/**
+ * @description `Method.Return` args: the schema or function for the result in `of`, the value inside the result in
+ * `wrap`, and the failure class thrown in `exception`.
+ */
+export type ReturnArgs<E extends ReturnEntry, W extends ReturnWrap | undefined = undefined> = {
+
+  /**
+   * The failure class thrown on issues, built from the library's failure args.
+   *
+   * @default RuntimeFailure
+   */
+  exception?: FailureClass
+
+  /**
+   * A Standard Schema validating the result and giving the value it outputs, or a function `(value, args) => mapped`
+   * giving its result.
+   */
+  of: E
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * The value inside the result `of` checks: `get` takes it out, `set` puts what `of` gives back.
+   */
+  wrap?: W
+}
+
+type ReturnFits<T, E, W> = W extends ReturnWrap
+  ? [W['get']] extends [(result: T, args: unknown[]) => unknown]
+    ? W extends { set: (value: infer V, result: any) => infer R }
+      ? [ArgOutput<E>] extends [V] ? [R] extends [T] ? true : false : false
+      : true
+    : false
+  : [ArgOutput<E>] extends [T] ? true : false
+
+/**
+ * @description Rejects a method whose result, awaited, `of` cannot give, or `wrap` cannot take and give back.
+ */
+export type Returnable<F extends AnyMethod, E, W> = ReturnFits<Awaited<ReturnType<F>>, E, W> extends true
+  ? unknown
+  : { 'of, through wrap when given, must give the result type of the method': never }
+
+/**
+ * @description `Method.Return()`: `of`, through `wrap` when given, gives the method's result type.
+ */
+export interface ReturnDecorator<E extends ReturnEntry, W extends ReturnWrap | undefined> {
+  <F extends AnyMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Returnable<F, E, W>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AnyMethod>(method: F & Returnable<F, E, W>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
+ * @description `Fn.Return()`: `of`, through `wrap` when given, gives the function's result type.
+ */
+export type ReturnFnDecorator<E extends ReturnEntry, W extends ReturnWrap | undefined> = <F extends AnyMethod>(
+  fn: F & Returnable<F, E, W>,
+) => F
+
+/**
  * @description A function wrapper (`Fn`): `M` is the kind of function it accepts; the wrapper has the function's
  * type.
  */
@@ -936,6 +1082,12 @@ export type GroupedFnDecorator<P extends unknown[], M extends AnyMethod = AsyncM
  * @description `Fn.Trace()`: `attributes` takes the function's arguments.
  */
 export type TraceFnDecorator<P extends unknown[]> = <F extends AnyMethod>(fn: F & Traceable<F, P>) => F
+
+/**
+ * @description `Fn.Filter()`: an async function whose promise can resolve to `undefined`, and whose arguments `if`
+ * takes.
+ */
+export type FilterFnDecorator<P extends unknown[]> = <F extends AsyncMethod>(fn: F & Filterable<F, P>) => F
 
 /**
  * @description `Fn.TryCatch()`: `logging.args` takes the function's arguments and `resolve` returns its result type.

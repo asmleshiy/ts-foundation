@@ -75,6 +75,7 @@ seconds.
 | `ts_foundation.concurrency.wait.duration` | histogram | `Concurrency`           | —                               |
 | `ts_foundation.lock.wait.duration`        | histogram | `Single`                | —                               |
 | `ts_foundation.lock.skipped`              | counter   | `Single`                | —                               |
+| `ts_foundation.filter.skipped`            | counter   | `Filter`                | —                               |
 | `ts_foundation.bulk.batch.size`           | histogram | `Bulk`                  | `error.type` on a failed send   |
 | `ts_foundation.bulk.send.duration`        | histogram | `Bulk`                  | `error.type` on a failed send   |
 | `ts_foundation.timeouts`                  | counter   | `Timeout`               | —                               |

@@ -3,12 +3,14 @@ import { Broadcast, BroadcastListener } from './broadcast'
 import { Bulk } from './bulk'
 import { Concurrency } from './concurrency'
 import { Delay } from './delay'
+import { Filter } from './filter'
 import { forget } from './forget'
 import { HashTable } from './hash-table'
 import { Instance } from './instance'
 import { Interval } from './interval'
 import { Once } from './once'
 import { Retry } from './retry'
+import { Return } from './return'
 import { Single } from './single'
 import { Throttle } from './throttle'
 import { Timeout } from './timeout'
@@ -22,12 +24,14 @@ type MethodDecorators = {
   Bulk: typeof Bulk
   Concurrency: typeof Concurrency
   Delay: typeof Delay
+  Filter: typeof Filter
   forget: typeof forget
   HashTable: typeof HashTable
   Instance: typeof Instance
   Interval: typeof Interval
   Once: typeof Once
   Retry: typeof Retry
+  Return: typeof Return
   Single: typeof Single
   Throttle: typeof Throttle
   Timeout: typeof Timeout
@@ -61,12 +65,14 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Bulk,
   Concurrency,
   Delay,
+  Filter,
   forget,
   HashTable,
   Instance,
   Interval,
   Once,
   Retry,
+  Return,
   Single,
   Throttle,
   Timeout,

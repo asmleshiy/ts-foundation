@@ -12,6 +12,14 @@ type OutputConstructorArgs<T> = {
   result?: T | undefined
 }
 
+/**
+ * @description `Output.wrap`: fits `ReturnWrap` of `Method.Return` by shape, so operators does not import decorators.
+ */
+export type OutputWrap = {
+  readonly get: (output: Output<any>) => any
+  readonly set: (value: any) => Output<any>
+}
+
 const undefinedOrThrow = (failure: Failure | undefined): undefined | never => {
   if (failure) throw failure
 
@@ -65,6 +73,15 @@ export class Output<T> {
   static getResult = <T>({ result }: Output<T>): T | undefined => result
 
   static getFailure = <T>({ failure }: Output<T>): Failure | undefined => failure
+
+  /**
+   * @description The `wrap` of `Method.Return` for an `Output`: `of` checks its result, and what `of` gives goes into
+   * a new output; an output carrying a failure is returned as it is.
+   */
+  static wrap: OutputWrap = Object.freeze({
+    get: Output.getResult,
+    set: Output.from,
+  })
 
   /**
    * @description Throws the failure; otherwise returns the output.
