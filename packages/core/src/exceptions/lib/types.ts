@@ -6,9 +6,25 @@ import { Issue } from './issue'
  * @description The plain shape of an issue.
  */
 export type TIssue = {
+
+  /**
+   * The issue's code, `scope.code` or `scope.code.sub`; the class's own when left out of the constructor.
+   */
   code: string
+
+  /**
+   * The HTTP status a handler answers with; the class's own when left out of the constructor.
+   */
   http_status: number | undefined
+
+  /**
+   * The issue's message; the class's default when left out of the constructor.
+   */
   message: string
+
+  /**
+   * The class's name.
+   */
   name: string
 }
 
@@ -25,6 +41,10 @@ export type IssueInstanceConstructorArgs = Combine<
     >
   >
   & {
+
+    /**
+     * The error it wraps, kept with its stack.
+     */
     cause?: unknown
   }
 >
@@ -36,8 +56,20 @@ export type IssueInstanceConstructorArgs = Combine<
 export type TFailure<T extends object = object> = Combine<
   & TIssue
   & {
+
+    /**
+     * The input the failure happened with.
+     */
     args: T | undefined
+
+    /**
+     * The name of the method it happened in.
+     */
     method: string | undefined
+
+    /**
+     * What raised it: the class of the method, or the library's decorator.
+     */
     sender: string | undefined
   }
 >
@@ -48,6 +80,10 @@ export type TFailure<T extends object = object> = Combine<
 export type FailureInstanceConstructorArgs<T extends object = object> = Combine<
   & Partial<Omit<TFailure<T>, 'name'>>
   & {
+
+    /**
+     * The error it wraps, kept with its stack.
+     */
     cause?: unknown
   }
 >
@@ -66,6 +102,10 @@ export type ValidationIssue = {
  * @description The `args` of a `ValidationFailure`: every problem found.
  */
 export type ValidationArgs = {
+
+  /**
+   * Every problem found, each with its path.
+   */
   issues: ValidationIssue[]
 }
 

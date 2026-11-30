@@ -7,10 +7,17 @@ import { Cluster, Redis } from 'ioredis'
 export type RedisClient = Cluster | Redis
 
 /**
- * @description `prefix` starts every key the adapter writes (`'billing:'`); it is required, and may not be
- * empty or hold `{` or `}`.
+ * @description The args of the store adapters and `redisStores`.
  */
 export type RedisStoreArgs = {
+
+  /**
+   * The client the adapter runs its commands on, owned by the application.
+   */
   client: RedisClient
+
+  /**
+   * Starts every key the adapter writes (`'billing:'`); not empty, without `{` or `}`.
+   */
   prefix: string
 }

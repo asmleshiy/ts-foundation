@@ -64,16 +64,22 @@ type Collected = {
 }
 
 /**
- * @description How `Schema.encode` writes the fields `secret` and `hidden` mark: `mask_secrets` writes a secret value
- * as `SECRET_MASK` (`********`), `omit_hidden` leaves a hidden field out, at any depth; both off by default, every
- * value written as it is.
+ * @description How `Schema.encode` writes the fields `secret` and `hidden` mark, at any depth.
  */
 export type EncodeOptions = {
 
-  /** @description Writes every `secret` field as `SECRET_MASK` (`********`). */
+  /**
+   * @description Writes every `secret` field as `SECRET_MASK` (`********`).
+   *
+   * @default false
+   */
   mask_secrets?: boolean
 
-  /** @description Leaves every `hidden` field out. */
+  /**
+   * @description Leaves every `hidden` field out.
+   *
+   * @default false
+   */
   omit_hidden?: boolean
 }
 
@@ -83,7 +89,15 @@ export type EncodeOptions = {
 export type EncodeArgs<T> = Combine<
   & EncodeOptions
   & {
+
+    /**
+     * @description The class with `Field` decorators `value` is written by; `value`'s own class when left out.
+     */
     of?: SchemaClass<T>
+
+    /**
+     * @description An instance of a class with `Field` decorators, or any object when `of` names the class.
+     */
     value: T
   }
 >
@@ -101,7 +115,15 @@ export type AliasedClass<T, A extends FieldAlias> = MappedClass<FieldsOf<T>> & {
  * @description The args of `Schema.Aliased`: the class, and the `FieldAlias` rule naming all its fields.
  */
 export type AliasedArgs<T, A extends FieldAlias> = {
+
+  /**
+   * @description The `FieldAlias` rule naming every field.
+   */
   alias: A
+
+  /**
+   * @description The class whose fields are copied.
+   */
   of: SchemaClass<T>
 }
 
@@ -111,7 +133,15 @@ export type AliasedArgs<T, A extends FieldAlias> = {
 export type AliasedEncodeArgs<T, A extends FieldAlias> = Combine<
   & EncodeOptions
   & {
+
+    /**
+     * @description The class made by `Schema.Aliased`.
+     */
     of: AliasedClass<T, A>
+
+    /**
+     * @description Any object holding the class's fields.
+     */
     value: FieldsOf<T>
   }
 >
@@ -140,8 +170,22 @@ export type AliasedRecord<T, A extends FieldAlias> = {
 }
 
 export type ParseArgs<T> = {
+
+  /**
+   * @description The class with `Field` decorators to parse into, or a Standard Schema, validated synchronously.
+   */
   of: SchemaClass<T> | StandardSchema<T>
+
+  /**
+   * @description Reports the keys the class does not declare, nested classes included, instead of leaving them out.
+   *
+   * @default false
+   */
   strict?: boolean
+
+  /**
+   * @description The value to parse.
+   */
   value: unknown
 }
 
@@ -161,6 +205,10 @@ export type MappedClass<T> = new () => T
  * @description The args of a `Schema` call about one class.
  */
 export type ClassArgs<T> = {
+
+  /**
+   * @description The class with `Field` decorators.
+   */
   of: SchemaClass<T>
 }
 
@@ -168,25 +216,48 @@ export type ClassArgs<T> = {
  * @description The args of a `Schema` call about a class or a field.
  */
 export type SourceArgs<O extends FieldSource> = {
+
+  /**
+   * @description The class with `Field` decorators, or the field's source.
+   */
   of: O
 }
 
 /**
- * @description The args of `Schema.Merge`: the classes to merge, a later one winning on a field they share.
+ * @description The args of `Schema.Merge`.
  */
 export type MergeArgs<C extends readonly SchemaClass<object>[]> = {
+
+  /**
+   * @description The classes to merge, a later one winning on a field they share.
+   */
   of: C
 }
 
 /**
- * @description The args of `Schema.openapi`: the classes to document.
+ * @description The args of `Schema.openapi`.
  */
 export type OpenApiArgs = {
+
+  /**
+   * @description The classes to document.
+   */
   schemas: readonly SchemaClass<unknown>[]
 }
 
+/**
+ * @description The args of `Schema.Omit` and `Schema.Pick`.
+ */
 export type KeysArgs<T, K extends keyof FieldsOf<T>> = {
+
+  /**
+   * @description The fields `Omit` leaves out, or `Pick` keeps.
+   */
   keys: readonly K[]
+
+  /**
+   * @description The class whose fields are copied.
+   */
   of: SchemaClass<T>
 }
 

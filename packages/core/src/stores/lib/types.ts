@@ -8,6 +8,10 @@ export type StoreKey = {
 }
 
 export type CacheDeleteArgs = {
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
 }
 
@@ -21,13 +25,33 @@ export type CacheEntry = {
 }
 
 export type CacheGetArgs = {
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
 }
 
 export type CacheSetArgs = {
+
+  /**
+   * Writes only while it is still the generation of `key.name`; `set` returns `false` otherwise.
+   */
   generation?: string
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
+
+  /**
+   * How long the value lasts, in milliseconds; never expires when left out.
+   */
   ttl_ms?: number
+
+  /**
+   * The encoded value.
+   */
   value: string
 }
 
@@ -48,18 +72,46 @@ export type CacheStore = {
 }
 
 export type LockAcquireArgs = {
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
+
+  /**
+   * How long the lock lasts without an `extend`, in milliseconds.
+   */
   ttl_ms: number
 }
 
 export type LockExtendArgs = {
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
+
+  /**
+   * The token `acquire` returned.
+   */
   token: string
+
+  /**
+   * The new expiry, in milliseconds from now.
+   */
   ttl_ms: number
 }
 
 export type LockReleaseArgs = {
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
+
+  /**
+   * The token `acquire` returned.
+   */
   token: string
 }
 
@@ -77,8 +129,20 @@ export type LockStore = {
 }
 
 export type RateTakeArgs = {
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
+
+  /**
+   * Starts allowed in any `per_ms` window.
+   */
   limit: number
+
+  /**
+   * The window's length, in milliseconds.
+   */
   per_ms: number
 }
 
@@ -104,24 +168,64 @@ export type QueueEntry = {
 }
 
 export type QueuePushArgs = {
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
+
+  /**
+   * The encoded entries, in order.
+   */
   values: string[]
 }
 
 export type QueueClaimArgs = {
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
+
+  /**
+   * Entries claimed at most.
+   */
   limit: number
+
+  /**
+   * How long the claim lasts without an `extend`, in milliseconds.
+   */
   ttl_ms: number
 }
 
 export type QueueExtendArgs = {
+
+  /**
+   * The ids of the claimed entries.
+   */
   ids: string[]
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
+
+  /**
+   * The new expiry of the claim, in milliseconds from now.
+   */
   ttl_ms: number
 }
 
 export type QueueAckArgs = {
+
+  /**
+   * The ids of the entries to remove.
+   */
   ids: string[]
+
+  /**
+   * Where the value lives: `name` is the decorator's `shared` key, `id` the group or arguments' key.
+   */
   key: StoreKey
 }
 
@@ -144,13 +248,34 @@ export type QueueStore = {
 export type BusHandler = (message: string) => Promise<void> | void
 
 export type BusPublishArgs = {
+
+  /**
+   * The channel's name, under the adapter's namespace.
+   */
   channel: string
+
+  /**
+   * The encoded message.
+   */
   message: string
 }
 
 export type BusSubscribeArgs = {
+
+  /**
+   * The channel's name, under the adapter's namespace.
+   */
   channel: string
+
+  /**
+   * The group sharing the messages: one subscription of it gets each message, at least once. Without it, the
+   * subscription gets each message published while it is subscribed, at most once.
+   */
   group?: string
+
+  /**
+   * Called with each message, one at a time.
+   */
   handler: BusHandler
 }
 

@@ -15,19 +15,46 @@ const BRACES = /[{}]/
 const READ_COUNT = 100
 
 /**
- * @description `client` runs commands; `subscriber` is a second client the adapter subscribes with, since a
- * subscribed Redis connection runs nothing else. Both stay owned by the application. Channels live under
- * `namespace` (`broadcast` unless set), outside any store prefix: services sharing a channel use the same one.
- * `max_length` trims each channel's stream (10 000 messages, approximately); `claim_ttl_ms` is how long a group
- * message stays idle before another subscription of the group takes it over (30 s); `poll_ms` how often a
- * subscription reads its stream when no publish wakes it (1 s).
+ * @description The args of `RedisBusStore`. Both clients stay owned by the application.
  */
 export type RedisBusStoreArgs = {
+
+  /**
+   * How long a group message stays idle, in milliseconds, before another subscription of the group takes it over.
+   *
+   * @default 30_000
+   */
   claim_ttl_ms?: number
+
+  /**
+   * The client the adapter runs its commands on.
+   */
   client: RedisClient
+
+  /**
+   * The messages each channel's stream is trimmed to, approximately.
+   *
+   * @default 10_000
+   */
   max_length?: number
+
+  /**
+   * Holds the channels, outside any store prefix: services sharing a channel use the same one.
+   *
+   * @default 'broadcast'
+   */
   namespace?: string
+
+  /**
+   * How often a subscription reads its stream when no publish wakes it, in milliseconds.
+   *
+   * @default 1_000
+   */
   poll_ms?: number
+
+  /**
+   * A second client the adapter subscribes with, since a subscribed Redis connection runs nothing else.
+   */
   subscriber: RedisClient
 }
 

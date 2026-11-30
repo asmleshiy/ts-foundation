@@ -16,8 +16,21 @@ export type ConfigHandle<T> = {
 }
 
 export type RegisterArgs<T> = {
+
+  /**
+   * The config class, of `Field` decorators.
+   */
   of: SchemaClass<T>
+
+  /**
+   * The scope the config belongs to, which `check`, `variables` and the docs can be limited to; the global scope
+   * when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * Where the variables are read from; `process.env` when left out.
+   */
   source?: ConfigSource
 }
 
@@ -25,12 +38,24 @@ export type RegisterArgs<T> = {
  * @description Which registered configs a call is about: those of `scope`, or every one.
  */
 export type ScopeArgs = {
+
+  /**
+   * The scope whose configs the call is about; every registered config when left out.
+   */
   scope?: TsFoundationScope
 }
 
 export type MarkdownArgs = Combine<
   & ScopeArgs
-  & { example?: boolean }
+  & {
+
+    /**
+     * Adds an Example section, a `.env` text of the variables.
+     *
+     * @default true
+     */
+    example?: boolean
+  }
 >
 
 /**

@@ -12,10 +12,30 @@ import { Combine } from '../../types'
  * @description The default stores decorators use for `shared` state; a store named as `undefined` is removed.
  */
 export type TsFoundationStores = {
+
+  /**
+   * The store of `Broadcast`, `BroadcastListener` and the clears of `Method.forget({ name })` across processes.
+   */
   bus?: BusStore | undefined
+
+  /**
+   * The store of shared `Instance` and `HashTable`.
+   */
   cache?: CacheStore | undefined
+
+  /**
+   * The store of shared `Single` and `Interval`.
+   */
   lock?: LockStore | undefined
+
+  /**
+   * The store of shared `Bulk`.
+   */
   queue?: QueueStore | undefined
+
+  /**
+   * The store of shared `Throttle`.
+   */
   rate?: RateStore | undefined
 }
 
@@ -25,17 +45,65 @@ export type LogLevel = 'debug' | 'error' | 'info' | 'warn'
  * @description One log record; its fields mirror a `Failure`, with `cause` holding the error behind it.
  */
 export type LogArgs = {
+
+  /**
+   * The input the failure happened with, with what `logging.args` of `Method.TryCatch` picked.
+   */
   args?: object | undefined
+
+  /**
+   * The error behind the issue.
+   */
   cause?: unknown
+
+  /**
+   * The issue's code, `scope.code` or `scope.code.sub`.
+   */
   code?: string | undefined
+
+  /**
+   * The level the issue is reported at.
+   */
   level: LogLevel
+
+  /**
+   * The issue's message.
+   */
   message: string
+
+  /**
+   * The name of the method the issue happened in.
+   */
   method: string
+
+  /**
+   * The issue's class name.
+   */
   name: string
+
+  /**
+   * The name of the scope reporting it.
+   */
   scope: string
+
+  /**
+   * What raised the issue: the class of the method, or the library's decorator.
+   */
   sender: string
+
+  /**
+   * The active span's id, with a telemetry hook in the scope.
+   */
   span_id?: string | undefined
+
+  /**
+   * The issue's stack.
+   */
   stack?: string | undefined
+
+  /**
+   * The active trace's id, with a telemetry hook in the scope.
+   */
   trace_id?: string | undefined
 }
 
@@ -47,38 +115,58 @@ export interface Logger {
 }
 
 /**
- * @description `logger` is the logger to report to; `null` reports nothing; `undefined` uses the parent scope's,
- * the console for the global scope.
+ * @description `setLogger` args.
  */
 export type TsFoundationLoggerArgs = {
+
+  /**
+   * The logger to report to; `null` reports nothing; `undefined` uses the parent scope's, the console for the global
+   * scope.
+   */
   logger: Logger | null | undefined
 }
 
 /**
- * @description `telemetry` is the hook decorators record to; `null` records nothing; `undefined` uses the parent
- * scope's, none for the global scope.
+ * @description `setTelemetry` args.
  */
 export type TsFoundationTelemetryArgs = {
+
+  /**
+   * The hook decorators record to; `null` records nothing; `undefined` uses the parent scope's, none for the global
+   * scope.
+   */
   telemetry: Telemetry | null | undefined
 }
 
 /**
- * @description `transformers` turn the errors they recognise into issues of the library for `Method.TryCatch`, tried
- * in order; `[]` uses none; `undefined` uses the parent scope's, none for the global scope.
+ * @description `setTransformers` args.
  */
 export type TsFoundationTransformersArgs = {
+
+  /**
+   * Turn the errors they recognise into issues of the library for `Method.TryCatch`, tried in order; `[]` uses none;
+   * `undefined` uses the parent scope's, none for the global scope.
+   */
   transformers: readonly IssueTransformer[] | undefined
 }
 
 /**
- * @description `every_ms` is how often the scope's local caches drop their expired results from memory; `undefined`
- * uses the parent scope's, every 60 seconds for the global scope.
+ * @description `setCacheSweep` args.
  */
 export type TsFoundationCacheSweepArgs = {
+
+  /**
+   * How often the scope's local caches drop their expired results from memory, in milliseconds; `undefined` uses the
+   * parent scope's, `CACHE_SWEEP_MS` (`60_000`) for the global scope.
+   */
   every_ms: number | undefined
 }
 
 export type TsFoundationScopeArgs = {
+
+  /**
+   * The scope's name, in its log records, telemetry and bus channels.
+   */
   name: string
 }
 
@@ -117,16 +205,38 @@ export type TelemetryMessage = {
 }
 
 /**
- * @description A span of `Method.Trace`, of `BroadcastListener` handling a message or of an `Interval` run: `function`
- * is the class and method name, `name` the span's, `message` the message a consumer span handles, `root` a span that
- * starts a trace of its own instead of joining the active one.
+ * @description A span of `Method.Trace`, of `BroadcastListener` handling a message or of an `Interval` run.
  */
 export type TelemetrySpanArgs = {
+
+  /**
+   * The span's attributes, those `Method.Trace`'s `attributes` picked.
+   */
   attributes: TelemetryAttributes
+
+  /**
+   * The class and method, `Class.method`.
+   */
   function: string
+
+  /**
+   * The message a consumer span handles.
+   */
   message?: TelemetryMessage
+
+  /**
+   * The span's name.
+   */
   name: string
+
+  /**
+   * `true` starts a trace of its own instead of joining the active one.
+   */
   root?: boolean
+
+  /**
+   * The name of the decorator's scope.
+   */
   scope: string
 }
 

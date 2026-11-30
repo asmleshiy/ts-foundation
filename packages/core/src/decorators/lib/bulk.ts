@@ -153,7 +153,7 @@ const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>)
  * pushed; a push that fails rejects with `StoreFailure`, entries JSON cannot encode or no store registered
  * reject with `TypeFailure`. A process sends `per_ms` after its first push since its last send, or at once when
  * its pushes reach `amount`; a send claims up to `amount` entries pushed by any process, entries of a dead
- * process included, and sends them in batches per group. The claim lasts `ttl_ms` (30 s by default) and is
+ * process included, and sends them in batches per group. The claim lasts `ttl_ms` and is
  * extended while the method runs. Entries are removed once the method settles: a rejection is neither
  * reported nor retried, so stack `Method.TryCatch` and `Method.Retry` under `Bulk`. Delivery is at
  * least once (a process that dies mid-send, or a failed acknowledgement, lets the batch be sent again) and

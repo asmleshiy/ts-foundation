@@ -32,8 +32,22 @@ const NAME = '@ts-foundation/otel'
 const OTHER = '_OTHER'
 
 export type OtelTelemetryArgs = {
+
+  /**
+   * Measures the decorators' events with its `ts_foundation.*` instruments; the global OpenTelemetry meter when left
+   * out.
+   */
   meter?: Meter
+
+  /**
+   * Writes the trace context into a `Broadcast` envelope and reads it back for the listener's span; the global
+   * OpenTelemetry propagator when left out.
+   */
   propagator?: TextMapPropagator
+
+  /**
+   * Makes the spans; the global OpenTelemetry tracer when left out.
+   */
   tracer?: Tracer
 }
 

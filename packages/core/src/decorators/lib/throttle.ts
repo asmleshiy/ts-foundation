@@ -413,7 +413,7 @@ const buildThrottle = (args?: ThrottleOptions): Wrap => {
 }
 
 /**
- * @description Starts at most `limit` calls of the method in any `per_ms` window (1 second by default), shared by
+ * @description Starts at most `limit` calls of the method in any `per_ms` window, shared by
  * every instance. A call over the limit waits in a queue, first in first out, and throws `OperationThrottledIssue`
  * if it does not start within `timeout_ms`; `timeout_ms: 0` throws at once when the window is full.
  * `TsFoundation.dispose()` cancels the queued calls with `OperationCanceledIssue`. `Throttle` limits starts only: to

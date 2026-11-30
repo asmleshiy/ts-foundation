@@ -204,13 +204,35 @@ export type DelayArgs = {
 }
 
 export type BroadcastArgs<T> = {
+
+  /**
+   * The channel each resolved result is published on, from `Broadcast.channel`.
+   */
   channel: BroadcastChannel<T>
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 
 export type BroadcastListenerArgs<T> = {
+
+  /**
+   * The channel whose messages the method is called with, from `Broadcast.channel`.
+   */
   channel: BroadcastChannel<T>
+
+  /**
+   * The group of processes sharing the messages: one of them gets each message, at least once, and messages
+   * published while none listens wait for the next one. Without it, every listening process gets each message
+   * published while it listens, at most once.
+   */
   group?: string
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 
@@ -225,13 +247,30 @@ export type BroadcastMethod<T> = (...args: any[]) => Promise<T>
 export type ListenerMethod<T> = (message: T) => unknown
 
 /**
- * @description `Method.Interval` args: `every_ms` between a run settling and the next one starting, `immediate` for a
- * first run at once, `shared` the `LockStore` key that lets one process run each time.
+ * @description `Method.Interval` args.
  */
 export type IntervalArgs = {
+
+  /**
+   * The time between a run settling and the next one starting, in milliseconds; positive.
+   */
   every_ms: number
+
+  /**
+   * `true` runs the method at once, the next run coming `every_ms` after it settles.
+   *
+   * @default false
+   */
   immediate?: boolean
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * The `LockStore` key that lets one process run each time, held for `every_ms`.
+   */
   shared?: string
 }
 
@@ -241,7 +280,15 @@ export type IntervalArgs = {
 export type IntervalMethod = (signal: AbortSignal) => unknown
 
 export type TimeoutArgs = {
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * How long a call may take before it rejects with `OperationTimedOutIssue`, in milliseconds; positive.
+   */
   timeout_ms: number
 }
 
@@ -419,13 +466,53 @@ export type ConcurrencyArgs<P extends unknown[] = unknown[]> = {
 export type ErrorClass = abstract new (...args: any[]) => Error
 
 export type RetryArgs = {
+
+  /**
+   * Retries after the first attempt: `count + 1` attempts at most.
+   *
+   * @default 3
+   */
   count: number
+
+  /**
+   * The wait between attempts, in milliseconds; with `exponential`, the wait of the first retry.
+   *
+   * @default 1_000
+   */
   delay_ms: number
+
+  /**
+   * `true` doubles the wait on each retry, with full jitter.
+   *
+   * @default false
+   */
   exponential: boolean
+
+  /**
+   * Retries only the errors the predicate accepts; not with `where` or `where_not`.
+   */
   if: (e: unknown) => boolean
+
+  /**
+   * The longest wait of an `exponential` retry, in milliseconds.
+   *
+   * @default Infinity
+   */
   max_delay_ms: number
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * Retries only errors of the listed classes; not with `if` or `where_not`.
+   */
   where: readonly ErrorClass[]
+
+  /**
+   * Retries every error but those of the listed classes; not with `if` or `where`.
+   */
   where_not: readonly ErrorClass[]
 }
 
@@ -443,6 +530,10 @@ export type ErrorFilter =
  * @description `Method.Once()` args: only the scope, as `Once` reads no store.
  */
 export type OnceArgs = {
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 
@@ -451,6 +542,10 @@ export type OnceArgs = {
  * the shared overload and its checks.
  */
 export type NotShared = {
+
+  /**
+   * A shared mode's key; this mode takes none.
+   */
   shared?: never
 }
 
@@ -461,7 +556,17 @@ export type InstanceArgs = {
    * one name may cover several methods.
    */
   name: string
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * How long the result stays cached, in milliseconds.
+   *
+   * @default Infinity
+   */
   ttl_ms: number
 }
 
@@ -469,7 +574,15 @@ export type InstanceArgs = {
  * @description Turns a value into one JSON can hold (`encode`) and back (`decode`).
  */
 export type Serializer<T> = {
+
+  /**
+   * Turns what `encode` gave, read back from JSON, into the value.
+   */
   decode: (value: unknown) => T
+
+  /**
+   * Turns the value into one JSON can hold.
+   */
   encode: (value: T) => unknown
 }
 
@@ -479,13 +592,37 @@ export type Serializer<T> = {
  */
 export type SharedCacheKey<T> =
   | {
+
+    /**
+     * Turns a result read from the store back into the method's result type.
+     */
     decode: (value: unknown) => T
+
+    /**
+     * Turns the method's result into a value JSON can hold, before it is stored.
+     */
     encode: (value: T) => unknown
+
+    /**
+     * The `CacheStore` key of the results.
+     */
     key: string
   }
   | {
+
+    /**
+     * Given with `encode` only.
+     */
     decode?: never
+
+    /**
+     * Given with `decode` only.
+     */
     encode?: never
+
+    /**
+     * The `CacheStore` key of the results.
+     */
     key: string
   }
   | string
@@ -497,9 +634,25 @@ export type SharedCacheKey<T> =
  * and reads it back through `decode`, so it keeps its type.
  */
 export type SharedCacheArgs<T = any> = {
+
+  /**
+   * A local cache's name; a shared cache is forgotten by `shared`.
+   */
   name?: never
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * The `CacheStore` key of the result, alone or with the `decode` and `encode` it goes through.
+   */
   shared: SharedCacheKey<T>
+
+  /**
+   * How long the result stays in the store, in milliseconds; positive.
+   */
   ttl_ms: number
 }
 
@@ -728,7 +881,7 @@ export type BulkArgs<T> = {
 /**
  * @description Shared mode of `Bulk`: entries go to the `QueueStore` set with
  * `TsFoundation.setStore` under the `shared` key, and every process sends batches from it, each entry claimed for
- * `ttl_ms` (30 s by default) while it is sent.
+ * `ttl_ms` while it is sent.
  */
 export type SharedBulkArgs<T> = {
 
@@ -801,21 +954,53 @@ export type TryCatchLogging<P extends unknown[] = unknown[]> = {
    * report without it. It never changes the issue.
    */
   args?: (...params: P) => object | undefined
+
+  /**
+   * The issues reported at `debug`, those no level above takes: `true` for every one, else a filter.
+   */
   debug?: true | ErrorFilter
+
+  /**
+   * The issues reported at `error`: `true` for every one, else a filter.
+   */
   error?: true | ErrorFilter
+
+  /**
+   * The issues reported at `info`, those no level above takes: `true` for every one, else a filter.
+   */
   info?: true | ErrorFilter
+
+  /**
+   * The issues reported at `warn`, those `error` does not take: `true` for every one, else a filter.
+   */
   warn?: true | ErrorFilter
 }
 
 /**
- * @description `Method.TryCatch` args: `transform` turns an error into an issue of the library before the scope's
- * transformers; `logging` reports the issue to the scope's logger, `true` meaning `{ error: true }`; `resolve` turns
- * the issue into the call's result, or throws its own.
+ * @description `Method.TryCatch` args.
  */
 export type TryCatchArgs<P extends unknown[], T> = {
+
+  /**
+   * Reports the issue to the scope's logger: `true` meaning `{ error: true }`, else the levels and `args`. Not
+   * reported when left out.
+   */
   logging?: true | TryCatchLogging<P>
+
+  /**
+   * Turns the issue into the call's result, or throws its own; without it, the issue is thrown.
+   */
   resolve?: (e: Issue) => T
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
+
+  /**
+   * Turn an error into an issue of the library, in order, before the scope's transformers; the first issue returned
+   * wins.
+   */
   transform?: readonly IssueTransformer[]
 }
 
@@ -848,10 +1033,18 @@ export interface TryCatchDecorator<P extends unknown[], T> {
 }
 
 /**
- * @description `Method.Trace` args: `attributes` picks span attributes from the arguments.
+ * @description `Method.Trace` args.
  */
 export type TraceArgs<P extends unknown[]> = {
+
+  /**
+   * Picks the span's attributes from the method's arguments; one that throws adds none.
+   */
   attributes?: (...params: P) => TelemetryAttributes
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 
@@ -967,9 +1160,25 @@ export type ArgOutput<E> = E extends StandardSchemaLike<infer T>
  * @description What `Method.Args` builds its failure from: the issues in `args`, and where they were found.
  */
 export type FailureClassArgs = {
+
+  /**
+   * The issues found, each with its path and message.
+   */
   args: ValidationArgs
+
+  /**
+   * The method's name and every issue, on one line.
+   */
   message: string
+
+  /**
+   * The decorated method's name.
+   */
   method: string
+
+  /**
+   * The decorator throwing it, `Method.Args` or `Method.Return`.
+   */
   sender: string
 }
 
@@ -979,13 +1188,32 @@ export type FailureClassArgs = {
 export type FailureClass = new (args: FailureClassArgs) => Issue
 
 /**
- * @description `Method.Args` args: an entry per argument position in `of`, the arguments' names for issue paths in
- * `names`, and the failure class thrown in `exception`.
+ * @description `Method.Args` args.
  */
 export type ArgsArgs<O extends readonly ArgEntry[]> = {
+
+  /**
+   * The failure class thrown on issues, built from the library's failure args.
+   *
+   * @default ValidationFailure
+   */
   exception?: FailureClass
+
+  /**
+   * The arguments' names, by position, each issue's `path` starting with its argument's; the position (`[0]`) for an
+   * argument without one.
+   */
   names?: readonly string[]
+
+  /**
+   * An entry per argument position: a Standard Schema, a function `(value, args) => mapped`, or `undefined` to leave
+   * the argument as given.
+   */
   of: O
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
   scope?: TsFoundationScope
 }
 

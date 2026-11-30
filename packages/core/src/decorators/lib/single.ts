@@ -198,7 +198,7 @@ const buildSingle = (args?: SingleOptions): Wrap => {
  * `Single` skips a call made while another runs; to make it wait for its turn instead, use `Method.Concurrency`.
  *
  * With `shared`, one call runs at a time across every instance in every process: a lease on the `LockStore`
- * key `{ name: shared }`, `{ name: shared, id: <group> }` with `by`, held for `ttl_ms` (30 s by default) and
+ * key `{ name: shared }`, `{ name: shared, id: <group> }` with `by`, held for `ttl_ms` and
  * renewed every `ttl_ms / 3` while the method runs, so a process that dies blocks the key for at most `ttl_ms`. A
  * call made while the key is held, in this process or another, is skipped as above. A failing store rejects with
  * `StoreFailure` and the method does not run; no store set with `TsFoundation.setStore` rejects with
