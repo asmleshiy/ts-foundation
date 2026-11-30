@@ -3,7 +3,7 @@ import type { AuthCaller } from '@packages/auth'
 import type { ApiKeyVerifyArgs, ApiKeyVerifyService } from '@packages/auth/api-key'
 import { apiKeyHashOf } from '@packages/auth/api-key'
 import { Method } from '@ts-foundation/core/decorators'
-import { Http401UnauthorizedFailure } from '@ts-foundation/core/exceptions'
+import { HttpStatus, UpstreamFailure } from '@ts-foundation/core/exceptions'
 
 import { AUTH_CLIENT_CALLER_SHARED } from '../const/auth-client.const'
 import type { AuthClientLookup } from '../types/auth-client.types'
@@ -49,7 +49,7 @@ export class AuthClientVerifyProvider implements ApiKeyVerifyService {
     }
     catch (e: unknown) {
       // an unknown or revoked key is an answer, returned rather than thrown so HashTable caches it too
-      if (e instanceof Http401UnauthorizedFailure) return {}
+      if (e instanceof UpstreamFailure && e.args?.status === HttpStatus.Unauthorized) return {}
 
       throw e
     }

@@ -1,11 +1,11 @@
 import { SERVER_ISSUES_LOGGING } from '@examples/project'
 import { Injectable } from '@nestjs/common'
 import type { AuthCaller } from '@packages/auth'
-import { AuthRole, isRoleAbove } from '@packages/auth'
+import { AuthRole, isRoleAbove, PermissionFailure } from '@packages/auth'
 import type { ApiKeyVerifyArgs, ApiKeyVerifyService } from '@packages/auth/api-key'
 import { apiKeyHashOf } from '@packages/auth/api-key'
 import { Method } from '@ts-foundation/core/decorators'
-import { Http403PermissionFailure, NotFoundFailure } from '@ts-foundation/core/exceptions'
+import { NotFoundFailure } from '@ts-foundation/core/exceptions'
 import { Resolve } from '@ts-foundation/core/operators'
 
 import { API_KEYS_CALLER_SHARED, API_KEYS_USED_SHARED } from '../const/api-keys.const'
@@ -42,7 +42,7 @@ const apiKeyOf = (row: ApiKeyRow): ApiKeyResponseDto => Object.assign(new ApiKey
 const checkManages = (caller: AuthCaller, role: AuthRole): void | never => {
   if (caller.role === AuthRole.Owner || isRoleAbove(caller.role, role)) return
 
-  throw new Http403PermissionFailure({ message: `A ${ caller.role } key manages only keys of a lower role` })
+  throw new PermissionFailure({ message: `A ${ caller.role } key manages only keys of a lower role` })
 }
 
 /**

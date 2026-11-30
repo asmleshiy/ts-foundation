@@ -1,17 +1,17 @@
 import type { CanActivate, ExecutionContext } from '@nestjs/common'
 import { Inject, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import { Http403PermissionFailure } from '@ts-foundation/core/exceptions'
 
 import { AUTH_ROLE_METADATA, AUTH_STRATEGY } from '../const/auth.const'
 import type { AuthRole } from '../enums/auth-role.enum'
+import { PermissionFailure } from '../failures/auth.failures'
 import type { AuthStrategy } from '../interfaces/auth.interfaces'
 import type { AuthRequest } from '../types/auth.types'
 import { isRoleAtLeast } from '../utils/auth-role'
 
 /**
  * @description Lets a route without `Auth.Role` through; on one with it, asks the strategy for the caller, rejects
- * a lower role with `Http403PermissionFailure` and puts the caller on the request.
+ * a lower role with `PermissionFailure` and puts the caller on the request.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -36,7 +36,7 @@ export class AuthGuard implements CanActivate {
     const caller = await this.strategy.authenticate(request)
 
     if (!isRoleAtLeast(caller.role, role)) {
-      throw new Http403PermissionFailure({ message: `The route needs the role ${ role } or above` })
+      throw new PermissionFailure({ message: `The route needs the role ${ role } or above` })
     }
 
     request.auth_caller = caller

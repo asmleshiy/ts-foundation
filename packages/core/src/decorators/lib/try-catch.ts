@@ -317,13 +317,13 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * - an issue of the library is kept as thrown;
  * - anything else goes through `transform`, then the scope's transformers (`TsFoundation.setTransformers`), in order,
  *   and the first issue returned wins (`Http.issueOf` gives an HTTP client's 503 as
- *   `Http503ServiceUnavailableFailure`); a transformer that throws counts as returning `undefined`;
+ *   `UpstreamUnavailableFailure`); a transformer that throws counts as returning `undefined`;
  * - an error no transformer recognises becomes a `FailureInstance` with its message, the class and method names as
  *   `sender` and `method` and the caught value as `cause`.
  *
  * `logging` reports the issue to the scope's logger (the console unless set, nothing for `null`; a throwing logger is
  * ignored). One issue gives one report: `true`, or an object without a level, reports at `error`; with levels, at the
- * most severe one whose filter matches, so `{ debug: true, error: { where_not: [Http404NotFoundFailure] } }` reports a
+ * most severe one whose filter matches, so `{ debug: true, error: { where_not: [NotFoundFailure] } }` reports a
  * 404 at `debug` and anything else at `error`. An issue matching no level is not reported, so the app's error handler,
  * or an outer `TryCatch`, decides. `logging.args` picks what of the arguments goes into the report, the failure's own
  * `args` winning on a shared key; it runs only on a report and never changes the issue. An issue is reported once
@@ -359,10 +359,10 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  *     logging: {
  *       args: (id: string) => ({ id }),
  *       debug: true,
- *       error: { where_not: [Http404NotFoundFailure] },
+ *       error: { where_not: [NotFoundFailure] },
  *     },
  *   })
- *   @Method.Retry({ where: [ConnectionFailure, Http503ServiceUnavailableFailure] })
+ *   @Method.Retry({ where: [ConnectionFailure, UpstreamUnavailableFailure] })
  *   @Method.TryCatch({ transform: [Http.issueOf] })
  *   async profile (id: string): Promise<Profile> { … }
  *

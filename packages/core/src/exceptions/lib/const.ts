@@ -1,23 +1,6 @@
 import { Enum, ObjectValues } from '../../types'
 
 /**
- * @description Symbol of the metadata bag every issue carries: a `Record<string, unknown>` that is never
- * serialized.
- *
- * @example
- *
- * ```ts
- * import { ISSUE_METADATA, NotFoundFailure } from '@ts-foundation/core'
- *
- * const failure = new NotFoundFailure()
- *
- * failure[ISSUE_METADATA].retries = 3
- *
- * ```
- */
-export const ISSUE_METADATA: unique symbol = Symbol('issue-metadata')
-
-/**
  * @description HTTP status codes by name.
  *
  * @example
@@ -117,8 +100,9 @@ type LibraryIssueCode =
   | `${ IssueScope }.${ number }.${ number }`
 
 /**
- * @description The library's issue codes, `scope.code[.sub]`; an HTTP code carries its status
- * (`Http401SessionIssue` → `'3.401.11'`). The key is the default message of the matching issue class.
+ * @description The library's issue codes, `scope.code[.sub]`, the stable identifier a client switches on; an HTTP code
+ * carries its status (`Unauthorized` → `'3.401'`). A code the library stops using is retired, never given to another
+ * meaning.
  *
  * @example
  *
@@ -127,80 +111,36 @@ type LibraryIssueCode =
  *
  * IssueCode.NotFound // '2.4'
  *
- * const code: IssueCode = '3.404'
+ * const code: IssueCode = '3.401'
  *
  * ```
  */
 export const IssueCode = {
   // Reject
-  RejectIssue: '1.0',
-  OperationFailed: '1.1',
+  Reject: '1.0',
   OperationCanceled: '1.2',
   OperationAborted: '1.3',
   OperationThrottled: '1.4',
   OperationTimedOut: '1.5',
   // Common
-  CommonIssue: '2.0',
-  Invalid: '2.1',
   Validation: '2.1.1',
   NilResult: '2.2',
-  ConditionIssue: '2.3',
+  Condition: '2.3',
   NotFound: '2.4',
-  Exists: '2.5',
+  Conflict: '2.5',
   Empty: '2.6',
-  EmptyString: '2.6.1',
-  EmptyArray: '2.6.2',
-  EmptyObject: '2.6.3',
-  RuntimeIssue: '2.7',
-  TypeIssue: '2.7.1',
+  Runtime: '2.7',
+  Type: '2.7.1',
   // Http
-  HttpIssue: '3.0',
-  // Http:400
-  Http400BadRequest: '3.400',
-  Http400ValidationIssue: '3.400.1',
-  // Http:401
-  Http401Unauthorized: '3.401',
-  Http401ApiKeyIssue: '3.401.1',
-  Http401OAuthIssue: '3.401.2',
-  Http401BearerIssue: '3.401.3',
-  Http401BasicIssue: '3.401.4',
-  Http401TokenIssue: '3.401.5',
-  Http401InvalidCredentials: '3.401.6',
-  Http401Exists: '3.401.7',
-  Http401NotExists: '3.401.8',
-  Http401Blocked: '3.401.9',
-  Http401Authenticated: '3.401.10',
-  Http401SessionIssue: '3.401.11',
-  // Http:403
-  Http403Forbidden: '3.403',
-  Http403AccessIssue: '3.403.1',
-  Http403PermissionIssue: '3.403.2',
-  // Http:404
-  Http404NotFound: '3.404',
-  // Http:408
-  Http408RequestTimeout: '3.408',
-  // Http:409
-  Http409Conflict: '3.409',
-  // Http:429
-  Http429TooManyRequests: '3.429',
-  // Http:500
-  Http500InternalServerError: '3.500',
-  // Http:502
-  Http502BadGateway: '3.502',
-  // Http:503
-  Http503ServiceUnavailable: '3.503',
-  // Http:504
-  Http504GatewayTimeout: '3.504',
+  Unauthorized: '3.401',
+  Forbidden: '3.403',
+  Upstream: '3.502',
+  UpstreamUnavailable: '3.503',
+  UpstreamTimeout: '3.504',
   // Sdk
-  SdkIssue: '4.0',
-  ConnectionIssue: '4.1',
-  DatabaseIssue: '4.2',
-  DatabaseSchemaIssue: '4.2.1',
-  DatabaseIndexIssue: '4.2.2',
-  DatabaseUniqueIssue: '4.2.3',
-  DatabaseQueryIssue: '4.2.4',
-  DatabaseTransactionIssue: '4.2.5',
-  StoreIssue: '4.3',
+  Connection: '4.1',
+  Database: '4.2',
+  Store: '4.3',
 } as const
 
 Object.freeze(IssueCode satisfies Enum<LibraryIssueCode>)

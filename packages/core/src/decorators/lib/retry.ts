@@ -81,7 +81,7 @@ const buildRetry = (args?: Checkbox<RetryArgs> & ErrorFilter): Wrap => {
  * with full jitter, capped by `max_delay_ms`. `where` retries only errors of the listed classes, `where_not`
  * all but them; `if` the errors the predicate accepts. At most one filter is set. A cancel
  * (`OperationCanceledIssue`) is never retried. Stacked above `Method.TryCatch`, the filter sees the issue `TryCatch`
- * throws: the precise failure its transformers give (`Http503ServiceUnavailableFailure` for an HTTP client's 503 with
+ * throws: the precise failure its transformers give (`UpstreamUnavailableFailure` for an HTTP client's 503 with
  * `Http.issueOf`), else a `FailureInstance` whose `cause` is the original error.
  *
  * @example
@@ -92,7 +92,7 @@ const buildRetry = (args?: Checkbox<RetryArgs> & ErrorFilter): Wrap => {
  *   @Method.Retry({
  *     count: 3,
  *     delay_ms: 500,
- *     where_not: [Http404NotFoundFailure],
+ *     where: [ConnectionFailure, UpstreamTimeoutFailure, UpstreamUnavailableFailure],
  *   })
  *   async fetch (): Promise<Data> { … }
  *

@@ -139,7 +139,7 @@ const buildArgs = <O extends readonly ArgEntry[]> (args: ArgsArgs<O>): Wrap => {
  * class Users {
  *
  *   @Method.Args({
- *     exception: Http400ValidationFailure,
+ *     exception: CreateUserFailure,
  *     names: ['body', 'tenant_id'],
  *     of: [Schema.standard({ of: CreateUser }), z.uuid()],
  *   })

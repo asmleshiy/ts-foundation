@@ -1,6 +1,6 @@
 import {
   ConditionFailure,
-  EmptyArrayFailure,
+  EmptyFailure,
   NilResultFailure,
   OperationCanceledIssue,
 } from '../../exceptions'
@@ -16,7 +16,7 @@ import { isNil, isTrue } from '../../utils'
  * import { Value } from '@ts-foundation/core'
  *
  * const user = Value.orThrowNilResult(await repository.findOne(id)) // User, or NilResultFailure
- * const first = Value.firstOrThrowEmptyArray(rows) // Row, or EmptyArrayFailure / NilResultFailure
+ * const first = Value.firstOrThrowEmptyArray(rows) // Row, or EmptyFailure / NilResultFailure
  *
  * ```
  */
@@ -65,35 +65,35 @@ export abstract class Value {
   }
 
   /**
-   * @description The array, or `EmptyArrayFailure` when it is empty.
+   * @description The array, or `EmptyFailure` when it is empty.
    */
   static orThrowEmptyArray = <T extends readonly unknown[]>(value: T): T | never => {
     if (!Array.isArray(value) || !value.length) {
-      throw new EmptyArrayFailure()
+      throw new EmptyFailure()
     }
 
     return value
   }
 
   /**
-   * @description The first element; `EmptyArrayFailure` for an empty array, `NilResultFailure` when the first
+   * @description The first element; `EmptyFailure` for an empty array, `NilResultFailure` when the first
    * element is `null` or `undefined`.
    */
   static firstOrThrowEmptyArray = <T>(value: readonly T[]): NonNullable<T> | never => {
     if (!Array.isArray(value) || !value.length) {
-      throw new EmptyArrayFailure()
+      throw new EmptyFailure()
     }
 
     return Value.orThrowNilResult(value[0])
   }
 
   /**
-   * @description The last element; `EmptyArrayFailure` for an empty array, `NilResultFailure` when the last
+   * @description The last element; `EmptyFailure` for an empty array, `NilResultFailure` when the last
    * element is `null` or `undefined`.
    */
   static lastOrThrowEmptyArray = <T>(value: readonly T[]): NonNullable<T> | never => {
     if (!Array.isArray(value) || !value.length) {
-      throw new EmptyArrayFailure()
+      throw new EmptyFailure()
     }
 
     return Value.orThrowNilResult(value[value.length - 1])

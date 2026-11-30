@@ -2,21 +2,12 @@ import {
   ConnectionFailure,
   Failure,
   FailureInstanceConstructorArgs,
-  Http400BadRequestFailure,
-  Http401UnauthorizedFailure,
-  Http403ForbiddenFailure,
-  Http404NotFoundFailure,
-  Http408RequestTimeoutFailure,
-  Http409ConflictFailure,
-  Http429TooManyRequestsFailure,
-  Http500InternalServerErrorFailure,
-  Http502BadGatewayFailure,
-  Http503ServiceUnavailableFailure,
-  Http504GatewayTimeoutFailure,
-  HttpFailure,
   HttpStatus,
   isFailure,
   NilResultFailure,
+  UpstreamFailure,
+  UpstreamTimeoutFailure,
+  UpstreamUnavailableFailure,
 } from '../../exceptions'
 import { Checkbox } from '../../types'
 import { inRange, isNil } from '../../utils'
@@ -26,18 +17,14 @@ import { SimpleResponse } from './http.types'
 
 type FailureClass = new (args?: Checkbox<FailureInstanceConstructorArgs>) => Failure
 
-const FAILURE_BY_STATUS: ReadonlyMap<number, FailureClass> = new Map<number, FailureClass>([
-  [HttpStatus.BadRequest, Http400BadRequestFailure],
-  [HttpStatus.Unauthorized, Http401UnauthorizedFailure],
-  [HttpStatus.Forbidden, Http403ForbiddenFailure],
-  [HttpStatus.NotFound, Http404NotFoundFailure],
-  [HttpStatus.RequestTimeout, Http408RequestTimeoutFailure],
-  [HttpStatus.Conflict, Http409ConflictFailure],
-  [HttpStatus.TooManyRequests, Http429TooManyRequestsFailure],
-  [HttpStatus.InternalServerError, Http500InternalServerErrorFailure],
-  [HttpStatus.BadGateway, Http502BadGatewayFailure],
-  [HttpStatus.ServiceUnavailable, Http503ServiceUnavailableFailure],
-  [HttpStatus.GatewayTimeout, Http504GatewayTimeoutFailure],
+/**
+ * @description The upstream statuses with a failure of their own; any other gives `UpstreamFailure`.
+ */
+const UPSTREAM_BY_STATUS: ReadonlyMap<number, FailureClass> = new Map<number, FailureClass>([
+  [HttpStatus.RequestTimeout, UpstreamTimeoutFailure],
+  [HttpStatus.GatewayTimeout, UpstreamTimeoutFailure],
+  [HttpStatus.TooManyRequests, UpstreamUnavailableFailure],
+  [HttpStatus.ServiceUnavailable, UpstreamUnavailableFailure],
 ])
 
 const responseOf = (e: unknown): SimpleResponse | undefined => {
@@ -61,12 +48,6 @@ const isRequestError = (e: unknown): boolean => {
   return typeof e.request === 'object' && e.request !== null
 }
 
-const argsOf = (data: unknown): object | undefined => {
-  if (isNil(data)) return undefined
-
-  return typeof data === 'object' ? data : { data }
-}
-
 /**
  * @description Helpers for HTTP responses and HTTP client errors.
  *
@@ -78,7 +59,7 @@ const argsOf = (data: unknown): object | undefined => {
  * const user = await client
  *   .get<User>(`/users/${ id }`)
  *   .then(Http.responseDataOrThrowNilResult)
- *   .catch(Http.throwFailure) // 404 → Http404NotFoundFailure, no response → ConnectionFailure
+ *   .catch(Http.throwFailure) // an Upstream*Failure, or ConnectionFailure without a response
  *
  * ```
  */
@@ -106,12 +87,13 @@ export abstract class Http {
   }
 
   /**
-   * @description The failure for an HTTP client error, keeping the error as `cause`:
+   * @description The failure for an HTTP client error, keeping the error as `cause`. The upstream's status is the
+   * upstream's fault, never the caller's: it goes in `args` (`status`, `message`, `data` when the response has
+   * any), and the failure answers with its own status.
    *
    * - a failure is returned as is;
-   * - a status with its own class (400, 401, 403, 404, 408, 409, 429, 500, 502, 503, 504) gives that class,
-   *   with the response data as `args`;
-   * - any other status gives an `HttpFailure` with that status;
+   * - 408 and 504 give `UpstreamTimeoutFailure` (504), 429 and 503 `UpstreamUnavailableFailure` (503), any other
+   *   status `UpstreamFailure` (502);
    * - an error without a response (the request never got one) gives a `ConnectionFailure`.
    */
   static fromError = (e: unknown): Failure => {
@@ -127,20 +109,13 @@ export abstract class Http {
     }
 
     const { data, status } = response
-    const MappedFailure = FAILURE_BY_STATUS.get(status)
+    const Upstream = UPSTREAM_BY_STATUS.get(status) ?? UpstreamFailure
 
-    if (MappedFailure) {
-      return new MappedFailure({
-        args: argsOf(data),
-        cause: e,
-      })
-    }
-
-    return new HttpFailure({
-      http_status: status,
+    return new Upstream({
       args: {
-        status,
         message: messageOf(e),
+        status,
+        ...isNil(data) ? {} : { data },
       },
       cause: e,
     })

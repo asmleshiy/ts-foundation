@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { Method } from '@ts-foundation/core/decorators'
-import { Http401ApiKeyFailure } from '@ts-foundation/core/exceptions'
 import type { FastifyRequest } from 'fastify'
 
+import { ApiKeyFailure } from '../../../failures/auth.failures'
 import type { AuthStrategy } from '../../../interfaces/auth.interfaces'
 import type { AuthCaller } from '../../../types/auth.types'
 import {
@@ -42,7 +42,7 @@ export class ApiKeyStrategyProvider implements AuthStrategy {
   }
 
   /**
-   * @description The caller of `key`: `Http401ApiKeyFailure` for a missing, unknown or revoked key. Each client IP
+   * @description The caller of `key`: `ApiKeyFailure` for a missing, unknown or revoked key. Each client IP
    * gets 60 verifications a minute across the app's processes; over them, the call rejects at once with
    * `OperationThrottledIssue` (429).
    */
@@ -54,11 +54,11 @@ export class ApiKeyStrategyProvider implements AuthStrategy {
     timeout_ms: 0,
   })
   private async verify ({ ip, key }: CheckArgs): Promise<AuthCaller | never> {
-    if (!key) throw new Http401ApiKeyFailure({ message: `The ${ API_KEY_HEADER } header is missing` })
+    if (!key) throw new ApiKeyFailure({ message: `The ${ API_KEY_HEADER } header is missing` })
 
     const caller = await this.verifyService.verify({ ip, key })
 
-    if (!caller) throw new Http401ApiKeyFailure({ message: 'The API key is unknown or revoked' })
+    if (!caller) throw new ApiKeyFailure({ message: 'The API key is unknown or revoked' })
 
     return caller
   }

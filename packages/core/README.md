@@ -238,51 +238,65 @@ TypeScript `private` / `protected` fields are copied. Use `#private` for fields 
 ## Exceptions
 
 Every failure gets one typed shape: an `Error` with a stable `code`, an `http_status` to answer with and a
-`message`. Code that handles errors switches on the code, not on the message text.
+`message`. The code is the public identifier a client switches on, and tells it what went wrong without saying
+where; the message describes the problem for logs and developers.
 
 ```ts
-import { Http404NotFoundFailure, IssueCode } from '@ts-foundation/core/exceptions'
-// or from the root: import { Http404NotFoundFailure, IssueCode } from '@ts-foundation/core'
+import { IssueCode, NotFoundFailure } from '@ts-foundation/core/exceptions'
+// or from the root: import { IssueCode, NotFoundFailure } from '@ts-foundation/core'
 
-const failure = new Http404NotFoundFailure({ sender: 'UserRepository', method: 'find', args: { id } })
+const failure = new NotFoundFailure({ sender: 'UserRepository', method: 'find', args: { id } })
 
-failure.code === IssueCode.Http404NotFound // '3.404'
+failure.code === IssueCode.NotFound // '2.4'
 failure.http_status // 404
 ```
 
-### Kinds
+### Classes
 
-| Base            | Kind                                                        | Members                                                                                                                               |
-|-----------------|-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|
-| `RejectIssue`   | an expected outcome, not an error                           | `OperationFailed`, `OperationCanceled`, `OperationAborted`, `OperationThrottled`, `OperationTimedOut` (`…Issue`)                      |
-| `CommonFailure` | a failed check on a value                                   | `Invalid`, `NilResult`, `Condition`, `NotFound`, `Exists`, `Empty` (+ `String`, `Array`, `Object`), `Runtime` (+ `Type`) (`…Failure`) |
-| `HttpFailure`   | an HTTP failure, `http_status` is the status to answer with | 400 (+ validation), 401 (+ 11 kinds), 403 (+ access, permission), 404, 408, 409, 429, 500, 502, 503, 504                              |
-| `SdkFailure`    | an infrastructure client failure                            | `Connection`, `Database` (+ schema, index, unique, query, transaction) (`…Failure`)                                                   |
+Each class answers with the status right for the caller, so a handler answers `issue.http_status`:
+
+| Class                                                  | Code                | Status   | Meaning                                              |
+|--------------------------------------------------------|---------------------|----------|------------------------------------------------------|
+| `RejectIssue`                                          | `1.0`               | 500      | an operation the library declined to run or finish   |
+| `OperationCanceledIssue`                               | `1.2`               | 400      | the caller's signal aborted it, or `dispose` did     |
+| `OperationAbortedIssue`                                | `1.3`               | 409      | a `Single({ error: true })` call skipped             |
+| `OperationThrottledIssue`                              | `1.4`               | 429      | a `Throttle` or `Concurrency` call not started       |
+| `OperationTimedOutIssue`                               | `1.5`               | 504      | a `Timeout` deadline reached                         |
+| `ValidationFailure`                                    | `2.1.1`             | 400      | values that failed validation, `issues` listing them |
+| `NilResultFailure`, `ConditionFailure`, `EmptyFailure` | `2.2`, `2.3`, `2.6` | 500      | a value that is nil, fails a condition or is empty   |
+| `NotFoundFailure`                                      | `2.4`               | 404      | what the caller asked for does not exist             |
+| `ConflictFailure`                                      | `2.5`               | 409      | it conflicts with the current state                  |
+| `RuntimeFailure`, `TypeFailure`                        | `2.7`, `2.7.1`      | 500      | a failure of the code, a value of the wrong type     |
+| `UnauthorizedFailure`, `ForbiddenFailure`              | `3.401`, `3.403`    | 401, 403 | not authenticated, not allowed                       |
+| `UpstreamFailure`                                      | `3.502`             | 502      | a service this one calls answered with an error      |
+| `UpstreamUnavailableFailure`, `UpstreamTimeoutFailure` | `3.503`, `3.504`    | 503, 504 | it is unavailable or rate limits, it timed out       |
+| `ConnectionFailure`                                    | `4.1`               | 503      | a connection failed, with no response                |
+| `DatabaseFailure`, `StoreFailure`                      | `4.2`, `4.3`        | 500      | a database error, a shared-mode store failing        |
 
 Rejects extend `IssueInstance`; failures extend `FailureInstance` and also carry `sender`, `method` and `args`,
 so a log line says where the failure happened and with which input. Every class accepts the same constructor
 args, each overriding its default; `undefined` keeps the default.
 
-| Field         | Default                                         |
-|---------------|-------------------------------------------------|
-| `name`        | the class name                                  |
-| `message`     | the code's key (`NotFoundFailure` → `NotFound`) |
-| `code`        | the class's `IssueCode`                         |
-| `http_status` | the class's status (500 for most failures)      |
-| `cause`       | none; the error this one wraps                  |
+| Field         | Default                              |
+|---------------|--------------------------------------|
+| `name`        | the class name                       |
+| `message`     | the class's sentence (`'Not found'`) |
+| `code`        | the class's `IssueCode`              |
+| `http_status` | the class's status                   |
+| `cause`       | none; the error this one wraps       |
 
 ### Keeping the original error
 
-Pass the error you wrap as `cause`. It stays on the issue with its own stack, and Node prints both; `cause`
-and the metadata bag are not serialized, so `JSON.stringify` gives the same fields with or without one.
+Pass the error you wrap as `cause`. It stays on the issue with its own stack, and Node prints both; `cause` is
+not serialized, so `JSON.stringify` gives the same fields with or without one.
 
 ```ts
-import { DatabaseQueryFailure } from '@ts-foundation/core/exceptions'
+import { DatabaseFailure } from '@ts-foundation/core/exceptions'
 
 try {
   await db.query(sql)
 } catch (e) {
-  throw new DatabaseQueryFailure({ message: 'Query failed', cause: e, sender: 'UserRepository', method: 'find' })
+  throw new DatabaseFailure({ message: 'Query failed', cause: e, sender: 'UserRepository', method: 'find' })
 }
 ```
 
@@ -300,15 +314,18 @@ if (isFailure(e)) logger.error(e.message, { code: e.code, sender: e.sender, meth
 ### Codes
 
 `IssueCode` holds the library's codes as `scope.code[.sub]`; an HTTP code carries its status
-(`Http401SessionIssue` → `3.401.11`). `IssueScope` names the scopes, `HttpStatus` the HTTP statuses, and
-`typeofIssueCode(value)` tells whether a string is a library code. `issueReasonDecode('3.401.11')` gives
-`[3, 401, 11]`.
+(`Unauthorized` → `3.401`). A code the library stops using is retired, never given to another meaning, so a
+client's switch keeps working. `IssueScope` names the scopes, `HttpStatus` the HTTP statuses, and
+`typeofIssueCode(value)` tells whether a string is a library code. `issueReasonDecode('2.7.1')` gives
+`[2, 7, 1]`.
 
 ### Custom codes
 
 Scopes 0–9 belong to the library; custom codes start at scope 10. `defineIssueCodes` checks the format, the
 scope and duplicates within the set, throws a `RangeError` on a mistake, and freezes the set. `issueArgs`
-builds a class's constructor args the same way the library classes do.
+builds a class's constructor args the same way the library classes do: its own code, status and message, each
+overridden by an arg that is not `undefined`. A finer kind of a library class, such as an API key that failed
+authentication, is a class of your own with a code of your own.
 
 ```ts
 import {
@@ -319,10 +336,12 @@ import {
   HttpStatus,
   issueArgs,
   ObjectValues,
+  UnauthorizedFailure,
 } from '@ts-foundation/core'
 
 export const AppIssueCode = {
-  PaymentDeclined: '10.1',
+  ApiKeyRejected: '10.1',
+  PaymentDeclined: '10.2',
 } as const
 
 defineIssueCodes(AppIssueCode)
@@ -334,7 +353,25 @@ export class PaymentDeclinedFailure extends FailureInstance {
   readonly name: string = 'PaymentDeclinedFailure'
 
   constructor (args?: Checkbox<FailureInstanceConstructorArgs>) {
-    super(issueArgs(AppIssueCode, 'PaymentDeclined', HttpStatus.PaymentRequired, args))
+    super(issueArgs({
+      code: AppIssueCode.PaymentDeclined,
+      http_status: HttpStatus.PaymentRequired,
+      message: 'Payment declined',
+    }, args))
+  }
+
+}
+
+export class ApiKeyRejectedFailure extends UnauthorizedFailure {
+
+  readonly name: string = 'ApiKeyRejectedFailure'
+
+  constructor (args?: Checkbox<FailureInstanceConstructorArgs>) {
+    super(issueArgs({
+      code: AppIssueCode.ApiKeyRejected,
+      http_status: HttpStatus.Unauthorized,
+      message: 'API key rejected',
+    }, args))
   }
 
 }
@@ -375,9 +412,9 @@ import { Http, Output, Resolve, Value } from '@ts-foundation/core/operators'
 | `voidOrThrowNilResult(value)`         | nothing                                           | `NilResultFailure` for `null` / `undefined`                 |
 | `trueOrThrowCondition(value)`         | `true`                                            | `ConditionFailure` when `isTrue(value)` is false            |
 | `falseOrThrowCondition(value)`        | `false`                                           | `ConditionFailure` when `isTrue(value)` is true             |
-| `orThrowEmptyArray(array)`            | the array, with its own type                      | `EmptyArrayFailure` when empty                              |
-| `firstOrThrowEmptyArray(array)`       | the first element                                 | `EmptyArrayFailure` when empty, `NilResultFailure` when nil |
-| `lastOrThrowEmptyArray(array)`        | the last element                                  | `EmptyArrayFailure` when empty, `NilResultFailure` when nil |
+| `orThrowEmptyArray(array)`            | the array, with its own type                      | `EmptyFailure` when empty                                   |
+| `firstOrThrowEmptyArray(array)`       | the first element                                 | `EmptyFailure` when empty, `NilResultFailure` when nil      |
+| `lastOrThrowEmptyArray(array)`        | the last element                                  | `EmptyFailure` when empty, `NilResultFailure` when nil      |
 | `notNilOrThrowCanceled(value)`        | `value`, without `null` / `undefined` in its type | `OperationCanceledIssue` for `null` / `undefined`           |
 | `arrayNotEmptyOrThrowCanceled(array)` | the array                                         | `OperationCanceledIssue` when missing or empty              |
 | `falseOrThrowCanceled(value)`         | `false`                                           | `OperationCanceledIssue` when `isTrue(value)` is true       |
@@ -436,12 +473,16 @@ const user = Output.resultOrThrowFailure(await load(1))
 
 `fromError` reads `e.response` (`{ status, data }`, the shape axios and similar clients use):
 
-| Error                                                        | Failure                                               |
-|--------------------------------------------------------------|-------------------------------------------------------|
-| status 400, 401, 403, 404, 408, 409, 429, 500, 502, 503, 504 | that status's `Http…Failure`, response data as `args` |
-| any other status                                             | `HttpFailure` with that status                        |
-| no response (the request never got one)                      | `ConnectionFailure`                                   |
-| already a failure                                            | returned as is                                        |
+| Error                                   | Failure                            |
+|-----------------------------------------|------------------------------------|
+| status 408, 504                         | `UpstreamTimeoutFailure` (504)     |
+| status 429, 503                         | `UpstreamUnavailableFailure` (503) |
+| any other status                        | `UpstreamFailure` (502)            |
+| no response (the request never got one) | `ConnectionFailure`                |
+| already a failure                       | returned as is                     |
+
+The upstream's status is the upstream's fault, never the caller's: it goes in `args` with the message and the
+response data (`{ status, message, data? }`), and the failure answers with its own status.
 
 ```ts
 const user = await client

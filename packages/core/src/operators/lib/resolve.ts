@@ -1,7 +1,7 @@
 import {
+  FailureInstance,
   isIssue,
   Issue,
-  RejectIssue,
 } from '../../exceptions'
 
 import { isCanceled, messageOf } from './caught'
@@ -34,12 +34,12 @@ export abstract class Resolve {
   static asUndefined = (): undefined => undefined
 
   /**
-   * @description An issue as is; anything else as a `RejectIssue` with its message, keeping it as `cause`.
+   * @description An issue as is; anything else as a `FailureInstance` with its message, keeping it as `cause`.
    */
   static fromError = (e: unknown): Issue => {
     if (isIssue(e)) return e
 
-    return new RejectIssue({
+    return new FailureInstance({
       message: messageOf(e),
       cause: e,
     })

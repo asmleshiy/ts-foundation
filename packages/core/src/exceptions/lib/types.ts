@@ -29,6 +29,17 @@ export type TIssue = {
 }
 
 /**
+ * @description What an issue class gives `issueArgs` as its own: the code, status and message a constructor arg
+ * left out falls back to.
+ */
+export type IssueDefaults = Pick<
+  TIssue,
+  | 'code'
+  | 'http_status'
+  | 'message'
+>
+
+/**
  * @description Constructor args of an issue; `cause` is the error it wraps, kept with its stack.
  */
 export type IssueInstanceConstructorArgs = Combine<

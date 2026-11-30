@@ -1,9 +1,10 @@
 import { Checkbox, Combine } from '../../types'
 
-import { ISSUE_METADATA, IssueCode } from './const'
+import { HttpStatus, IssueCode } from './const'
 import { isReported } from './reported'
 import {
   FailureInstanceConstructorArgs,
+  IssueDefaults,
   IssueInstanceConstructorArgs,
   TFailure,
   TIssue,
@@ -14,7 +15,7 @@ const ISSUE_BRAND: unique symbol = Symbol.for('@ts-foundation/core/issue')
 const FAILURE_BRAND: unique symbol = Symbol.for('@ts-foundation/core/failure')
 
 type IssueArgs<T extends object> = Combine<
-  & Pick<TIssue, 'code' | 'http_status' | 'message'>
+  & IssueDefaults
   & FailureInstanceConstructorArgs<T>
 >
 
@@ -28,8 +29,8 @@ const withoutUndefined = <T extends object> (value: FailureInstanceConstructorAr
 }
 
 /**
- * @description Constructor args of an issue class: `codes[key]` as the code, `key` as the message and
- * `http_status`, overridden by every field of `args` that is not `undefined`.
+ * @description Constructor args of an issue class: the class's own `defaults`, overridden by every field of `args`
+ * that is not `undefined`.
  *
  * @example
  *
@@ -43,24 +44,24 @@ const withoutUndefined = <T extends object> (value: FailureInstanceConstructorAr
  *   readonly name: string = 'PaymentDeclinedFailure'
  *
  *   constructor (args?: Checkbox<FailureInstanceConstructorArgs>) {
- *     super(issueArgs(AppIssueCode, 'PaymentDeclined', HttpStatus.PaymentRequired, args))
+ *     super(issueArgs({
+ *       code: AppIssueCode.PaymentDeclined,
+ *       http_status: HttpStatus.PaymentRequired,
+ *       message: 'Payment declined',
+ *     }, args))
  *   }
  *
  * }
  *
  * ```
  */
-export const issueArgs = <K extends string, T extends object = object>(
-  codes: Readonly<Record<K, string>>,
-  key: NoInfer<K>,
-  http_status: number | undefined,
+export const issueArgs = <T extends object = object>(
+  defaults: IssueDefaults,
   args?: FailureInstanceConstructorArgs<T>,
 ): IssueArgs<T> => {
 
   return {
-    code: codes[key],
-    message: key,
-    http_status,
+    ...defaults,
     ...withoutUndefined(args),
   }
 }
@@ -136,13 +137,9 @@ export class NeverError extends Error {
 
 }
 
-export interface Issue {
-  readonly [ISSUE_METADATA]: Record<string, unknown>
-}
-
 /**
- * @description The base of every issue: an `Error` with a `code`, an `http_status` and a metadata bag. A `cause`
- * passed to the constructor is kept as the error's `cause`, with its stack.
+ * @description The base of every issue: an `Error` with a `code` and an `http_status`. A `cause` passed to the
+ * constructor is kept as the error's `cause`, with its stack.
  */
 export abstract class Issue extends Error implements Readonly<TIssue> {
 
@@ -160,8 +157,6 @@ export abstract class Issue extends Error implements Readonly<TIssue> {
       code,
       http_status,
     })
-
-    Object.assign(this, { [ISSUE_METADATA]: {} })
   }
 
   /**
@@ -201,7 +196,7 @@ export abstract class Failure<T extends object = object> extends Issue implement
 Object.defineProperty(Failure.prototype, FAILURE_BRAND, { value: true })
 
 /**
- * @description A concrete issue built from args; defaults to the `RejectIssue` code and message.
+ * @description A concrete issue built from args; defaults to the `Reject` code and its message.
  *
  * @example
  *
@@ -217,13 +212,17 @@ export class IssueInstance extends Issue {
   readonly name: string = 'IssueInstance'
 
   constructor (args?: Checkbox<IssueInstanceConstructorArgs>) {
-    super(issueArgs(IssueCode, 'RejectIssue', undefined, args))
+    super(issueArgs({
+      code: IssueCode.Reject,
+      http_status: undefined,
+      message: 'Operation rejected',
+    }, args))
   }
 
 }
 
 /**
- * @description A concrete failure built from args; defaults to the `RejectIssue` code and message and status 500.
+ * @description A concrete failure built from args; defaults to the `Reject` code and its message, and status 500.
  *
  * @example
  *
@@ -239,7 +238,11 @@ export class FailureInstance<T extends object = object> extends Failure<T> {
   readonly name: string = 'FailureInstance'
 
   constructor (args?: Checkbox<FailureInstanceConstructorArgs<T>>) {
-    super(issueArgs(IssueCode, 'RejectIssue', 500, args))
+    super(issueArgs({
+      code: IssueCode.Reject,
+      http_status: HttpStatus.InternalServerError,
+      message: 'Operation rejected',
+    }, args))
   }
 
 }

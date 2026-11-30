@@ -6,14 +6,12 @@ import type { ConfService } from '@packages/conf'
 import { CONF_SERVICE } from '@packages/conf'
 import type { DebugService } from '@packages/debug'
 import { DEBUG_SERVICE } from '@packages/debug'
-import type { ValidationArgs, ValidationIssue } from '@ts-foundation/core/exceptions'
+import type { ValidationIssue } from '@ts-foundation/core/exceptions'
 import {
-  Http400ValidationFailure,
   HttpStatus,
   isFailure,
   isIssue,
   IssueCode,
-  typeofIssueCode,
   ValidationFailure,
 } from '@ts-foundation/core/exceptions'
 import type { Combine } from '@ts-foundation/core/types'
@@ -43,24 +41,40 @@ type HttpReportArgs = {
 
 const INTERNAL_MESSAGE = 'Internal server error'
 
+/**
+ * @description The library's code for the statuses Nest's `HttpException`s answer with that have a class of their own;
+ * any other client error is `Validation`, anything else `Runtime`.
+ */
+const CODE_BY_STATUS: ReadonlyMap<number, IssueCode> = new Map<number, IssueCode>([
+  [HttpStatus.BadRequest, IssueCode.Validation],
+  [HttpStatus.Unauthorized, IssueCode.Unauthorized],
+  [HttpStatus.Forbidden, IssueCode.Forbidden],
+  [HttpStatus.NotFound, IssueCode.NotFound],
+  [HttpStatus.Conflict, IssueCode.Conflict],
+  [HttpStatus.TooManyRequests, IssueCode.OperationThrottled],
+])
+
 const issuesOf = (exception: unknown): ValidationIssue[] | undefined => {
   if (exception instanceof ValidationFailure) return exception.issues
-  if (exception instanceof Http400ValidationFailure) return (exception.args as Partial<ValidationArgs> | undefined)?.issues
 
   return undefined
 }
 
-const httpReportOf = ({ http_status, message }: HttpReportArgs): ExceptionReport => {
-  const code = `3.${ http_status }`
+const codeOf = (http_status: number): IssueCode => {
+  const code = CODE_BY_STATUS.get(http_status)
 
-  return {
-    error: {
-      code: typeofIssueCode(code) ? code : IssueCode.HttpIssue,
-      message,
-    },
-    http_status,
-  }
+  if (code) return code
+
+  return http_status < HttpStatus.InternalServerError ? IssueCode.Validation : IssueCode.Runtime
 }
+
+const httpReportOf = ({ http_status, message }: HttpReportArgs): ExceptionReport => ({
+  error: {
+    code: codeOf(http_status),
+    message,
+  },
+  http_status,
+})
 
 const reportOf = (exception: unknown): ExceptionReport => {
   if (isIssue(exception)) {
@@ -85,7 +99,7 @@ const reportOf = (exception: unknown): ExceptionReport => {
 
   return {
     error: {
-      code: IssueCode.Http500InternalServerError,
+      code: IssueCode.Runtime,
       message: exception instanceof Error ? exception.message : INTERNAL_MESSAGE,
     },
     http_status: HttpStatus.InternalServerError,
@@ -106,12 +120,12 @@ const publicErrorOf = ({ error, http_status }: ExceptionReport): ApiError => {
 
 /**
  * @description Answers every error in `ApiResponse` as `error`: the library's issues with their `code` and
- * `http_status` (500 when they carry none), the generic failures meaning the client's request with the status of
- * `HTTP_STATUS_RULES` instead (a `NotFoundFailure` answers 404, its code `2.4` kept); Nest's `HttpException`s,
- * Fastify's body errors among them (a bad body, an unsupported content type), with the `3.<status>` code of their
- * status; anything else as 500. A server error is logged with its stack, a client error at `debug` without it, and an
- * issue a `Method.TryCatch` already reported (`issue.reported`) is not logged again. Outside production the answer
- * carries the error as is; in production it leaves out `issues` and gives a server error a generic message.
+ * `http_status` (500 when they carry none); Nest's `HttpException`s, Fastify's body errors among them (a bad body, an
+ * unsupported content type), with their status and the library's code for it (`Validation` for a client error without
+ * one); anything else as 500 with the `Runtime` code. A server error is logged with its stack, a client error at
+ * `debug` without it, and an issue a `Method.TryCatch` already reported (`issue.reported`) is not logged again. Outside
+ * production the answer carries the error as is; in production it leaves out `issues` and gives a server error a
+ * generic message.
  */
 @Catch()
 export class ExceptionsFilter implements ExceptionFilter {

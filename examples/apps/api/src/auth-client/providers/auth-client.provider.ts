@@ -6,10 +6,11 @@ import { API_KEY_HEADER } from '@packages/auth/api-key'
 import { Method } from '@ts-foundation/core/decorators'
 import {
   ConnectionFailure,
-  Http502BadGatewayFailure,
-  Http503ServiceUnavailableFailure,
-  Http504GatewayTimeoutFailure,
+  HttpStatus,
+  OperationThrottledIssue,
   OperationTimedOutIssue,
+  UpstreamTimeoutFailure,
+  UpstreamUnavailableFailure,
 } from '@ts-foundation/core/exceptions'
 import { Http } from '@ts-foundation/core/operators'
 
@@ -21,8 +22,22 @@ type CallerBody = {
 }
 
 /**
+ * @description `Http.fromError`, except for a 429: `auth` limits the client whose IP it was given, not this app, so
+ * it goes on as the client's own `OperationThrottledIssue` and is not tried again.
+ */
+const throwAuthFailure = (e: unknown): never => {
+  const failure = Http.fromError(e)
+
+  if (failure instanceof UpstreamUnavailableFailure && failure.args?.status === HttpStatus.TooManyRequests) {
+    throw new OperationThrottledIssue({ cause: failure })
+  }
+
+  throw failure
+}
+
+/**
  * @description The client of `auth`'s API, over this module's `HttpModule`. Every call forwards the client's IP, so
- * `auth` limits that client and not this app. `Http.throwFailure` turns an axios error into the library's HTTP
+ * `auth` limits that client and not this app. `throwAuthFailure` turns an axios error into the library's upstream
  * failure for `Retry` to match; `TryCatch` reports what is left after the retries, a server error only.
  */
 @Injectable()
@@ -43,10 +58,9 @@ export class AuthClientProvider implements AuthClientService {
     delay_ms: 200,
     where: [
       ConnectionFailure,
-      Http502BadGatewayFailure,
-      Http503ServiceUnavailableFailure,
-      Http504GatewayTimeoutFailure,
       OperationTimedOutIssue,
+      UpstreamTimeoutFailure,
+      UpstreamUnavailableFailure,
     ],
   })
   @Method.Timeout({ timeout_ms: 2_000 })
@@ -59,7 +73,7 @@ export class AuthClientProvider implements AuthClientService {
         },
         signal,
       })
-      .catch(Http.throwFailure)
+      .catch(throwAuthFailure)
     const { id, name, role } = data.data
 
     return { id, name, role }
