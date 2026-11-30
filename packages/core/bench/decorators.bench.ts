@@ -118,6 +118,16 @@ class Target {
     return key
   }
 
+  @Method.Instance({ ttl_ms: 60_000 })
+  expiring (key: string): string {
+    return key
+  }
+
+  @Method.HashTable({ ttl_ms: 60_000 })
+  found (key: string): string {
+    return key
+  }
+
   @Method.HashTable({
     by: (key: string) => key,
     shared: SHARED,
@@ -177,6 +187,8 @@ describe('the decorators', () => {
     await bench.compare(
       bench('bare', () => target.bareSync(KEY)),
       bench('Instance, a hit', () => target.cached(KEY)),
+      bench('Instance({ ttl_ms }), a hit', () => target.expiring(KEY)),
+      bench('HashTable({ ttl_ms }), a hit', () => target.found(KEY)),
     )
   })
 

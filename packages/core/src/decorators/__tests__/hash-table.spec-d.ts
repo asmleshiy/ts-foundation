@@ -30,6 +30,32 @@ describe('Method.HashTable', () => {
     expectTypeOf(Method.HashTable).toBeCallableWith()
   })
 
+  describe('when name is set', () => {
+
+    it('should take it with or without by', () => {
+      expectTypeOf(Method.HashTable).toBeCallableWith({
+        name: 'target.find',
+        ttl_ms: 1_000,
+      })
+      expectTypeOf(Method.HashTable<[string]>).toBeCallableWith({
+        by: (key: string) => key,
+        name: 'target.find',
+      })
+    })
+
+    it('should NOT take it with shared', () => {
+      Method.HashTable({
+        // @ts-expect-error a shared cache is forgotten by shared
+        name: 'target.find',
+        shared: 'target.find',
+        ttl_ms: 1_000,
+      })
+
+      expectTypeOf(Method.HashTable).toBeCallableWith()
+    })
+
+  })
+
   describe('when shared is set', () => {
 
     it('should keep the type of an async method', () => {

@@ -18,6 +18,7 @@ import {
   MemoryRateStore,
 } from '../../stores'
 import {
+  CACHE_SWEEP_MS,
   consoleLogger,
   GLOBAL_NAME,
   GLOBAL_SCOPE,
@@ -345,6 +346,52 @@ describe(TsFoundationScope.name, () => {
 
         // Then:
         expect(storeOf('cache', sut)).toBe(cache)
+      })
+
+    })
+
+    describe('when a cache sweep period is set', () => {
+
+      it('should use the global scope\'s without one of its own, 60 seconds by default', () => {
+        expect(sut.cache_sweep_ms).toBe(CACHE_SWEEP_MS)
+
+        TsFoundation.setCacheSweep({ every_ms: 5_000 })
+
+        expect(sut.cache_sweep_ms).toBe(5_000)
+      })
+
+      it('should use its own over the global one, until set as undefined or reset', () => {
+        // Given:
+        TsFoundation.setCacheSweep({ every_ms: 5_000 })
+
+        // When:
+        sut.setCacheSweep({ every_ms: 1_000 })
+
+        // Then:
+        expect(sut.cache_sweep_ms).toBe(1_000)
+        expect(sut.setCacheSweep({ every_ms: undefined }).cache_sweep_ms).toBe(5_000)
+        expect(sut.setCacheSweep({ every_ms: 1_000 }).reset().cache_sweep_ms).toBe(5_000)
+      })
+
+      it('should go back to 60 seconds once the global scope is reset', () => {
+        // Given:
+        TsFoundation.setCacheSweep({ every_ms: 5_000 })
+
+        // When:
+        TsFoundation.reset()
+
+        // Then:
+        expect(globalScope().cache_sweep_ms).toBe(CACHE_SWEEP_MS)
+      })
+
+      it.each<[string, unknown]>([
+        ['zero', 0],
+        ['a negative number', -1],
+        ['Infinity', Infinity],
+        ['NaN', Number.NaN],
+        ['a string', '1000'],
+      ])('should throw TypeFailure for %s', (_case, every_ms) => {
+        expect(() => Reflect.apply(sut.setCacheSweep, sut, [{ every_ms }])).toThrow(TypeFailure)
       })
 
     })

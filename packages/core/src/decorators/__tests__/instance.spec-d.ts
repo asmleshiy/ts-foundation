@@ -30,6 +30,29 @@ describe('Method.Instance', () => {
     expectTypeOf(Method.Instance).toBeCallableWith()
   })
 
+  describe('when name is set', () => {
+
+    it('should take it alone or with ttl_ms', () => {
+      expectTypeOf(Method.Instance).toBeCallableWith({ name: 'target.client' })
+      expectTypeOf(Method.Instance).toBeCallableWith({
+        name: 'target.token',
+        ttl_ms: 1_000,
+      })
+    })
+
+    it('should NOT take it with shared', () => {
+      Method.Instance({
+        // @ts-expect-error a shared cache is forgotten by shared
+        name: 'target.token',
+        shared: 'target.token',
+        ttl_ms: 1_000,
+      })
+
+      expectTypeOf(Method.Instance).toBeCallableWith()
+    })
+
+  })
+
   describe('when shared is set', () => {
 
     it('should keep the type of an async method', () => {
