@@ -9,21 +9,13 @@ import {
 import { Http } from '..'
 import {
   ConnectionFailure,
-  Http400BadRequestFailure,
-  Http401UnauthorizedFailure,
-  Http403ForbiddenFailure,
-  Http404NotFoundFailure,
-  Http408RequestTimeoutFailure,
-  Http409ConflictFailure,
-  Http429TooManyRequestsFailure,
-  Http500InternalServerErrorFailure,
-  Http502BadGatewayFailure,
-  Http503ServiceUnavailableFailure,
-  Http504GatewayTimeoutFailure,
-  HttpFailure,
+  HttpStatus,
   IssueCode,
   NilResultFailure,
   NotFoundFailure,
+  UpstreamFailure,
+  UpstreamTimeoutFailure,
+  UpstreamUnavailableFailure,
 } from '../../exceptions'
 
 const clientError = (status: number, data: unknown): Error => Object.assign(
@@ -73,21 +65,14 @@ describe(Http.name, () => {
 
   describe('fromError', () => {
 
-    describe('when the status has its own class', () => {
+    describe('when the error has a response', () => {
 
       it.each([
-        [400, Http400BadRequestFailure],
-        [401, Http401UnauthorizedFailure],
-        [403, Http403ForbiddenFailure],
-        [404, Http404NotFoundFailure],
-        [408, Http408RequestTimeoutFailure],
-        [409, Http409ConflictFailure],
-        [429, Http429TooManyRequestsFailure],
-        [500, Http500InternalServerErrorFailure],
-        [502, Http502BadGatewayFailure],
-        [503, Http503ServiceUnavailableFailure],
-        [504, Http504GatewayTimeoutFailure],
-      ])('should map %d to %o with the response data as args and the error as cause', (status, Class) => {
+        [408, UpstreamTimeoutFailure, HttpStatus.GatewayTimeout],
+        [504, UpstreamTimeoutFailure, HttpStatus.GatewayTimeout],
+        [429, UpstreamUnavailableFailure, HttpStatus.ServiceUnavailable],
+        [503, UpstreamUnavailableFailure, HttpStatus.ServiceUnavailable],
+      ])('should map %d to %o, answering %d', (status, Class, http_status) => {
         // Given:
         const error = clientError(status, data)
 
@@ -96,29 +81,36 @@ describe(Http.name, () => {
 
         // Then:
         expect(sut).toBeInstanceOf(Class)
-        expect(sut).toMatchObject({ http_status: status, args: data })
+        expect(sut).toMatchObject({
+          args: {
+            data,
+            message: error.message,
+            status,
+          },
+          http_status,
+        })
         expect(sut.cause).toBe(error)
       })
 
-    })
-
-    describe('when the status has no class of its own', () => {
-
-      it('should map it to HttpFailure with that status', () => {
+      it.each([400, 401, 403, 404, 409, 418, 500, 502])('should map %d to UpstreamFailure, answering 502', status => {
         // Given:
-        const error = clientError(418, data)
+        const error = clientError(status, data)
 
         // When:
         const sut = Http.fromError(error)
 
-        // Then:
-        expect(sut).toBeInstanceOf(HttpFailure)
+        // Then: the upstream's status stays in args, never the caller's answer
+        expect(sut).toBeInstanceOf(UpstreamFailure)
         expect(sut).toMatchObject({
-          code: IssueCode.HttpIssue,
-          http_status: 418,
-          args: { status: 418, message: error.message },
+          args: { status },
+          code: IssueCode.Upstream,
+          http_status: HttpStatus.BadGateway,
         })
-        expect(sut.cause).toBe(error)
+      })
+
+      it('should NOT map a 504 or a 503 to the other\'s class', () => {
+        expect(Http.fromError(clientError(504, data))).not.toBeInstanceOf(UpstreamUnavailableFailure)
+        expect(Http.fromError(clientError(503, data))).not.toBeInstanceOf(UpstreamTimeoutFailure)
       })
 
     })
@@ -134,7 +126,7 @@ describe(Http.name, () => {
 
         // Then:
         expect(sut).toBeInstanceOf(ConnectionFailure)
-        expect(sut).toMatchObject({ code: IssueCode.ConnectionIssue, args: { message: 'connect ECONNREFUSED' } })
+        expect(sut).toMatchObject({ code: IssueCode.Connection, args: { message: 'connect ECONNREFUSED' } })
         expect(sut.cause).toBe(error)
       })
 
@@ -146,12 +138,12 @@ describe(Http.name, () => {
 
     describe('when the response data is not an object', () => {
 
-      it('should wrap it as args.data', () => {
-        expect(Http.fromError(clientError(404, '<html>Not Found</html>')).args).toEqual({ data: '<html>Not Found</html>' })
+      it('should keep it as args.data', () => {
+        expect(Http.fromError(clientError(404, '<html>Not Found</html>')).args).toMatchObject({ data: '<html>Not Found</html>' })
       })
 
-      it.each([null, undefined])('should leave args undefined for %s data', nil => {
-        expect(Http.fromError(clientError(404, nil)).args).toBeUndefined()
+      it.each([null, undefined])('should leave data out of args for %s data', nil => {
+        expect(Http.fromError(clientError(404, nil)).args).not.toHaveProperty('data')
       })
 
     })
@@ -173,7 +165,7 @@ describe(Http.name, () => {
   describe('throwFailure', () => {
 
     it('should throw the converted failure', () => {
-      expect(() => Http.throwFailure(clientError(404, data))).toThrow(Http404NotFoundFailure)
+      expect(() => Http.throwFailure(clientError(404, data))).toThrow(UpstreamFailure)
     })
 
   })
@@ -187,7 +179,7 @@ describe(Http.name, () => {
         const sut = Http.issueOf(clientError(503, data))
 
         // Then:
-        expect(sut).toBeInstanceOf(Http503ServiceUnavailableFailure)
+        expect(sut).toBeInstanceOf(UpstreamUnavailableFailure)
       })
 
     })

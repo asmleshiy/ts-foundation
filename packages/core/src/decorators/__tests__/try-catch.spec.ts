@@ -220,7 +220,7 @@ describe('Method.TryCatch', () => {
         expect(log).toHaveBeenCalledExactlyOnceWith({
           args: { id },
           cause: error,
-          code: IssueCode.RejectIssue,
+          code: IssueCode.Reject,
           level: 'error',
           message: error.message,
           method: 'fetch',

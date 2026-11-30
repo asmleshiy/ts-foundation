@@ -8,6 +8,7 @@ import {
   Issue,
   issueArgs,
   IssueCode,
+  IssueDefaults,
   IssueInstance,
 } from '..'
 
@@ -40,10 +41,25 @@ describe('guards', () => {
 
 describe(issueArgs.name, () => {
 
-  it('should accept only a key of the code set', () => {
-    issueArgs(IssueCode, 'NotFound', 500)
-    // @ts-expect-error -- not a key of IssueCode
-    issueArgs(IssueCode, 'Missing', 500)
+  it('should take a code, a status and a message as the defaults', () => {
+    expectTypeOf<IssueDefaults>().toEqualTypeOf<{
+      code: string
+      http_status: number | undefined
+      message: string
+    }>()
+  })
+
+  it('should require every default', () => {
+    issueArgs({
+      code: IssueCode.NotFound,
+      http_status: 404,
+      message: 'Not found',
+    })
+    // @ts-expect-error -- no message
+    issueArgs({
+      code: IssueCode.NotFound,
+      http_status: 404,
+    })
   })
 
 })

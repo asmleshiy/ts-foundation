@@ -9,7 +9,7 @@ import {
 import { Value } from '..'
 import {
   ConditionFailure,
-  EmptyArrayFailure,
+  EmptyFailure,
   NilResultFailure,
   OperationCanceledIssue,
 } from '../../exceptions'
@@ -82,8 +82,8 @@ describe(Value.name, () => {
       expect(Value.orThrowEmptyArray(array)).toBe(array)
     })
 
-    it('should throw EmptyArrayFailure for an empty array', () => {
-      expect(() => Value.orThrowEmptyArray([])).toThrow(EmptyArrayFailure)
+    it('should throw EmptyFailure for an empty array', () => {
+      expect(() => Value.orThrowEmptyArray([])).toThrow(EmptyFailure)
     })
 
   })
@@ -94,8 +94,8 @@ describe(Value.name, () => {
       expect(Value.firstOrThrowEmptyArray([value, faker.lorem.word()])).toBe(value)
     })
 
-    it('should throw EmptyArrayFailure for an empty array', () => {
-      expect(() => Value.firstOrThrowEmptyArray([])).toThrow(EmptyArrayFailure)
+    it('should throw EmptyFailure for an empty array', () => {
+      expect(() => Value.firstOrThrowEmptyArray([])).toThrow(EmptyFailure)
     })
 
     it.each([null, undefined])('should throw NilResultFailure when the first element is %s', nil => {
@@ -110,8 +110,8 @@ describe(Value.name, () => {
       expect(Value.lastOrThrowEmptyArray([faker.lorem.word(), value])).toBe(value)
     })
 
-    it('should throw EmptyArrayFailure for an empty array', () => {
-      expect(() => Value.lastOrThrowEmptyArray([])).toThrow(EmptyArrayFailure)
+    it('should throw EmptyFailure for an empty array', () => {
+      expect(() => Value.lastOrThrowEmptyArray([])).toThrow(EmptyFailure)
     })
 
     it.each([null, undefined])('should throw NilResultFailure when the last element is %s', nil => {

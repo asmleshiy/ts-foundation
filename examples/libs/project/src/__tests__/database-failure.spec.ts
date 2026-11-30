@@ -1,10 +1,8 @@
 import { faker } from '@faker-js/faker'
 import {
+  ConflictFailure,
   ConnectionFailure,
-  DatabaseQueryFailure,
-  DatabaseSchemaFailure,
-  DatabaseTransactionFailure,
-  DatabaseUniqueFailure,
+  DatabaseFailure,
 } from '@ts-foundation/core/exceptions'
 import { DrizzleQueryError, sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
@@ -35,15 +33,15 @@ describe(toDatabaseFailure.name, () => {
   describe('when the driver error has a SQLSTATE', () => {
 
     it.each([
-      ['23505', DatabaseUniqueFailure],
-      ['40001', DatabaseTransactionFailure],
-      ['40P01', DatabaseTransactionFailure],
-      ['42P01', DatabaseSchemaFailure],
-      ['42703', DatabaseSchemaFailure],
-      ['08006', ConnectionFailure],
-      ['23503', DatabaseQueryFailure],
-      ['22P02', DatabaseQueryFailure],
-    ])('should map %s to %o', (code, Failure) => {
+      ['23505', ConflictFailure, { sqlstate: '23505' }],
+      ['40001', DatabaseFailure, { kind: 'transaction', sqlstate: '40001' }],
+      ['40P01', DatabaseFailure, { kind: 'transaction', sqlstate: '40P01' }],
+      ['42P01', DatabaseFailure, { kind: 'schema', sqlstate: '42P01' }],
+      ['42703', DatabaseFailure, { kind: 'schema', sqlstate: '42703' }],
+      ['08006', ConnectionFailure, { sqlstate: '08006' }],
+      ['23503', DatabaseFailure, { kind: 'query', sqlstate: '23503' }],
+      ['22P02', DatabaseFailure, { kind: 'query', sqlstate: '22P02' }],
+    ])('should map %s to %o with the args %o', (code, Failure, args) => {
       // Given:
       const error = databaseErrorOf(code)
 
@@ -52,6 +50,7 @@ describe(toDatabaseFailure.name, () => {
 
       // Then:
       expect(failure).toBeInstanceOf(Failure)
+      expect(failure.args).toEqual(args)
       expect(failure.message).toBe(error.message)
       expect(failure.cause).toBe(error)
     })
@@ -69,7 +68,7 @@ describe(toDatabaseFailure.name, () => {
       const failure = toDatabaseFailure(thrown)
 
       // Then:
-      expect(failure).toBeInstanceOf(DatabaseUniqueFailure)
+      expect(failure).toBeInstanceOf(ConflictFailure)
       expect(failure.message).toBe(error.message)
       expect(failure.cause).toBe(thrown)
     })
@@ -112,7 +111,7 @@ describe(toDatabaseFailure.name, () => {
       await pool.end()
     })
 
-    it('should map a duplicate key to DatabaseUniqueFailure', async () => {
+    it('should map a duplicate key to ConflictFailure', async () => {
       // Given:
       const insert = sql.raw(`insert into "${ table }" (id) values (1)`)
 
@@ -124,17 +123,18 @@ describe(toDatabaseFailure.name, () => {
         .catch(toDatabaseFailure)
 
       // Then:
-      expect(failure).toBeInstanceOf(DatabaseUniqueFailure)
+      expect(failure).toBeInstanceOf(ConflictFailure)
     })
 
-    it('should map a missing table to DatabaseSchemaFailure', async () => {
+    it('should map a missing table to a DatabaseFailure of kind schema', async () => {
       // When:
       const failure = await db
         .execute(sql.raw(`select * from "${ table }_missing"`))
         .catch(toDatabaseFailure)
 
       // Then:
-      expect(failure).toBeInstanceOf(DatabaseSchemaFailure)
+      expect(failure).toBeInstanceOf(DatabaseFailure)
+      expect(failure).toMatchObject({ args: { kind: 'schema' } })
     })
 
   })

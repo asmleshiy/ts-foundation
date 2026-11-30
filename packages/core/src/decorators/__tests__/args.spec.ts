@@ -11,8 +11,8 @@ import {
 
 import { Fn, Method } from '..'
 import {
+  ConflictFailure,
   FailureInstance,
-  Http400ValidationFailure,
   TypeFailure,
   ValidationFailure,
 } from '../../exceptions'
@@ -237,7 +237,7 @@ describe('Method.Args', () => {
       it('should throw a failure of any class built from the failure args', () => {
         // Given:
         const sut = Fn.Args({
-          exception: Http400ValidationFailure,
+          exception: ConflictFailure,
           of: [toNumber],
         })((count: number) => count)
 
@@ -245,7 +245,7 @@ describe('Method.Args', () => {
         const call = (): unknown => sut(Number.NaN)
 
         // Then:
-        expect(call).toThrow(Http400ValidationFailure)
+        expect(call).toThrow(ConflictFailure)
         expect(call).toThrow(expect.objectContaining({ args: { issues: [expect.objectContaining({ path: '[0]' })] } }))
       })
 

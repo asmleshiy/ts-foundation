@@ -3,9 +3,9 @@ import { describe, expectTypeOf, it } from 'vitest'
 import { Method } from '..'
 import {
   ConnectionFailure,
-  Http404NotFoundFailure,
   isFailure,
   Issue,
+  NotFoundFailure,
 } from '../../exceptions'
 import { Http, Resolve } from '../../operators'
 
@@ -143,7 +143,7 @@ describe('Method.TryCatch', () => {
         logging: {
           args: (id: string) => ({ id }),
           debug: true,
-          error: { where_not: [Http404NotFoundFailure] },
+          error: { where_not: [NotFoundFailure] },
           info: { if: isFailure },
           warn: { where: [ConnectionFailure] },
         },

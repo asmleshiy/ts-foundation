@@ -4,6 +4,7 @@ import {
   Controller,
   createParamDecorator,
   Get,
+  HttpException,
   ImATeapotException,
   INestApplication,
   Logger,
@@ -16,9 +17,7 @@ import {
 import { Config } from '@ts-foundation/config'
 import { Method } from '@ts-foundation/core/decorators'
 import {
-  DatabaseUniqueFailure,
-  ExistsFailure,
-  Http404NotFoundFailure,
+  ConflictFailure,
   IssueCode,
   IssueInstance,
   NotFoundFailure,
@@ -174,7 +173,7 @@ class FailController {
 
   @Get('failure')
   failure (): never {
-    throw new Http404NotFoundFailure({
+    throw new NotFoundFailure({
       message: 'Some record is not found',
       method: 'find',
       sender: 'SomeRepository',
@@ -188,12 +187,7 @@ class FailController {
 
   @Get('exists')
   exists (): never {
-    throw new ExistsFailure({ message: 'Some record exists' })
-  }
-
-  @Get('unique')
-  unique (): never {
-    throw new DatabaseUniqueFailure({ message: 'Some key is taken' })
+    throw new ConflictFailure({ message: 'Some record exists' })
   }
 
   @Get('issue')
@@ -225,6 +219,13 @@ class FailController {
   @Get('teapot')
   teapot (): never {
     throw new ImATeapotException()
+  }
+
+  @Get('http/:status')
+  http (
+    @Param('status') status: string,
+  ): never {
+    throw new HttpException('Some HTTP failure', Number(status))
   }
 
   @Get('unknown')
@@ -575,7 +576,7 @@ describe('Project responses', () => {
           expect(response.status).toBe(404)
           expect(response.body).toEqual({
             error: {
-              code: '3.404',
+              code: '2.4',
               message: 'Some record is not found',
             },
             request_id,
@@ -593,7 +594,7 @@ describe('Project responses', () => {
               http_status: 404,
               url: 'GET /fail/failure',
             }),
-            code: '3.404',
+            code: '2.4',
             method: 'find',
             sender: 'SomeRepository',
           }))
@@ -667,8 +668,7 @@ describe('Project responses', () => {
 
         it.each([
           ['/fail/not-found', 404, IssueCode.NotFound, 'Some record is missing'],
-          ['/fail/exists', 409, IssueCode.Exists, 'Some record exists'],
-          ['/fail/unique', 409, IssueCode.DatabaseUniqueIssue, 'Some key is taken'],
+          ['/fail/exists', 409, IssueCode.Conflict, 'Some record exists'],
         ])('should answer %s with %i and the failure\'s own code', async (path, status, code, message) => {
           const response = await request(url).get(path)
 
@@ -698,16 +698,31 @@ describe('Project responses', () => {
 
           // Then:
           expect(response.status).toBe(404)
-          expect(response.body.error.code).toBe('3.404')
+          expect(response.body.error.code).toBe(IssueCode.NotFound)
         })
 
-        it('should answer the generic HTTP code for a status the library has no code for', async () => {
+        it.each([
+          [401, IssueCode.Unauthorized],
+          [403, IssueCode.Forbidden],
+          [409, IssueCode.Conflict],
+          [429, IssueCode.OperationThrottled],
+          [503, IssueCode.Runtime],
+        ])('should answer %i with the code %s', async (status, code) => {
+          // When:
+          const response = await request(url).get(`/fail/http/${ status }`)
+
+          // Then:
+          expect(response.status).toBe(status)
+          expect(response.body.error.code).toBe(code)
+        })
+
+        it('should answer the Validation code for a client error the library has no class for', async () => {
           // When:
           const response = await request(url).get('/fail/teapot')
 
           // Then:
           expect(response.status).toBe(418)
-          expect(response.body.error.code).toBe('3.0')
+          expect(response.body.error.code).toBe(IssueCode.Validation)
         })
 
       })
@@ -723,7 +738,7 @@ describe('Project responses', () => {
 
           // Then:
           expect(response.status).toBe(400)
-          expect(response.body.error.code).toBe('3.400')
+          expect(response.body.error.code).toBe(IssueCode.Validation)
         })
 
         it('should answer 415 to a body of an unsupported type', async () => {
@@ -735,7 +750,7 @@ describe('Project responses', () => {
 
           // Then:
           expect(response.status).toBe(415)
-          expect(response.body.error.code).toBe('3.0')
+          expect(response.body.error.code).toBe(IssueCode.Validation)
         })
 
       })
@@ -749,7 +764,7 @@ describe('Project responses', () => {
           // Then:
           expect(response.status).toBe(500)
           expect(response.body.error).toEqual({
-            code: '3.500',
+            code: IssueCode.Runtime,
             message: SECRET_MESSAGE,
           })
         })
@@ -760,7 +775,7 @@ describe('Project responses', () => {
 
           // Then:
           expect(pinoError).toHaveBeenCalledWith(expect.objectContaining({
-            code: '3.500',
+            code: IssueCode.Runtime,
             message: SECRET_MESSAGE,
             sender: 'ExceptionsFilter',
             stack: expect.stringContaining(SECRET_MESSAGE),
@@ -820,7 +835,7 @@ describe('Project responses', () => {
           // Then:
           expect(response.status).toBe(400)
           expect(response.body.error).toEqual({
-            code: '3.400.1',
+            code: IssueCode.Validation,
             issues: [
               expect.objectContaining({ path: 'body.email' }),
               expect.objectContaining({ path: 'body.count' }),
@@ -885,7 +900,7 @@ describe('Project responses', () => {
         // Then:
         expect(response.status).toBe(500)
         expect(response.body.error).toEqual({
-          code: '3.500',
+          code: IssueCode.Runtime,
           message: 'Internal server error',
         })
       })
@@ -911,7 +926,7 @@ describe('Project responses', () => {
         // Then:
         expect(response.status).toBe(400)
         expect(response.body.error).toEqual({
-          code: '3.400.1',
+          code: IssueCode.Validation,
           message: 'SomeBody is invalid',
         })
       })

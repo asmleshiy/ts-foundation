@@ -1,12 +1,11 @@
 import { faker } from '@faker-js/faker'
 import {
+  ConflictFailure,
   ConnectionFailure,
-  DatabaseUniqueFailure,
-  Http404NotFoundFailure,
-  Http429TooManyRequestsFailure,
-  Http503ServiceUnavailableFailure,
   IssueInstance,
   NotFoundFailure,
+  OperationThrottledIssue,
+  UpstreamUnavailableFailure,
   ValidationFailure,
 } from '@ts-foundation/core/exceptions'
 import type { Issue } from '@ts-foundation/core/exceptions'
@@ -16,25 +15,15 @@ import { httpStatusOf, isServerIssue } from '../utils/http-status'
 
 describe(httpStatusOf.name, () => {
 
-  describe('when a rule matches the issue', () => {
+  describe('when the issue has an error status', () => {
 
     it.each<[string, Issue, number]>([
       ['a ValidationFailure', new ValidationFailure({ args: { issues: [] } }), 400],
       ['a NotFoundFailure', new NotFoundFailure(), 404],
-      ['a DatabaseUniqueFailure', new DatabaseUniqueFailure(), 409],
+      ['a ConflictFailure', new ConflictFailure(), 409],
+      ['an OperationThrottledIssue', new OperationThrottledIssue(), 429],
       ['a ConnectionFailure', new ConnectionFailure(), 503],
-    ])('should give %s the rule\'s status', (_name, issue, status) => {
-      expect(httpStatusOf(issue)).toBe(status)
-    })
-
-  })
-
-  describe('when no rule matches the issue', () => {
-
-    it.each<[string, Issue, number]>([
-      ['an Http404NotFoundFailure', new Http404NotFoundFailure(), 404],
-      ['an Http429TooManyRequestsFailure', new Http429TooManyRequestsFailure(), 429],
-      ['an Http503ServiceUnavailableFailure', new Http503ServiceUnavailableFailure(), 503],
+      ['an UpstreamUnavailableFailure', new UpstreamUnavailableFailure(), 503],
     ])('should give %s its own status', (_name, issue, status) => {
       expect(httpStatusOf(issue)).toBe(status)
     })
@@ -68,7 +57,7 @@ describe(isServerIssue.name, () => {
     ['a ConnectionFailure answering 503', new ConnectionFailure(), true],
     ['an issue without a status', new IssueInstance(), true],
     ['a NotFoundFailure answering 404', new NotFoundFailure(), false],
-    ['an Http429TooManyRequestsFailure', new Http429TooManyRequestsFailure(), false],
+    ['an OperationThrottledIssue answering 429', new OperationThrottledIssue(), false],
     ['an error outside the library', new Error(faker.lorem.sentence()), false],
   ])('should tell %s', (_name, e, expected) => {
     expect(isServerIssue(e)).toBe(expected)

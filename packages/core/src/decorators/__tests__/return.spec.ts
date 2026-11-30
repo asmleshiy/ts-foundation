@@ -12,7 +12,6 @@ import {
 import { Fn, Method } from '..'
 import {
   FailureInstance,
-  Http500InternalServerErrorFailure,
   RuntimeFailure,
   TypeFailure,
 } from '../../exceptions'
@@ -83,7 +82,7 @@ describe('Method.Return', () => {
     }
 
     @Method.Return({
-      exception: Http500InternalServerErrorFailure,
+      exception: RuntimeFailure,
       of: named,
     })
     async strict (): Promise<Named> {
@@ -307,7 +306,7 @@ describe('Method.Return', () => {
         const call = new Target().strict()
 
         // Then:
-        await expect(call).rejects.toBeInstanceOf(Http500InternalServerErrorFailure)
+        await expect(call).rejects.toBeInstanceOf(RuntimeFailure)
       })
 
       it('should check the value wrap takes out', async () => {

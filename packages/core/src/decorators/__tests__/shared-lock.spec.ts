@@ -8,7 +8,7 @@ import {
   vi,
 } from 'vitest'
 
-import { SdkFailure, StoreFailure, TypeFailure } from '../../exceptions'
+import { FailureInstance, StoreFailure, TypeFailure } from '../../exceptions'
 import { MemoryLockStore } from '../../stores'
 import {
   acquireLease,
@@ -221,7 +221,7 @@ describe(toStoreFailure.name, () => {
     expect(sut.message).toBe(`Method.Single({ shared: '${ shared }' }): the store failed`)
   })
 
-  it('should be caught as an SdkFailure', () => {
+  it('should be caught as a FailureInstance', () => {
     // When:
     const sut = toStoreFailure({
       cause: new Error(faker.lorem.word()),
@@ -231,7 +231,7 @@ describe(toStoreFailure.name, () => {
     })
 
     // Then:
-    expect(sut).toBeInstanceOf(SdkFailure)
+    expect(sut).toBeInstanceOf(FailureInstance)
   })
 
 })

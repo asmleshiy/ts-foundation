@@ -19,7 +19,8 @@ describe('enum-style constants', () => {
   })
 
   it('should type IssueCode and HttpStatus as the union of their values', () => {
-    expectTypeOf<'3.401.11'>().toExtend<IssueCode>()
+    expectTypeOf<'3.401'>().toExtend<IssueCode>()
+    expectTypeOf<'3.401.11'>().not.toExtend<IssueCode>()
     expectTypeOf<'10.1'>().not.toExtend<IssueCode>()
     expectTypeOf<404>().toExtend<HttpStatus>()
     expectTypeOf<999>().not.toExtend<HttpStatus>()

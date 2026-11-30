@@ -15,7 +15,6 @@ import {
   isFailure,
   isIssue,
   Issue,
-  ISSUE_METADATA,
   issueArgs,
   IssueInstance,
   NeverError,
@@ -29,7 +28,11 @@ class PaymentDeclinedFailure extends FailureInstance {
   readonly name: string = 'PaymentDeclinedFailure'
 
   constructor (args?: Checkbox<FailureInstanceConstructorArgs>) {
-    super(issueArgs(AppIssueCode, 'PaymentDeclined', HttpStatus.PaymentRequired, args))
+    super(issueArgs({
+      code: AppIssueCode.PaymentDeclined,
+      http_status: HttpStatus.PaymentRequired,
+      message: 'Payment declined',
+    }, args))
   }
 
 }
@@ -66,27 +69,27 @@ describe('base classes', () => {
 
     describe('when created without args', () => {
 
-      it('should default IssueInstance to the RejectIssue code and no status', () => {
+      it('should default IssueInstance to the Reject code and no status', () => {
         // When:
         const sut = new IssueInstance()
 
         // Then:
         expect(sut).toMatchObject({
           name: 'IssueInstance',
-          message: 'RejectIssue',
+          message: 'Operation rejected',
           code: '1.0',
           http_status: undefined,
         })
       })
 
-      it('should default FailureInstance to the RejectIssue code and status 500', () => {
+      it('should default FailureInstance to the Reject code and status 500', () => {
         // When:
         const sut = new FailureInstance()
 
         // Then:
         expect(sut).toMatchObject({
           name: 'FailureInstance',
-          message: 'RejectIssue',
+          message: 'Operation rejected',
           code: '1.0',
           http_status: 500,
           sender: undefined,
@@ -138,7 +141,7 @@ describe('base classes', () => {
     describe('when a field is passed as undefined next to another field', () => {
 
       it.each([
-        ['message', { args: {}, message: undefined }, 'RejectIssue'],
+        ['message', { args: {}, message: undefined }, 'Operation rejected'],
         ['code', { args: {}, code: undefined }, '1.0'],
         ['http_status', { args: {}, http_status: undefined }, 500],
       ] as const)('should keep the default %s', (field, input, expected) => {
@@ -225,27 +228,10 @@ describe('base classes', () => {
 
   })
 
-  describe('metadata', () => {
+  describe('own fields', () => {
 
-    it('should give every issue its own empty metadata bag', () => {
-      // When:
-      const first = new IssueInstance()
-      const second = new FailureInstance()
-
-      // Then:
-      expect(first[ISSUE_METADATA]).toEqual({})
-      expect(first[ISSUE_METADATA]).not.toBe(second[ISSUE_METADATA])
-    })
-
-    it('should NOT serialize the metadata bag', () => {
-      // Given:
-      const sut = new FailureInstance()
-
-      // When:
-      sut[ISSUE_METADATA].retries = 3
-
-      // Then:
-      expect(JSON.stringify(sut)).not.toContain('retries')
+    it('should carry no symbol-keyed field', () => {
+      expect(Object.getOwnPropertySymbols(new FailureInstance())).toEqual([])
     })
 
   })
@@ -284,7 +270,7 @@ describe(isIssue.name, () => {
 
   it.each([
     new Error('x'),
-    { code: '1.0', message: 'RejectIssue', name: 'IssueInstance', http_status: undefined },
+    { code: '1.0', message: 'Operation rejected', name: 'IssueInstance', http_status: undefined },
     null,
     undefined,
     'IssueInstance',
@@ -323,14 +309,14 @@ describe(issueArgs.name, () => {
     args = { id: faker.number.int() }
   })
 
-  it('should build a custom failure from its code set', () => {
+  it('should build a custom failure from its defaults', () => {
     // When:
     const sut = new PaymentDeclinedFailure()
 
     // Then:
     expect(sut).toMatchObject({
       name: 'PaymentDeclinedFailure',
-      message: 'PaymentDeclined',
+      message: 'Payment declined',
       code: '10.1',
       http_status: 402,
     })
@@ -346,6 +332,17 @@ describe(issueArgs.name, () => {
       code: '10.1',
       args,
     })
+  })
+
+  it('should keep a default an arg leaves undefined', () => {
+    // When:
+    const sut = new PaymentDeclinedFailure({
+      args,
+      http_status: undefined,
+    })
+
+    // Then:
+    expect(sut.http_status).toBe(HttpStatus.PaymentRequired)
   })
 
 })

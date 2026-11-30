@@ -2,70 +2,70 @@ import { describe, expect, it } from 'vitest'
 
 import {
   HttpStatus,
-  ISSUE_METADATA,
   IssueCode,
   IssueScope,
   typeofIssueCode,
 } from '..'
 
+/**
+ * Codes the library stopped using: never given to another meaning, so a client's switch on one keeps its meaning.
+ */
+const RETIRED_CODES = [
+  '1.1',
+  '2.0',
+  '2.1',
+  '2.6.1',
+  '2.6.2',
+  '2.6.3',
+  '3.0',
+  '3.400',
+  '3.400.1',
+  ...Array.from({ length: 11 }, (_, index) => `3.401.${ index + 1 }`),
+  '3.403.1',
+  '3.403.2',
+  '3.404',
+  '3.408',
+  '3.409',
+  '3.429',
+  '3.500',
+  '4.0',
+  '4.2.1',
+  '4.2.2',
+  '4.2.3',
+  '4.2.4',
+  '4.2.5',
+]
+
 describe('IssueCode', () => {
 
   it.each<[keyof typeof IssueCode, string]>([
-    ['RejectIssue', `${ IssueScope.Reject }.0`],
-    ['OperationFailed', `${ IssueScope.Reject }.1`],
+    ['Reject', `${ IssueScope.Reject }.0`],
     ['OperationCanceled', `${ IssueScope.Reject }.2`],
     ['OperationAborted', `${ IssueScope.Reject }.3`],
     ['OperationThrottled', `${ IssueScope.Reject }.4`],
     ['OperationTimedOut', `${ IssueScope.Reject }.5`],
-    ['CommonIssue', `${ IssueScope.Common }.0`],
-    ['Invalid', `${ IssueScope.Common }.1`],
+    ['Validation', `${ IssueScope.Common }.1.1`],
     ['NilResult', `${ IssueScope.Common }.2`],
-    ['ConditionIssue', `${ IssueScope.Common }.3`],
+    ['Condition', `${ IssueScope.Common }.3`],
     ['NotFound', `${ IssueScope.Common }.4`],
-    ['Exists', `${ IssueScope.Common }.5`],
+    ['Conflict', `${ IssueScope.Common }.5`],
     ['Empty', `${ IssueScope.Common }.6`],
-    ['EmptyString', `${ IssueScope.Common }.6.1`],
-    ['EmptyArray', `${ IssueScope.Common }.6.2`],
-    ['EmptyObject', `${ IssueScope.Common }.6.3`],
-    ['RuntimeIssue', `${ IssueScope.Common }.7`],
-    ['TypeIssue', `${ IssueScope.Common }.7.1`],
-    ['HttpIssue', `${ IssueScope.Http }.0`],
-    ['Http400BadRequest', `${ IssueScope.Http }.${ HttpStatus.BadRequest }`],
-    ['Http400ValidationIssue', `${ IssueScope.Http }.${ HttpStatus.BadRequest }.1`],
-    ['Http401Unauthorized', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }`],
-    ['Http401ApiKeyIssue', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.1`],
-    ['Http401OAuthIssue', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.2`],
-    ['Http401BearerIssue', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.3`],
-    ['Http401BasicIssue', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.4`],
-    ['Http401TokenIssue', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.5`],
-    ['Http401InvalidCredentials', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.6`],
-    ['Http401Exists', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.7`],
-    ['Http401NotExists', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.8`],
-    ['Http401Blocked', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.9`],
-    ['Http401Authenticated', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.10`],
-    ['Http401SessionIssue', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }.11`],
-    ['Http403Forbidden', `${ IssueScope.Http }.${ HttpStatus.Forbidden }`],
-    ['Http403AccessIssue', `${ IssueScope.Http }.${ HttpStatus.Forbidden }.1`],
-    ['Http403PermissionIssue', `${ IssueScope.Http }.${ HttpStatus.Forbidden }.2`],
-    ['Http404NotFound', `${ IssueScope.Http }.${ HttpStatus.NotFound }`],
-    ['Http408RequestTimeout', `${ IssueScope.Http }.${ HttpStatus.RequestTimeout }`],
-    ['Http409Conflict', `${ IssueScope.Http }.${ HttpStatus.Conflict }`],
-    ['Http429TooManyRequests', `${ IssueScope.Http }.${ HttpStatus.TooManyRequests }`],
-    ['Http500InternalServerError', `${ IssueScope.Http }.${ HttpStatus.InternalServerError }`],
-    ['Http502BadGateway', `${ IssueScope.Http }.${ HttpStatus.BadGateway }`],
-    ['Http503ServiceUnavailable', `${ IssueScope.Http }.${ HttpStatus.ServiceUnavailable }`],
-    ['Http504GatewayTimeout', `${ IssueScope.Http }.${ HttpStatus.GatewayTimeout }`],
-    ['SdkIssue', `${ IssueScope.Sdk }.0`],
-    ['ConnectionIssue', `${ IssueScope.Sdk }.1`],
-    ['DatabaseIssue', `${ IssueScope.Sdk }.2`],
-    ['DatabaseSchemaIssue', `${ IssueScope.Sdk }.2.1`],
-    ['DatabaseIndexIssue', `${ IssueScope.Sdk }.2.2`],
-    ['DatabaseUniqueIssue', `${ IssueScope.Sdk }.2.3`],
-    ['DatabaseQueryIssue', `${ IssueScope.Sdk }.2.4`],
-    ['DatabaseTransactionIssue', `${ IssueScope.Sdk }.2.5`],
-    ['StoreIssue', `${ IssueScope.Sdk }.3`],
+    ['Runtime', `${ IssueScope.Common }.7`],
+    ['Type', `${ IssueScope.Common }.7.1`],
+    ['Unauthorized', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }`],
+    ['Forbidden', `${ IssueScope.Http }.${ HttpStatus.Forbidden }`],
+    ['Upstream', `${ IssueScope.Http }.${ HttpStatus.BadGateway }`],
+    ['UpstreamUnavailable', `${ IssueScope.Http }.${ HttpStatus.ServiceUnavailable }`],
+    ['UpstreamTimeout', `${ IssueScope.Http }.${ HttpStatus.GatewayTimeout }`],
+    ['Connection', `${ IssueScope.Sdk }.1`],
+    ['Database', `${ IssueScope.Sdk }.2`],
+    ['Store', `${ IssueScope.Sdk }.3`],
   ])('should keep %s derived from its scope and status', (key, expected) => {
     expect(IssueCode[key]).toBe(expected)
+  })
+
+  it.each(RETIRED_CODES)('should NOT give the retired code %s to any meaning', code => {
+    expect(Object.values(IssueCode)).not.toContain(code)
   })
 
 })
@@ -80,10 +80,6 @@ describe('constants', () => {
     expect(Object.isFrozen(value)).toBe(true)
   })
 
-  it('should describe the metadata symbol', () => {
-    expect(ISSUE_METADATA.description).toBe('issue-metadata')
-  })
-
 })
 
 describe(typeofIssueCode.name, () => {
@@ -92,7 +88,7 @@ describe(typeofIssueCode.name, () => {
     expect(typeofIssueCode(code)).toBe(true)
   })
 
-  it.each(['0.0', '9.9', '10.1', ''])('should NOT accept the unknown code %j', code => {
+  it.each(['0.0', '9.9', '10.1', '3.404', ''])('should NOT accept the unknown code %j', code => {
     expect(typeofIssueCode(code)).toBe(false)
   })
 

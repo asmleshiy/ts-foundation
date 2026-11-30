@@ -13,12 +13,11 @@ import { Method } from '..'
 import {
   ConnectionFailure,
   FailureInstance,
-  Http404NotFoundFailure,
-  Http503ServiceUnavailableFailure,
   isFailure,
   IssueInstance,
   IssueTransformer,
   NotFoundFailure,
+  UpstreamUnavailableFailure,
 } from '../../exceptions'
 import { Logger, TsFoundation } from '../../lifecycle'
 import { Http } from '../../operators'
@@ -131,7 +130,7 @@ describe('Method.TryCatch transform and logging', () => {
         const sut = new Target().fetch()
 
         // Then:
-        await expect(sut).rejects.toBeInstanceOf(Http503ServiceUnavailableFailure)
+        await expect(sut).rejects.toBeInstanceOf(UpstreamUnavailableFailure)
       })
 
       it('should try the decorator\'s transformers first', async () => {
@@ -279,7 +278,7 @@ describe('Method.TryCatch transform and logging', () => {
           @Method.Retry({
             count: 1,
             delay_ms: 0,
-            where: [Http503ServiceUnavailableFailure],
+            where: [UpstreamUnavailableFailure],
           })
           @Method.TryCatch({ transform: [Http.issueOf] })
           async fetch (): Promise<string> {
@@ -312,7 +311,7 @@ describe('Method.TryCatch transform and logging', () => {
         logging: {
           args: (key: string) => ({ id: key }),
           debug: true,
-          error: { where_not: [Http404NotFoundFailure] },
+          error: { where_not: [NotFoundFailure] },
         },
       })
       async fetch (key: string): Promise<string> {
@@ -366,7 +365,7 @@ describe('Method.TryCatch transform and logging', () => {
 
       it('should report it once, at that level, with the picked args', async () => {
         // Given:
-        body.mockRejectedValue(new Http503ServiceUnavailableFailure())
+        body.mockRejectedValue(new UpstreamUnavailableFailure())
 
         // When:
         await rejected(new Target().fetch(id))
@@ -375,7 +374,7 @@ describe('Method.TryCatch transform and logging', () => {
         expect(log).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
           args: { id },
           level: 'error',
-          name: 'Http503ServiceUnavailableFailure',
+          name: 'UpstreamUnavailableFailure',
         }))
       })
 
@@ -385,7 +384,7 @@ describe('Method.TryCatch transform and logging', () => {
 
       it('should report it once, at that level', async () => {
         // Given:
-        body.mockRejectedValue(new Http404NotFoundFailure())
+        body.mockRejectedValue(new NotFoundFailure())
 
         // When:
         await rejected(new Target().fetch(id))
