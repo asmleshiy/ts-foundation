@@ -19,6 +19,13 @@ describe('Method.Delay', () => {
     expectTypeOf(new Target().pull()).toEqualTypeOf<Promise<number>>()
   })
 
+  it('should take max_delay_ms beside delay_ms', () => {
+    expectTypeOf(Method.Delay).toBeCallableWith({
+      delay_ms: 1,
+      max_delay_ms: 2,
+    })
+  })
+
   it('should reject a sync method', () => {
     class Target {
 

@@ -58,6 +58,16 @@ class Target {
     return key
   }
 
+  @Method.Filter({ if: (key: string) => key === KEY })
+  async filtered (key: string): Promise<string | undefined> {
+    return key
+  }
+
+  @Method.Return({ of: (value: string) => value })
+  async returned (key: string): Promise<string> {
+    return key
+  }
+
   @Method.Trace()
   @Method.Retry({
     count: 3,
@@ -131,6 +141,9 @@ describe('the decorators', () => {
       bench('Timeout', () => target.limited(KEY)),
       bench('Timeout, the caller\'s signal', () => target.limitedWith(KEY, SIGNAL)),
       bench('TryCatch', () => target.caught(KEY)),
+      bench('Filter, a run', () => target.filtered(KEY)),
+      bench('Filter, a skip', () => target.filtered(MISS)),
+      bench('Return, a function', () => target.returned(KEY)),
       bench('Trace + Retry + Timeout + TryCatch', () => target.stacked(KEY)),
     )
   })

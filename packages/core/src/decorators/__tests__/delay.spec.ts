@@ -6,10 +6,12 @@ import {
   expect,
   it,
   Mock,
+  MockInstance,
   vi,
 } from 'vitest'
 
-import { Method } from '..'
+import { Fn, Method } from '..'
+import { TypeFailure } from '../../exceptions'
 
 import { contextOf } from './context'
 
@@ -19,6 +21,8 @@ const DELAY_MS = faker.number.int({
   min: 10,
   max: 1_000,
 })
+const MAX_DELAY_MS = 2 * DELAY_MS
+const MIDDLE_MS = Math.round(1.5 * DELAY_MS)
 
 describe('Method.Delay', () => {
 
@@ -50,6 +54,16 @@ describe('Method.Delay', () => {
 
     @Method.Delay({ delay_ms: -DELAY_MS })
     async negative (input: string): Promise<string> {
+      calls(this, input)
+
+      return input
+    }
+
+    @Method.Delay({
+      delay_ms: DELAY_MS,
+      max_delay_ms: MAX_DELAY_MS,
+    })
+    async ranged (input: string): Promise<string> {
       calls(this, input)
 
       return input
@@ -110,6 +124,96 @@ describe('Method.Delay', () => {
       // Then:
       expect(calls).toHaveBeenCalledWith(target, value)
       await expect(sut).resolves.toBe(value)
+    })
+
+  })
+
+  describe('when max_delay_ms is given', () => {
+
+    let random: MockInstance<() => number>
+
+    beforeEach(() => {
+      random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    })
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('should NOT run the method before the random wait in the range', async () => {
+      // Given:
+      const target = new Target()
+
+      // When:
+      void target.ranged(value)
+      await vi.advanceTimersByTimeAsync(MIDDLE_MS - 1)
+
+      // Then:
+      expect(calls).not.toHaveBeenCalled()
+    })
+
+    it('should run the method after the random wait in the range', async () => {
+      // Given:
+      const target = new Target()
+
+      // When:
+      const sut = target.ranged(value)
+
+      await vi.advanceTimersByTimeAsync(MIDDLE_MS)
+
+      // Then:
+      await expect(sut).resolves.toBe(value)
+      expect(calls).toHaveBeenCalledWith(target, value)
+    })
+
+    it('should wait delay_ms at the lowest random value', async () => {
+      // Given:
+      random.mockReturnValue(0)
+      const target = new Target()
+
+      // When:
+      const sut = target.ranged(value)
+
+      await vi.advanceTimersByTimeAsync(DELAY_MS)
+
+      // Then:
+      await expect(sut).resolves.toBe(value)
+    })
+
+    it('should draw a new wait for each call', async () => {
+      // Given:
+      const target = new Target()
+
+      // When:
+      await Promise.all([
+        target.ranged(value),
+        target.ranged(value),
+        vi.advanceTimersByTimeAsync(MIDDLE_MS),
+      ])
+
+      // Then:
+      expect(random).toHaveBeenCalledTimes(2)
+    })
+
+  })
+
+  describe('when the args are invalid', () => {
+
+    it.each<[string, unknown]>([
+      ['a delay_ms that is no number', { delay_ms: '100' }],
+      ['a delay_ms that is not finite', { delay_ms: Number.POSITIVE_INFINITY }],
+      ['a max_delay_ms that is NaN', {
+        delay_ms: 100,
+        max_delay_ms: Number.NaN,
+      }],
+      ['a max_delay_ms below delay_ms', {
+        delay_ms: 100,
+        max_delay_ms: 50,
+      }],
+      ['a max_delay_ms below a missing delay_ms', { max_delay_ms: -1 }],
+    ])('should throw TypeFailure for %s', (_case, args) => {
+      expect(() => Reflect.apply(Method.Delay, undefined, [args])).toThrow(TypeFailure)
+      expect(() => Reflect.apply(Fn.Delay, undefined, [args])).toThrow(TypeFailure)
     })
 
   })

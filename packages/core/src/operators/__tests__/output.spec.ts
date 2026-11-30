@@ -62,6 +62,22 @@ describe(Output.name, () => {
 
   })
 
+  describe('wrap', () => {
+
+    it('should take the result out of an output', () => {
+      expect(Output.wrap.get(Output.from(result))).toBe(result)
+    })
+
+    it('should put a value into a new output', () => {
+      expect(Output.wrap.set(result)).toEqual(Output.from(result))
+    })
+
+    it('should be frozen', () => {
+      expect(Object.isFrozen(Output.wrap)).toBe(true)
+    })
+
+  })
+
   describe('when the output has no failure', () => {
 
     it('should return the output, the result, nothing and an empty output', () => {

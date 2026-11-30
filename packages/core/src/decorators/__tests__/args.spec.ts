@@ -18,6 +18,8 @@ import {
 } from '../../exceptions'
 import { StandardIssueLike, StandardSchemaLike } from '../lib/method.types'
 
+import { standardOf } from './standard'
+
 class UserValidationFailure extends ValidationFailure {}
 
 type Named = {
@@ -27,21 +29,6 @@ type Named = {
 type NameHolder = {
   name?: unknown
 }
-
-/**
- * @description A Standard Schema whose validate gives what `validate` returns.
- */
-const standardOf = <T> (validate: (value: unknown) => T | { issues: StandardIssueLike[] }): StandardSchemaLike<T> => ({
-  '~standard': {
-    validate: value => {
-      const result = validate(value)
-
-      return typeof result === 'object' && result !== null && 'issues' in result ? result : { value: result }
-    },
-    vendor: 'test',
-    version: 1,
-  },
-})
 
 const toNumber = standardOf<number>(value => Number.isNaN(Number(value))
   ? { issues: [{ message: 'not a number' }] }
