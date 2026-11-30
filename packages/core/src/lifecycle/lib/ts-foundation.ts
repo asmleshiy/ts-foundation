@@ -1,6 +1,7 @@
 import { Registration, registrations } from './registry'
 import { globalScope, isScope, TsFoundationScope } from './scope'
 import {
+  TsFoundationCacheSweepArgs,
   TsFoundationLoggerArgs,
   TsFoundationScopeArgs,
   TsFoundationStores,
@@ -16,9 +17,9 @@ const isDue = ({ owner, scope }: Registration, target: object | undefined): bool
 }
 
 /**
- * @description Library-wide controls. `setLogger`, `setTelemetry`, `setTransformers`, `setStore` and `reset` configure
- * the global scope, the scope of every decorator that names none, and return it for the next call; `newScope` makes
- * another scope.
+ * @description Library-wide controls. `setLogger`, `setTelemetry`, `setTransformers`, `setCacheSweep`, `setStore` and
+ * `reset` configure the global scope, the scope of every decorator that names none, and return it for the next call;
+ * `newScope` makes another scope.
  *
  * @example
  *
@@ -40,6 +41,12 @@ const isDue = ({ owner, scope }: Registration, target: object | undefined): bool
  * ```
  */
 export abstract class TsFoundation {
+
+  /**
+   * @description Replaces how often the global scope's local caches drop their expired results from memory, every
+   * 60 seconds until set; `every_ms: undefined` goes back to 60 seconds.
+   */
+  static setCacheSweep = (args: TsFoundationCacheSweepArgs): TsFoundationScope => globalScope().setCacheSweep(args)
 
   /**
    * @description Replaces the global scope's logger, the console until set; `logger: null` reports nothing,
@@ -67,8 +74,8 @@ export abstract class TsFoundation {
     .setTransformers(args)
 
   /**
-   * @description Removes the global scope's logger, telemetry hook, transformers and stores: the console logger, no
-   * telemetry, no transformer and no store again.
+   * @description Removes the global scope's logger, telemetry hook, transformers, cache sweep period and stores: the
+   * console logger, no telemetry, no transformer, a 60-second sweep and no store again.
    */
   static reset = (): TsFoundationScope => globalScope().reset()
 

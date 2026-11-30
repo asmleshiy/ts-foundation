@@ -70,6 +70,14 @@ export type TsFoundationTransformersArgs = {
   transformers: readonly IssueTransformer[] | undefined
 }
 
+/**
+ * @description `every_ms` is how often the scope's local caches drop their expired results from memory; `undefined`
+ * uses the parent scope's, every 60 seconds for the global scope.
+ */
+export type TsFoundationCacheSweepArgs = {
+  every_ms: number | undefined
+}
+
 export type TsFoundationScopeArgs = {
   name: string
 }

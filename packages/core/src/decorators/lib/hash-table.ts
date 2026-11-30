@@ -11,7 +11,6 @@ import {
 import { checkBy, groupOf } from './by'
 import {
   answerOf,
-  Entry,
   isFresh,
   store,
   ttlOf,
@@ -22,6 +21,7 @@ import {
   Wrap,
 } from './decorate'
 import { keyOf } from './key'
+import { localCaches, nameOf } from './local-cache'
 import {
   AnyMethod,
   FnDecorator,
@@ -46,6 +46,8 @@ const buildHashTable = (args?: HashTableOptions): Wrap => {
   const { by } = (args || {}) as Partial<HashTableByArgs<unknown[]>>
 
   checkBy(DECORATOR, by)
+
+  const name = nameOf(DECORATOR, args)
 
   if (isShared(DECORATOR, args)) {
     const shared = args
@@ -76,28 +78,13 @@ const buildHashTable = (args?: HashTableOptions): Wrap => {
 
   const foundationScope = scopeOf(DECORATOR, args?.scope)
 
-  const sweep = (cache: Map<string, Entry>): void => {
-    if (ttl === Infinity) return
-
-    cache.forEach((entry, key) => {
-      if (!isFresh(entry, ttl)) cache.delete(key)
-    })
-  }
-
   return (method, scope) => {
-    const caches = new WeakMap<object, Map<string, Entry>>()
-
-    const cacheOf = (owner: object): Map<string, Entry> => {
-      const known = caches.get(owner)
-
-      if (known) return known
-
-      const created = new Map<string, Entry>()
-
-      caches.set(owner, created)
-
-      return created
-    }
+    const cacheOf = localCaches({
+      keyed: by !== undefined,
+      name,
+      scope: foundationScope,
+      ttl,
+    })
 
     return call => {
       const { signal } = call.context
@@ -121,8 +108,6 @@ const buildHashTable = (args?: HashTableOptions): Wrap => {
 
       if (cached && answer !== 'miss') return follow(cached.value, signal)
 
-      sweep(cache)
-
       const prepared = prepareRun(call.context)
       const value = method({
         ...call,
@@ -142,8 +127,9 @@ const buildHashTable = (args?: HashTableOptions): Wrap => {
  * Arguments match by value: primitives with their type, plain objects (in any key order) and arrays at any
  * depth, a `Date` by its time; anything else, such as a class instance, matches only itself. A promise is
  * shared by concurrent calls with the same arguments, kept once resolved and dropped if it rejects; a sync
- * throw is not cached. With `ttl_ms`, a result expires `ttl_ms` after it was cached, and each cache miss
- * drops the expired results. A circular argument throws `TypeFailure`.
+ * throw is not cached. With `ttl_ms`, a result expires `ttl_ms` after it was cached, and the scope's cache sweep
+ * drops the expired results from memory (`scope.setCacheSweep`). With `name`, `Method.forget({ name })` drops the
+ * results of every instance before then, or with `by` the entry `id`. A circular argument throws `TypeFailure`.
  *
  * `by` names a call's entry instead of the arguments' key: it takes the method's arguments as the caller passed
  * them and returns a string, so a caller knowing the value can name the entry; a value that is not a string throws

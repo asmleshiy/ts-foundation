@@ -56,7 +56,8 @@ type MethodDecorators = {
  * decorators with the scope passed to each. Once the scope has a telemetry hook (`setTelemetry`), `Trace` opens a
  * span per call and the other decorators record events on the active span.
  *
- * `Method.forget({ shared, id })` drops a shared cache entry of `Instance` or `HashTable` before its `ttl_ms`.
+ * `Method.forget({ shared, id })` drops a shared cache entry of `Instance` or `HashTable` before its `ttl_ms`;
+ * `Method.forget({ name, id })` clears their local caches declared with that `name`.
  */
 export const Method: Readonly<MethodDecorators> = Object.freeze({
   Args,

@@ -30,12 +30,16 @@ export type Lease = {
 }
 
 /**
- * @description Throws `TypeFailure` unless `shared` is a non-empty string without `{` or `}`, which a Redis
- * Cluster reads as a hash tag.
+ * @description Throws `TypeFailure` unless `key` is a non-empty string without `{` or `}`, which a Redis Cluster reads
+ * as a hash tag; `field` names it in the message, `shared` or a local cache's `name`.
  */
-export const checkSharedKey = (decorator: string, shared: unknown): void => {
-  if (typeof shared !== 'string' || shared === '' || (/[{}]/).test(shared)) {
-    throw new TypeFailure({ message: `${ decorator }({ shared }) takes a non-empty key without { or }` })
+export function checkSharedKey (
+  decorator: string,
+  key: unknown,
+  field: 'name' | 'shared' = 'shared',
+): asserts key is string {
+  if (typeof key !== 'string' || key === '' || (/[{}]/).test(key)) {
+    throw new TypeFailure({ message: `${ decorator }({ ${ field } }) takes a non-empty key without { or }` })
   }
 }
 

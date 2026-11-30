@@ -4,6 +4,7 @@ import { IssueTransformer, TypeFailure } from '../../exceptions'
 import {
   Logger,
   Telemetry,
+  TsFoundationCacheSweepArgs,
   TsFoundationLoggerArgs,
   TsFoundationStores,
   TsFoundationTelemetryArgs,
@@ -15,6 +16,11 @@ export const GLOBAL_SCOPE: unique symbol = Symbol.for('@ts-foundation/core/scope
 export const STORE_WAITERS: unique symbol = Symbol.for('@ts-foundation/core/store-waiters')
 
 export const GLOBAL_NAME = 'global'
+
+/**
+ * @description How often local caches drop their expired results until a scope sets another period.
+ */
+export const CACHE_SWEEP_MS = 60_000 as const
 
 const SCOPE_BRAND: unique symbol = Symbol.for('@ts-foundation/core/scope-brand')
 
@@ -49,6 +55,13 @@ export const consoleLogger: Logger = {
   log: ({ level, message, method, name, sender, ...details }) => {
     console[level](`${ sender }.${ method } ${ name }: ${ message }`, details)
   },
+}
+
+const checkCacheSweep = (every_ms: unknown): void => {
+  if (every_ms === undefined) return
+  if (typeof every_ms === 'number' && Number.isFinite(every_ms) && every_ms > 0) return
+
+  throw new TypeFailure({ message: 'A TsFoundation scope takes a positive finite every_ms for its cache sweep' })
 }
 
 const checkTransformers = (transformers: unknown): void => {
@@ -94,6 +107,8 @@ export class TsFoundationScope {
 
   #bound: BoundDecorators | undefined
 
+  #cacheSweep: number | undefined
+
   #logger: Logger | null | undefined
 
   #telemetry: Telemetry | null | undefined
@@ -128,6 +143,14 @@ export class TsFoundationScope {
     if (this.#telemetry === null) return undefined
 
     return this.#telemetry ?? this.#parent?.telemetry
+  }
+
+  /**
+   * @description How often the scope's local caches drop their expired results, in milliseconds; without its own
+   * period, its parent's, and 60 seconds for the global scope.
+   */
+  get cache_sweep_ms (): number {
+    return this.#cacheSweep ?? this.#parent?.cache_sweep_ms ?? CACHE_SWEEP_MS
   }
 
   /**
@@ -191,6 +214,19 @@ export class TsFoundationScope {
   }
 
   /**
+   * @description Replaces how often the scope's local caches (`Instance` and `HashTable` with a `ttl_ms`) drop their
+   * expired results from memory; `every_ms: undefined` goes back to the parent scope's, or 60 seconds for the global
+   * scope. A sweep in progress keeps its wait, the next one takes the new period. Anything but a positive finite
+   * number or `undefined` throws `TypeFailure`.
+   */
+  setCacheSweep ({ every_ms }: TsFoundationCacheSweepArgs): this {
+    checkCacheSweep(every_ms)
+    this.#cacheSweep = every_ms
+
+    return this
+  }
+
+  /**
    * @description Replaces the stores it names, a store named as `undefined` being removed, and keeps the others.
    * Decorators read stores at call time, so a store may be set before or after the modules using it are loaded.
    */
@@ -208,10 +244,12 @@ export class TsFoundationScope {
   }
 
   /**
-   * @description Removes the scope's logger, telemetry hook, transformers and stores, so it uses its parent's again,
-   * or the console logger, no telemetry, no transformer and no store for the global scope.
+   * @description Removes the scope's logger, telemetry hook, transformers, cache sweep period and stores, so it uses
+   * its parent's again, or the console logger, no telemetry, no transformer, a 60-second sweep and no store for the
+   * global scope.
    */
   reset (): this {
+    this.#cacheSweep = undefined
     this.#logger = undefined
     this.#telemetry = undefined
     this.#transformers = undefined

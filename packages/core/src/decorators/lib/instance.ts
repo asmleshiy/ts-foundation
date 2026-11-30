@@ -9,7 +9,6 @@ import {
 } from './abort'
 import {
   answerOf,
-  Entry,
   isFresh,
   store,
   ttlOf,
@@ -19,6 +18,7 @@ import {
   decorateFn,
   Wrap,
 } from './decorate'
+import { localCaches, nameOf } from './local-cache'
 import {
   AnyMethod,
   FnDecorator,
@@ -32,7 +32,14 @@ import {
 import { isShared, sharedCache } from './shared-cache'
 import { recordEvent } from './telemetry'
 
+/**
+ * @description The key of an instance's value in its local cache.
+ */
+const VALUE = 'value'
+
 const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap => {
+  const name = nameOf('Method.Instance', args)
+
   if (isShared('Method.Instance', args)) {
     const shared = args
 
@@ -49,7 +56,12 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
   const foundationScope = scopeOf('Method.Instance', args?.scope)
 
   return (method, scope) => {
-    const cache = new WeakMap<object, Entry>()
+    const cacheOf = localCaches({
+      keyed: false,
+      name,
+      scope: foundationScope,
+      ttl,
+    })
 
     return call => {
       const { signal } = call.context
@@ -57,8 +69,8 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
 
       if (aborted) return aborted
 
-      const owner = scope.ownerOf(call.self)
-      const cached = cache.get(owner)
+      const cache = cacheOf(scope.ownerOf(call.self))
+      const cached = cache.get(VALUE)
 
       const answer = cached && isFresh(cached, ttl) ? answerOf(cached) : 'miss'
 
@@ -79,7 +91,7 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
       })
 
       trackRun(value, prepared.run)
-      store(cache, owner, value)
+      store(cache, VALUE, value)
 
       return follow(value, signal)
     }
@@ -90,7 +102,8 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
  * @description Caches the method's first result per instance (per class for a static method) and returns it
  * on every later call; the arguments of later calls are ignored. A promise is shared by concurrent calls,
  * kept once resolved and dropped if it rejects, so the next call runs again; a sync throw is not cached.
- * With `ttl_ms`, a result expires `ttl_ms` after it was cached.
+ * With `ttl_ms`, a result expires `ttl_ms` after it was cached, and the scope's cache sweep drops it from memory
+ * (`scope.setCacheSweep`). With `name`, `Method.forget({ name })` drops the value of every instance before then.
  *
  * With `shared`, the result goes to a `CacheStore` instead, under `{ name: shared }`, for `ttl_ms`: every
  * instance in every process reads it. Only async methods; `ttl_ms` is required. Concurrent calls in one
@@ -106,7 +119,10 @@ const buildInstance = (args?: Checkbox<InstanceArgs> | SharedCacheArgs): Wrap =>
  *   @Method.Instance()
  *   client (): S3Client { … }
  *
- *   @Method.Instance({ ttl_ms: 60_000 })
+ *   @Method.Instance({
+ *     name: 'storage.token',
+ *     ttl_ms: 60_000,
+ *   })
  *   async token (): Promise<string> { … }
  *
  *   @Method.Instance({

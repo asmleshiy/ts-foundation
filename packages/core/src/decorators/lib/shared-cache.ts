@@ -63,7 +63,7 @@ const sharedOf = (decorator: string, shared: unknown): Shared => {
     checkSharedKey(decorator, shared)
 
     return {
-      key: shared as string,
+      key: shared,
       serializer: AS_IS,
     }
   }
@@ -74,7 +74,7 @@ const sharedOf = (decorator: string, shared: unknown): Shared => {
 
   if (decode === undefined && encode === undefined) {
     return {
-      key: key as string,
+      key,
       serializer: AS_IS,
     }
   }
@@ -84,7 +84,7 @@ const sharedOf = (decorator: string, shared: unknown): Shared => {
   }
 
   return {
-    key: key as string,
+    key,
     serializer: {
       decode: decode as Serializer<unknown>['decode'],
       encode: encode as Serializer<unknown>['encode'],

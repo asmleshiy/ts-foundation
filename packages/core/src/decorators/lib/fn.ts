@@ -48,8 +48,8 @@ type FnDecorators = {
  * `TsFoundation.dispose(wrapper)`. Wrappers nest like stacked decorators, the outer one being the upper decorator.
  * An `AbortSignal` among the arguments cancels a call as it does for `Method`, and each takes the same `scope` option;
  * `scope.Fn` holds the same wrappers with the scope passed to each. `Fn.compose(a, b, fn)` applies a stack of wrappers
- * in one call, the first outermost. `Fn.forget` is `Method.forget`: a `shared` key names the cache whichever form
- * wrote it.
+ * in one call, the first outermost. `Fn.forget` is `Method.forget`: a `shared` key or a `name` names the cache
+ * whichever form declared it.
  *
  * @example
  *

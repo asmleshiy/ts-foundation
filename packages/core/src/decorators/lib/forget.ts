@@ -2,6 +2,7 @@ import { TypeFailure } from '../../exceptions'
 import { scopeOf, storeOf } from '../../lifecycle/lib/scope'
 import { StoreKey } from '../../stores'
 
+import { clearLocal, publishClear } from './local-cache'
 import { ForgetArgs } from './method.types'
 import { detachRuns } from './shared-cache'
 import { checkSharedKey, toStoreFailure } from './shared-lock'
@@ -20,9 +21,15 @@ const DECORATOR = 'Method.forget'
  * made after the forget starts a new run instead of joining one in flight; in another process, a call can still
  * join such a run until it settles, and gets its result, which is not stored.
  *
- * Shared mode only: a local cache lives in one instance's memory and expires by its own `ttl_ms`. Forgetting a
- * missing entry resolves. A store error rejects with `StoreFailure`, the store's error as its `cause`; a bad
- * `shared` or `id`, or no cache store in the scope, rejects with `TypeFailure`.
+ * With `name` instead of `shared`, it clears the local caches of `Instance({ name })` and `HashTable({ name })` in
+ * this process before it resolves: every result of every instance, or with `id` the entry `by` named `id`. A run in
+ * flight loses its entry: its callers still get its result, which is not cached, and the next call runs again. With a
+ * `BusStore` in the scope, it then publishes the clear on `ts-foundation.cache.forget.<scope name>`, and every process
+ * holding a cache of that name in the scope drops it; a bus error rejects with `StoreFailure`, this process cleared.
+ *
+ * Forgetting a missing entry or a name no cache holds resolves. A store error rejects with `StoreFailure`, the
+ * store's error as its `cause`; both `name` and `shared`, a bad key or `id`, or for `shared` no cache store in the
+ * scope, rejects with `TypeFailure`.
  *
  * @example
  *
@@ -48,13 +55,32 @@ const DECORATOR = 'Method.forget'
  * ```
  */
 export const forget = async (args: ForgetArgs): Promise<void> => {
-  const { id, shared } = args || {}
+  const { id, name, shared } = args || {}
 
-  checkSharedKey(DECORATOR, shared)
+  if (name !== undefined && shared !== undefined) {
+    throw new TypeFailure({ message: `${ DECORATOR } takes name or shared, not both` })
+  }
 
   if (id !== undefined && typeof id !== 'string') {
     throw new TypeFailure({ message: `${ DECORATOR } takes a string id` })
   }
+
+  if (name !== undefined) {
+    checkSharedKey(DECORATOR, name, 'name')
+
+    const clear = {
+      id,
+      name,
+      scope: scopeOf(DECORATOR, args.scope),
+    }
+
+    clearLocal(clear)
+    await publishClear(clear)
+
+    return
+  }
+
+  checkSharedKey(DECORATOR, shared)
 
   const foundationScope = scopeOf(DECORATOR, args.scope)
   const cache = storeOf('cache', foundationScope)

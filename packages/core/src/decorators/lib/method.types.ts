@@ -455,6 +455,12 @@ export type NotShared = {
 }
 
 export type InstanceArgs = {
+
+  /**
+   * The name `Method.forget({ name })` clears the cache by, in this process and, over a `BusStore`, in every process;
+   * one name may cover several methods.
+   */
+  name: string
   scope?: TsFoundationScope
   ttl_ms: number
 }
@@ -491,21 +497,28 @@ export type SharedCacheKey<T> =
  * and reads it back through `decode`, so it keeps its type.
  */
 export type SharedCacheArgs<T = any> = {
+  name?: never
   scope?: TsFoundationScope
   shared: SharedCacheKey<T>
   ttl_ms: number
 }
 
 /**
- * @description `Method.forget`: the shared cache entry to drop, `{ name: shared, id }` in the scope's `CacheStore`.
+ * @description `Method.forget` of a shared cache: the entry to drop, `{ name: shared, id }` in the scope's
+ * `CacheStore`.
  */
-export type ForgetArgs = {
+export type ForgetSharedArgs = {
 
   /**
    * The entry of `HashTable({ shared, by })`: the value `by` returned for it. Without it, the `Instance({ shared })`
    * value.
    */
   id?: string
+
+  /**
+   * A local cache's name; a shared cache is forgotten by `shared`.
+   */
+  name?: never
 
   /**
    * The scope whose `CacheStore` holds the entry; the global scope when left out.
@@ -517,6 +530,38 @@ export type ForgetArgs = {
    */
   shared: string
 }
+
+/**
+ * @description `Method.forget` of a local cache: the results of every `Instance` or `HashTable` named `name` in the
+ * scope.
+ */
+export type ForgetLocalArgs = {
+
+  /**
+   * The entry of `HashTable({ name, by })`: the value `by` returned for it. Without it, every result of the caches.
+   */
+  id?: string
+
+  /**
+   * The `name` of the caches.
+   */
+  name: string
+
+  /**
+   * The scope the caches were declared with; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * A shared cache's key; a local cache is forgotten by `name`.
+   */
+  shared?: never
+}
+
+/**
+ * @description `Method.forget`: a shared cache by `shared`, or local caches by `name`.
+ */
+export type ForgetArgs = ForgetLocalArgs | ForgetSharedArgs
 
 /**
  * @description Rejects a method whose awaited result is not the type its `decode` and `encode` work on.
@@ -553,6 +598,12 @@ export type SharedCacheFnDecorator<T, P extends unknown[] = unknown[]> = <F exte
 export type HashTableArgs = {
 
   /**
+   * The name `Method.forget({ name })` clears the cache by, in this process and, over a `BusStore`, in every process;
+   * one name may cover several methods.
+   */
+  name: string
+
+  /**
    * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
    */
   scope?: TsFoundationScope
@@ -575,6 +626,12 @@ export type HashTableByArgs<P extends unknown[]> = {
    * a string.
    */
   by: By<P>
+
+  /**
+   * The name `Method.forget({ name })` clears the cache by, in this process and, over a `BusStore`, in every process;
+   * one name may cover several methods.
+   */
+  name?: string
 
   /**
    * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
@@ -600,6 +657,11 @@ export type SharedHashTableArgs<T = any, P extends unknown[] = unknown[]> = {
    * a string.
    */
   by?: By<P>
+
+  /**
+   * A local cache's name; a shared cache is forgotten by `shared`.
+   */
+  name?: never
 
   /**
    * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
