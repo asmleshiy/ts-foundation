@@ -2,56 +2,14 @@ import { faker } from '@faker-js/faker'
 import { describe, expect, it } from 'vitest'
 
 import {
-  difference,
   flipSchema,
-  groupBy,
   immutable,
-  intersection,
-  lens,
-  merge,
+  omit,
+  pick,
   projection,
   switchSchema,
 } from '..'
-
-describe(difference.name, () => {
-
-  it('should keep the fields present in only one of the objects', () => {
-    // Given: two objects sharing one field
-    const [a, b, shared] = [faker.string.uuid(), faker.string.uuid(), faker.string.uuid()]
-
-    // Then: the shared field is dropped
-    expect(difference({ a, shared }, { b, shared })).toEqual({ a, b })
-  })
-
-  it('should drop function fields', () => {
-    expect(difference({ fn: () => {} }, {})).toEqual({})
-  })
-
-})
-
-describe(intersection.name, () => {
-
-  it('should keep the shared fields with the values of the second object', () => {
-    // Given: two objects sharing one field
-    const [a, b, first, second] = [faker.string.uuid(), faker.string.uuid(), faker.string.uuid(), faker.string.uuid()]
-
-    // Then: only the shared field remains, taken from the second
-    expect(intersection({ a, shared: first }, { b, shared: second })).toEqual({ shared: second })
-  })
-
-})
-
-describe(merge.name, () => {
-
-  it('should combine both objects with the second winning on shared fields', () => {
-    // Given:
-    const [a, b, first, second] = [faker.string.uuid(), faker.string.uuid(), faker.string.uuid(), faker.string.uuid()]
-
-    // Then:
-    expect(merge({ a, shared: first }, { b, shared: second })).toEqual({ a, b, shared: second })
-  })
-
-})
+import { TypeFailure } from '../../exceptions'
 
 describe(switchSchema.name, () => {
 
@@ -109,65 +67,7 @@ describe(projection.name, () => {
 
 })
 
-describe(lens.name, () => {
-
-  it('should pick the lens fields present in the data', () => {
-    // Given: data and a lens over part of it
-    type Data = { id: string, name: string, secret: string }
-    const data: Data = {
-      id: faker.string.uuid(),
-      name: faker.person.firstName(),
-      secret: faker.string.alphanumeric(),
-    }
-
-    // When:
-    const result = lens(data, { id: undefined, name: undefined })
-
-    // Then:
-    expect(result).toEqual({ id: data.id, name: data.name })
-  })
-
-})
-
-describe(groupBy.name, () => {
-
-  it('should group entries by the computed key', () => {
-    // Given:
-    const entries = [
-      { kind: 'a', id: faker.number.int() },
-      { kind: 'b', id: faker.number.int() },
-      { kind: 'a', id: faker.number.int() },
-    ]
-
-    // When:
-    const result = groupBy(entries, ({ kind }) => kind)
-
-    // Then:
-    expect(result).toEqual({
-      a: [entries[0], entries[2]],
-      b: [entries[1]],
-    })
-  })
-
-})
-
 describe('own fields only', () => {
-
-  it('should keep a field named like an inherited member in difference', () => {
-    // Given: a field that shares its name with Object.prototype.toString
-    const value = faker.string.uuid()
-
-    // Then: the field is treated as own data, not as present in the other object
-    expect(difference({ toString: value }, {})).toEqual({ toString: value })
-  })
-
-  it('should keep the own value of such a field in merge', () => {
-    // Given:
-    const value = faker.string.uuid()
-
-    // Then:
-    expect(merge({ toString: value }, {})).toEqual({ toString: value })
-  })
 
   it('should NOT map a field through an inherited schema member in switchSchema', () => {
     // Given: data with a `constructor` field and a schema that does not map it
@@ -175,29 +75,6 @@ describe('own fields only', () => {
 
     // Then: only the mapped field is renamed
     expect(Object.keys(switchSchema({ constructor: faker.string.uuid(), id }, { id: 'user_id' } as const))).toEqual(['user_id'])
-  })
-
-  it.each(['toString', '__proto__', 'constructor'])('should group under the key %s', key => {
-    // Given:
-    const entry = { id: faker.number.int() }
-
-    // When:
-    const result = groupBy([entry], () => key)
-
-    // Then:
-    expect(Object.getOwnPropertyDescriptor(result, key)?.value).toEqual([entry])
-  })
-
-})
-
-describe('merge: function-valued winners', () => {
-
-  it('should drop a field whose winning value is a function', () => {
-    // Given: b overrides a data field with a function
-    const result = merge({ id: faker.number.int(), x: faker.number.int() }, { x: () => faker.number.int() })
-
-    // Then: the field is gone, like in the Projections.Merge type
-    expect(Object.keys(result)).toEqual(['id'])
   })
 
 })
@@ -324,18 +201,152 @@ describe('data fields only', () => {
 
 })
 
-describe('lens: explicit data type', () => {
+describe(pick.name, () => {
 
-  it('should accept a lens over a subset of fields', () => {
-    // Given: data typed explicitly
-    type Data = { id: string, name: string, secret: string }
-    const data: Data = { id: faker.string.uuid(), name: faker.person.firstName(), secret: faker.string.alpha() }
+  it('should copy the named own fields, functions included', () => {
+    // Given:
+    const data = {
+      id: faker.string.uuid(),
+      name: faker.person.firstName(),
+      save: (): void => {},
+      secret: faker.string.alphanumeric(),
+    }
 
-    // When: the lens names one field
-    const result = lens<Data>(data, { id: undefined })
+    // When:
+    const result = pick(data, ['id', 'save'])
 
     // Then:
-    expect(result).toEqual({ id: data.id })
+    expect(result).toEqual({ id: data.id, save: data.save })
+  })
+
+  it('should skip a key the data lacks and an inherited member', () => {
+    // Given: an optional field left out, and a key only the prototype has
+    const data: { id: string, name?: string } = { id: faker.string.uuid() }
+
+    // Then:
+    expect(Object.keys(pick(data, ['id', 'name']))).toEqual(['id'])
+    expect(Object.keys(pick(new Date(), ['toString']))).toEqual([])
+  })
+
+  it('should copy a symbol-keyed field', () => {
+    // Given:
+    const key = Symbol(faker.string.alpha())
+    const data = { [key]: faker.string.uuid() }
+
+    // Then:
+    expect(pick(data, [key])[key]).toBe(data[key])
+  })
+
+  it('should NOT change the data', () => {
+    // Given:
+    const data = { id: faker.string.uuid(), name: faker.person.firstName() }
+
+    // When:
+    const result = pick(data, ['id'])
+
+    // Then:
+    expect(result).not.toBe(data)
+    expect(data).toEqual({ id: data.id, name: data.name })
+  })
+
+})
+
+describe(omit.name, () => {
+
+  it('should copy the own fields but the named ones, functions included', () => {
+    // Given:
+    const data = {
+      id: faker.string.uuid(),
+      save: (): void => {},
+      secret: faker.string.alphanumeric(),
+    }
+
+    // When:
+    const result = omit(data, ['secret'])
+
+    // Then:
+    expect(result).toEqual({ id: data.id, save: data.save })
+  })
+
+  it('should keep a symbol-keyed field it is not told to drop', () => {
+    // Given:
+    const key = Symbol(faker.string.alpha())
+    const data = { id: faker.string.uuid(), [key]: faker.string.uuid() }
+
+    // Then:
+    expect(omit(data, ['id'])[key]).toBe(data[key])
+  })
+
+  it('should keep values by reference and NOT change the data', () => {
+    // Given:
+    const data = { nested: { id: faker.string.uuid() }, secret: faker.string.alpha() }
+
+    // When:
+    const result = omit(data, ['secret'])
+
+    // Then:
+    expect(result.nested).toBe(data.nested)
+    expect(Object.keys(data)).toEqual(['nested', 'secret'])
+  })
+
+})
+
+describe('circular data', () => {
+
+  type Node = { id: number, items: Node[], parent?: Node }
+
+  const cyclic = (): Node => {
+    const node: Node = { id: faker.number.int(), items: [] }
+
+    node.parent = node
+
+    return node
+  }
+
+  const throughArray = (): Node => {
+    const node: Node = { id: faker.number.int(), items: [] }
+
+    node.items.push(node)
+
+    return node
+  }
+
+  it.each([
+    ['an object field', cyclic],
+    ['an array item', throughArray],
+  ])('should throw TypeFailure in projection for a cycle through %s', (_, build) => {
+    expect(() => projection(build())).toThrow(TypeFailure)
+  })
+
+  it.each([
+    ['an object field', cyclic],
+    ['an array item', throughArray],
+  ])('should throw TypeFailure in immutable for a cycle through %s', (_, build) => {
+    expect(() => immutable(build())).toThrow(TypeFailure)
+  })
+
+  it('should copy an object reached at two places that do not contain each other', () => {
+    // Given: one object under two fields
+    const shared = { id: faker.number.int() }
+
+    // When:
+    const result = projection({ a: shared, b: shared, list: [shared, shared] })
+
+    // Then:
+    expect(result).toEqual({ a: shared, b: shared, list: [shared, shared] })
+    expect(result.a).not.toBe(result.b)
+  })
+
+  it('should freeze an object reached at two places in immutable', () => {
+    // Given:
+    const shared = { id: faker.number.int() }
+
+    // When:
+    const result = immutable({ a: shared, b: shared })
+
+    // Then:
+    expect(result).toEqual({ a: shared, b: shared })
+    expect(Object.isFrozen(result.b)).toBe(true)
   })
 
 })

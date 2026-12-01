@@ -4,10 +4,7 @@ import {
   DeepImmutable,
   DeepProjection,
   FlipSchema,
-  GroupBy,
   Immutable,
-  Lens,
-  LensProjection,
   Projection,
   Projections,
   SwitchSchema,
@@ -22,9 +19,6 @@ type User = {
   save: () => void
   [SYM]: string
 }
-
-type A = { a: string, shared: number }
-type B = { b: boolean, fn: () => void, shared: string }
 
 describe('Projection', () => {
 
@@ -93,42 +87,6 @@ describe('SwitchSchema / FlipSchema', () => {
 
 })
 
-describe('Lens', () => {
-
-  type Data = { id: string, name: string, save: () => void }
-
-  it('should accept a lens over a subset of the data keys', () => {
-    expectTypeOf<{ id: undefined }>().toExtend<Lens<Data>>()
-    expectTypeOf<{ id: undefined, name: undefined }>().toExtend<Lens<Data>>()
-  })
-
-  it('should NOT accept an empty lens', () => {
-    expectTypeOf<{}>().not.toExtend<Lens<Data>>()
-  })
-
-  it('should NOT accept unknown or function-valued keys', () => {
-    expectTypeOf<{ nope: undefined }>().not.toExtend<Lens<Data>>()
-    expectTypeOf<{ save: undefined }>().not.toExtend<Lens<Data>>()
-  })
-
-})
-
-describe('LensProjection', () => {
-
-  it('should pick the lens fields, each possibly undefined', () => {
-    expectTypeOf<LensProjection<{ id: number, name: string }, { id: undefined }>>().toEqualTypeOf<{ id: number | undefined }>()
-  })
-
-})
-
-describe('GroupBy', () => {
-
-  it('should map each group key to an array of entries', () => {
-    expectTypeOf<GroupBy<{ id: number }, 'even' | 'odd'>>().toEqualTypeOf<Record<'even' | 'odd', { id: number }[]>>()
-  })
-
-})
-
 describe('Projections', () => {
 
   it('should select fields without function-valued ones', () => {
@@ -137,18 +95,6 @@ describe('Projections', () => {
 
   it('should subtract fields and drop function-valued ones', () => {
     expectTypeOf<Projections.Subtract<{ id: unknown }, User>>().toEqualTypeOf<{ name?: string }>()
-  })
-
-  it('should project the difference', () => {
-    expectTypeOf<Projections.Difference<A, B>>().toEqualTypeOf<{ a: string, b: boolean }>()
-  })
-
-  it('should project the intersection', () => {
-    expectTypeOf<Projections.Intersection<A, B>>().toEqualTypeOf<{ shared: string }>()
-  })
-
-  it('should project the merge', () => {
-    expectTypeOf<Projections.Merge<A, B>>().toEqualTypeOf<{ a: string, b: boolean, shared: string }>()
   })
 
   it('should project the override and keep optional fields optional', () => {

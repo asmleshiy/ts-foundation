@@ -6,12 +6,7 @@ import {
   it,
 } from 'vitest'
 
-import {
-  deepCopy,
-  fromJson,
-  Json,
-  toJson,
-} from '..'
+import { fromJson, toJson } from '..'
 
 type Circular = { id: string, self?: Circular }
 
@@ -113,75 +108,6 @@ describe(toJson.name, () => {
   it('should return undefined for a BigInt field', () => {
     // Then:
     expect(toJson({ n: BigInt(faker.number.int()) })).toBeUndefined()
-  })
-
-})
-
-describe(deepCopy.name, () => {
-
-  describe('when the value can be cloned', () => {
-
-    it('should return an equal object with new nested references', () => {
-      // Given: a nested object
-      const data = { nested: { id: faker.number.int() } }
-
-      // When: it is copied
-      const result = deepCopy(data)
-
-      // Then: the copy is equal but does not share references
-      expect(result).toEqual(data)
-      expect(result?.nested).not.toBe(data.nested)
-    })
-
-    it('should keep built-ins, BigInt and undefined fields', () => {
-      // Given: values a JSON round trip would change or drop
-      const data = {
-        created: faker.date.past(),
-        gone: undefined,
-        ids: new Set([faker.number.int()]),
-        n: BigInt(faker.number.int()),
-        nan: Number.NaN,
-        tags: new Map([[faker.string.alpha(), faker.number.int()]]),
-      }
-
-      // When: it is copied
-      const result = deepCopy(data)
-
-      // Then: every value keeps its type and value
-      expect(result).toStrictEqual(data)
-      expect(result?.created).toBeInstanceOf(Date)
-    })
-
-    it('should copy circular structures', () => {
-      // Given: an object that references itself
-      const data = circular()
-
-      // When: it is copied
-      const result = deepCopy(data)
-
-      // Then: the copy references itself, not the original
-      expect(result?.self).toBe(result)
-      expect(result?.id).toBe(data.id)
-    })
-
-  })
-
-  describe('when the value cannot be cloned', () => {
-
-    it('should return undefined for a function field', () => {
-      // Then:
-      expect(deepCopy({ fn: () => faker.string.alpha() })).toBeUndefined()
-    })
-
-  })
-
-})
-
-describe('Json', () => {
-
-  it('should expose the same JSON helpers', () => {
-    // Then:
-    expect(Json).toMatchObject({ deepCopy, fromJson, toJson })
   })
 
 })

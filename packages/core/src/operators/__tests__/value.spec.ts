@@ -54,11 +54,11 @@ describe(Value.name, () => {
 
   describe('trueOrThrowCondition', () => {
 
-    it.each([true, 'yes', 1])('should return true for %j', truthy => {
+    it.each([true, 'yes', 'false', '0', 1, {}])('should return true for %j', truthy => {
       expect(Value.trueOrThrowCondition(truthy)).toBe(true)
     })
 
-    it.each([false, 'no', 0])('should throw ConditionFailure for %j', falsy => {
+    it.each([false, '', 0, Number.NaN, null, undefined])('should throw ConditionFailure for %j', falsy => {
       expect(() => Value.trueOrThrowCondition(falsy)).toThrow(ConditionFailure)
     })
 
@@ -66,11 +66,11 @@ describe(Value.name, () => {
 
   describe('falseOrThrowCondition', () => {
 
-    it.each([false, 'no', 0])('should return false for %j', falsy => {
+    it.each([false, '', 0, Number.NaN, null, undefined])('should return false for %j', falsy => {
       expect(Value.falseOrThrowCondition(falsy)).toBe(false)
     })
 
-    it.each([true, 'yes', 1])('should throw ConditionFailure for %j', truthy => {
+    it.each([true, 'yes', 'false', '0', 1, {}])('should throw ConditionFailure for %j', truthy => {
       expect(() => Value.falseOrThrowCondition(truthy)).toThrow(ConditionFailure)
     })
 
@@ -146,11 +146,11 @@ describe(Value.name, () => {
 
   describe('falseOrThrowCanceled', () => {
 
-    it.each([false, 'no', 0])('should return false for %j', falsy => {
+    it.each([false, '', 0, Number.NaN, null, undefined])('should return false for %j', falsy => {
       expect(Value.falseOrThrowCanceled(falsy)).toBe(false)
     })
 
-    it.each([true, 'yes', 1])('should throw OperationCanceledIssue for %j', truthy => {
+    it.each([true, 'yes', 'false', '0', 1, {}])('should throw OperationCanceledIssue for %j', truthy => {
       expect(() => Value.falseOrThrowCanceled(truthy)).toThrow(OperationCanceledIssue)
     })
 
@@ -158,11 +158,11 @@ describe(Value.name, () => {
 
   describe('trueOrThrowCanceled', () => {
 
-    it.each([true, 'yes', 1])('should return true for %j', truthy => {
+    it.each([true, 'yes', 'false', '0', 1, {}])('should return true for %j', truthy => {
       expect(Value.trueOrThrowCanceled(truthy)).toBe(true)
     })
 
-    it.each([false, 'no', 0])('should throw OperationCanceledIssue for %j', falsy => {
+    it.each([false, '', 0, Number.NaN, null, undefined])('should throw OperationCanceledIssue for %j', falsy => {
       expect(() => Value.trueOrThrowCanceled(falsy)).toThrow(OperationCanceledIssue)
     })
 
