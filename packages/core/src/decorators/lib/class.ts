@@ -30,9 +30,9 @@ type Constructor = new (...args: any[]) => object
 /**
  * @description Makes each instance of the class active from its creation, under legacy decorators
  * (`experimentalDecorators`): its methods marked `Method.BroadcastListener` listen and those marked `Method.Interval`
- * run, until `TsFoundation.dispose(instance)`. A legacy class gets a subclass of the same name that activates each
- * new instance once, its parent classes' methods included. With standard decorators instances are active on their
- * own, and the class is returned unchanged. Only classes with such instance methods need it.
+ * or `Method.Cron` run, until `TsFoundation.dispose(instance)`. A legacy class gets a subclass of the same name that
+ * activates each new instance once, its parent classes' methods included. With standard decorators instances are
+ * active on their own, and the class is returned unchanged. Only classes with such instance methods need it.
  *
  * @example
  *

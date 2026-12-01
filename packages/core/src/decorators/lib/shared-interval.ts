@@ -3,8 +3,6 @@ import { LockStore, StoreKey } from '../../stores'
 
 import { lockStoreOf, toStoreFailure } from './shared-lock'
 
-export const DECORATOR = 'Method.Interval'
-
 type Timer = ReturnType<typeof setTimeout>
 
 /**
@@ -14,8 +12,17 @@ type Releasable = {
   unref?: () => void
 }
 
+/**
+ * @description The lock one scheduled run takes in shared mode: its key, and how long it is held and each renewal
+ * extends it.
+ */
+export type SharedLock = {
+  key: StoreKey
+  ttl_ms: number
+}
+
 type SharedRun = {
-  every_ms: number
+  decorator: string
   foundation_scope: TsFoundationScope
   method: string
   run: () => Promise<unknown>
@@ -32,38 +39,35 @@ export const unref = (timer: Timer): void => {
 }
 
 /**
- * @description The shared-mode attempt of one interval: it runs `run` only while holding the lock `{ name: shared }`,
- * and resolves to whether it ran. The lock is acquired for `every_ms`, renewed every `every_ms / 3` while `run` goes
- * on, and left to expire after, by the time this process's next run comes. No lock store rejects with `TypeFailure`,
- * a store error with `StoreFailure`.
+ * @description The shared-mode attempt of a scheduled run: it runs `run` only while holding the lock it is given, and
+ * resolves to whether it ran. The lock is acquired for its `ttl_ms`, renewed every `ttl_ms / 3` while `run` goes on,
+ * and left to expire after. No lock store rejects with `TypeFailure`, a store error with `StoreFailure`.
  */
 export const sharedRun = ({
-  every_ms,
+  decorator,
   foundation_scope: foundationScope,
   method,
   run,
   shared,
-}: SharedRun): () => Promise<boolean> => {
-  const key: StoreKey = { name: shared }
-
-  const take = async (store: LockStore): Promise<string | undefined> => {
+}: SharedRun): (lock: SharedLock) => Promise<boolean> => {
+  const take = async (store: LockStore, { key, ttl_ms }: SharedLock): Promise<string | undefined> => {
     try {
       return await store.acquire({
         key,
-        ttl_ms: every_ms,
+        ttl_ms,
       })
     }
     catch (cause) {
       throw toStoreFailure({
         cause,
-        decorator: DECORATOR,
+        decorator,
         method,
         shared,
       })
     }
   }
 
-  const keep = (store: LockStore, held: string): () => void => {
+  const keep = (store: LockStore, held: string, { key, ttl_ms }: SharedLock): () => void => {
     let stopped = false
     let timer: Timer | undefined
 
@@ -73,13 +77,13 @@ export const sharedRun = ({
           .extend({
             key,
             token: held,
-            ttl_ms: every_ms,
+            ttl_ms,
           })
           .catch(() => false)
           .then(kept => {
             if (kept && !stopped) schedule()
           })
-      }, every_ms / 3)
+      }, ttl_ms / 3)
       unref(timer)
     }
 
@@ -91,13 +95,13 @@ export const sharedRun = ({
     }
   }
 
-  return async () => {
-    const store = lockStoreOf(DECORATOR, shared, foundationScope)
-    const held = await take(store)
+  return async lock => {
+    const store = lockStoreOf(decorator, shared, foundationScope)
+    const held = await take(store, lock)
 
     if (held === undefined) return false
 
-    const stop = keep(store, held)
+    const stop = keep(store, held, lock)
 
     try {
       await run()

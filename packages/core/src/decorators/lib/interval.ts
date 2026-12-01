@@ -17,7 +17,7 @@ import {
   TypedMethodDecorator,
 } from './method.types'
 import {
-  DECORATOR,
+  SharedLock,
   sharedRun,
   unref,
 } from './shared-interval'
@@ -30,6 +30,19 @@ import {
 import { recordEvent, traced } from './telemetry'
 import { report } from './try-catch'
 
+const DECORATOR = 'Method.Interval'
+
+/**
+ * @description When a scheduled method runs, one per started owner: `delay` gives the time to the next wake, read
+ * at the start and after each wake; `due` whether a wake runs the method or waits again; `lock` the shared lock of
+ * the run `due` let start.
+ */
+export type Timing = {
+  delay: () => number
+  due: () => boolean
+  lock: (shared: string) => SharedLock
+}
+
 type Checked = {
   every_ms: number
   foundation_scope: TsFoundationScope
@@ -38,8 +51,15 @@ type Checked = {
 }
 
 type Schedule = Combine<
-  & Checked
   & Started
+  & {
+    decorator: string
+    event: 'cron.run' | 'interval.run'
+    foundation_scope: TsFoundationScope
+    shared?: string | undefined
+    span: string
+    timing: Timing
+  }
 >
 
 type Timer = ReturnType<typeof setTimeout>
@@ -71,43 +91,74 @@ const checkArgs = (args: IntervalArgs | undefined): Checked => {
 }
 
 /**
- * @description Runs `method` every `every_ms` after the previous run settles, until `TsFoundation.dispose(owner)`.
+ * @description `Interval`'s timing: the first wake after `every_ms`, or at once with `immediate`, each next one
+ * `every_ms` after the previous run settles; every wake runs; the shared lock `{ name: shared }` for `every_ms`.
  */
-const schedule = ({
-  every_ms,
+const intervalTiming = ({ every_ms, immediate }: Checked): Timing => {
+  let first = true
+
+  return {
+    delay: () => {
+      const delay_ms = first && immediate ? 0 : every_ms
+
+      first = false
+
+      return delay_ms
+    },
+    due: () => true,
+    lock: shared => ({
+      key: { name: shared },
+      ttl_ms: every_ms,
+    }),
+  }
+}
+
+/**
+ * @description Runs `method` at the wakes `timing` gives, the next one counted after the previous run settles, until
+ * `TsFoundation.dispose(owner)`.
+ */
+export const schedule = ({
+  decorator,
+  event,
   foundation_scope: foundationScope,
-  immediate,
   method,
   owner,
   self,
   shared,
+  span,
+  timing,
 }: Schedule): void => {
   const controller = new AbortController()
   const sender = classNameOf(self) ?? 'unknown'
   const fn = qualifiedName(self, method.name)
   const invoke = async (): Promise<unknown> => method.call(self, controller.signal)
+  const sharedAttempt = (key: string): () => Promise<boolean> => {
+    const take = sharedRun({
+      decorator,
+      foundation_scope: foundationScope,
+      method: method.name,
+      run: invoke,
+      shared: key,
+    })
+
+    return async () => take(timing.lock(key))
+  }
   const attempt = shared === undefined
     ? async (): Promise<boolean> => {
       await invoke()
 
       return true
     }
-    : sharedRun({
-      every_ms,
-      foundation_scope: foundationScope,
-      method: method.name,
-      run: invoke,
-      shared,
-    })
+    : sharedAttempt(shared)
 
   let stopped = false
   let timer: Timer | undefined
   let running: Promise<void> | undefined
 
   const record = (result: 'error' | 'ok' | 'skipped'): void => recordEvent(foundationScope, {
-    decorator: DECORATOR,
+    decorator,
     function: fn,
-    name: 'interval.run',
+    name: event,
     result,
     scope: foundationScope.name,
   })
@@ -131,7 +182,7 @@ const schedule = ({
         ? traced(telemetry, {
           attributes: {},
           function: fn,
-          name: `interval ${ fn }`,
+          name: `${ span } ${ fn }`,
           root: true,
           scope: foundationScope.name,
         }, execute)
@@ -156,21 +207,28 @@ const schedule = ({
     }
   }
 
-  const next = (delay_ms: number): void => {
-    timer = setTimeout(tick, delay_ms)
+  const next = (): void => {
+    timer = setTimeout(tick, timing.delay())
     unref(timer)
   }
 
   function tick (): void {
     timer = undefined
+
+    if (!timing.due()) {
+      next()
+
+      return
+    }
+
     running = run().finally(() => {
       running = undefined
 
-      if (!stopped) next(every_ms)
+      if (!stopped) next()
     })
   }
 
-  next(immediate ? 0 : every_ms)
+  next()
 
   registerDisposer(owner, async () => {
     stopped = true
@@ -179,6 +237,16 @@ const schedule = ({
     await running
   }, foundationScope)
 }
+
+const intervalOf = (checked: Checked) => (started: Started): void => schedule({
+  ...started,
+  decorator: DECORATOR,
+  event: 'interval.run',
+  foundation_scope: checked.foundation_scope,
+  shared: checked.shared,
+  span: 'interval',
+  timing: intervalTiming(checked),
+})
 
 /**
  * @description Runs the method every `every_ms`, `every_ms` after the previous run settles, so runs never overlap;
@@ -218,12 +286,7 @@ const schedule = ({
  * ```
  */
 export function Interval (args: IntervalArgs): TypedMethodDecorator<IntervalMethod> {
-  const checked = checkArgs(args)
-
-  return startingDecorator(started => schedule({
-    ...started,
-    ...checked,
-  }))
+  return startingDecorator(intervalOf(checkArgs(args)))
 }
 
 /**
@@ -231,10 +294,5 @@ export function Interval (args: IntervalArgs): TypedMethodDecorator<IntervalMeth
  * name, and `fn` runs every `every_ms` until `TsFoundation.dispose(wrapper)`.
  */
 export function IntervalFn (args: IntervalArgs): FnDecorator<IntervalMethod> {
-  const checked = checkArgs(args)
-
-  return startingFn(started => schedule({
-    ...started,
-    ...checked,
-  }))
+  return startingFn(intervalOf(checkArgs(args)))
 }

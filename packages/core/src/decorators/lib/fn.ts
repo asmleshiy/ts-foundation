@@ -3,6 +3,7 @@ import { BroadcastFn, BroadcastListenerFn } from './broadcast'
 import { BulkFn } from './bulk'
 import { compose } from './compose'
 import { ConcurrencyFn } from './concurrency'
+import { CronFn } from './cron'
 import { DelayFn } from './delay'
 import { FilterFn } from './filter'
 import { forget } from './forget'
@@ -25,6 +26,7 @@ type FnDecorators = {
   Bulk: typeof BulkFn
   compose: typeof compose
   Concurrency: typeof ConcurrencyFn
+  Cron: typeof CronFn
   Delay: typeof DelayFn
   Filter: typeof FilterFn
   forget: typeof forget
@@ -78,6 +80,7 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   Bulk: BulkFn,
   compose,
   Concurrency: ConcurrencyFn,
+  Cron: CronFn,
   Delay: DelayFn,
   Filter: FilterFn,
   forget,

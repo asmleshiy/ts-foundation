@@ -69,6 +69,7 @@ type Instruments = {
   batch_size: Histogram
   cache_requests: Counter
   concurrency_wait: Histogram
+  cron_runs: Counter
   filter_skipped: Counter
   interval_runs: Counter
   lock_skipped: Counter
@@ -93,6 +94,10 @@ const instrumentsOf = (meter: Meter): Instruments => ({
   concurrency_wait: meter.createHistogram('ts_foundation.concurrency.wait.duration', {
     description: 'Time a Concurrency call waited for a slot',
     unit: 's',
+  }),
+  cron_runs: meter.createCounter('ts_foundation.cron.runs', {
+    description: 'Runs Cron made, by result',
+    unit: '{run}',
   }),
   filter_skipped: meter.createCounter('ts_foundation.filter.skipped', {
     description: 'Calls Filter skipped',
@@ -166,9 +171,9 @@ const exceptionOf = (error: unknown): Exception => {
  * An error ending a span is recorded as its exception, once per error across the hook, and sets its status to error
  * with `error.type`; a canceled call adds a `canceled` event and leaves the status unset. `propagator` writes the
  * active trace context into a `Broadcast` envelope and reads it back for the `BroadcastListener` consumer span,
- * `process <channel>`. An `Interval` run is a span starting a trace of its own, whatever context its timer inherited.
- * A tracer, meter or propagator left out comes from the global OpenTelemetry API, a no-op until an SDK registers
- * one.
+ * `process <channel>`. An `Interval` or `Cron` run is a span starting a trace of its own, whatever context its timer
+ * inherited. A tracer, meter or propagator left out comes from the global OpenTelemetry API, a no-op until an SDK
+ * registers one.
  *
  * @example
  *
@@ -243,6 +248,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
         instruments.cache_requests.add(1, attributes)
 
         return {}
+      case 'cron.run':
+        instruments.cron_runs.add(1, attributes)
+
+        return {}
       case 'exception':
         return {}
       case 'filtered':
@@ -293,6 +302,7 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
     }
 
     if (event.name === 'cache') attributes['ts_foundation.cache.result'] = event.result
+    if (event.name === 'cron.run') attributes['ts_foundation.cron.result'] = event.result
     if (event.name === 'interval.run') attributes['ts_foundation.interval.result'] = event.result
     if (event.name === 'retry') attributes['error.type'] = errorTypeOf(event.error)
     if (event.name === 'bulk.sent' && 'error' in event) attributes['error.type'] = errorTypeOf(event.error)

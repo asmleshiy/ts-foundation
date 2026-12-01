@@ -279,6 +279,33 @@ export type IntervalArgs = {
  */
 export type IntervalMethod = (signal: AbortSignal) => unknown
 
+/**
+ * @description `Method.Cron` args.
+ */
+export type CronArgs = {
+
+  /**
+   * When the method runs: a five-field cron expression, minute, hour, day of month, month and day of week, read in
+   * `tz`; such as `'0 9 * * MON-FRI'`.
+   */
+  at: string
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * The `LockStore` key that lets one process run each match, held per match for a minute.
+   */
+  shared?: string
+
+  /**
+   * The IANA time zone `at` is read in, such as `'Europe/Kyiv'` or `'UTC'`; the process's own when left out.
+   */
+  tz?: string
+}
+
 export type TimeoutArgs = {
 
   /**

@@ -24,7 +24,7 @@ export type TsFoundationStores = {
   cache?: CacheStore | undefined
 
   /**
-   * The store of shared `Single` and `Interval`.
+   * The store of shared `Single`, `Interval` and `Cron`.
    */
   lock?: LockStore | undefined
 
@@ -205,7 +205,7 @@ export type TelemetryMessage = {
 }
 
 /**
- * @description A span of `Method.Trace`, of `BroadcastListener` handling a message or of an `Interval` run.
+ * @description A span of `Method.Trace`, of `BroadcastListener` handling a message or of an `Interval` or `Cron` run.
  */
 export type TelemetrySpanArgs = {
 
@@ -254,8 +254,8 @@ type TelemetryEventBase = {
  * for its rate; `admitted` how long a `Concurrency` call waited for a slot; `locked` how long a shared `Single` waited
  * for its lease; `skipped` a `Single` call skipped while another runs; `filtered` a call `Filter` skipped; `bulk.sent`
  * a `Bulk` batch, its size, send time and error; `timeout` a `Timeout` deadline reached; `broadcast.published` and
- * `broadcast.received` a message on a channel; `interval.run` an `Interval` run, `ok`, `error`, or `skipped` when
- * another process holds the shared lock. Durations are in milliseconds.
+ * `broadcast.received` a message on a channel; `interval.run` an `Interval` run and `cron.run` a `Cron` run, `ok`,
+ * `error`, or `skipped` when another process holds the shared lock. Durations are in milliseconds.
  */
 export type TelemetryEvent = Combine<
   & TelemetryEventBase
@@ -288,7 +288,7 @@ export type TelemetryEvent = Combine<
       name: 'retry'
     }
     | {
-      name: 'interval.run'
+      name: 'cron.run' | 'interval.run'
       result: 'error' | 'ok' | 'skipped'
     }
     | { name: 'filtered' }

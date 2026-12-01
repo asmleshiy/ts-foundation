@@ -2,6 +2,7 @@ import { Args } from './args'
 import { Broadcast, BroadcastListener } from './broadcast'
 import { Bulk } from './bulk'
 import { Concurrency } from './concurrency'
+import { Cron } from './cron'
 import { Delay } from './delay'
 import { Filter } from './filter'
 import { forget } from './forget'
@@ -23,6 +24,7 @@ type MethodDecorators = {
   BroadcastListener: typeof BroadcastListener
   Bulk: typeof Bulk
   Concurrency: typeof Concurrency
+  Cron: typeof Cron
   Delay: typeof Delay
   Filter: typeof Filter
   forget: typeof forget
@@ -65,6 +67,7 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   BroadcastListener,
   Bulk,
   Concurrency,
+  Cron,
   Delay,
   Filter,
   forget,

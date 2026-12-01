@@ -130,8 +130,8 @@ const buildArgs = <O extends readonly ArgEntry[]> (args: ArgsArgs<O>): Wrap => {
  * asynchronously throws `TypeFailure`. Each entry must give the type of its parameter, else the decorator does not
  * compile.
  *
- * Above caching and locking decorators, `Args` lets them see the mapped arguments; under `BroadcastListener` or
- * `Interval`, it maps what each message or run brings.
+ * Above caching and locking decorators, `Args` lets them see the mapped arguments; under `BroadcastListener`,
+ * `Interval` or `Cron`, it maps what each message or run brings.
  *
  * @example
  *

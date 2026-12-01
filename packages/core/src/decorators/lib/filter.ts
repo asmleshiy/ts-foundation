@@ -42,7 +42,7 @@ const buildFilter = <P extends unknown[]> (args: FilterArgs<P>): Wrap => {
  * error. Async methods only, whose promise can resolve to `undefined`: a skipped call always resolves.
  *
  * Above `Instance`, `HashTable`, `Single`, `Throttle`, `Concurrency` or `Bulk`, a skipped call reaches none of them;
- * under `BroadcastListener` it drops a message, under `Interval` a run.
+ * under `BroadcastListener` it drops a message, under `Interval` or `Cron` a run.
  *
  * @example
  *

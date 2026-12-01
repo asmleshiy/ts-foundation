@@ -82,9 +82,10 @@ seconds.
 | `ts_foundation.broadcast.published`       | counter   | `Broadcast`             | `messaging.destination.name`    |
 | `ts_foundation.broadcast.received`        | counter   | `BroadcastListener`     | `messaging.destination.name`    |
 | `ts_foundation.interval.runs`             | counter   | `Interval`              | `ts_foundation.interval.result` |
+| `ts_foundation.cron.runs`                 | counter   | `Cron`                  | `ts_foundation.cron.result`     |
 
-`ts_foundation.cache.result` is `hit`, `miss` or `shared`; `ts_foundation.interval.result` is `ok`, `error` or
-`skipped`.
+`ts_foundation.cache.result` is `hit`, `miss` or `shared`; `ts_foundation.interval.result` and
+`ts_foundation.cron.result` are `ok`, `error` or `skipped`.
 
 ## Seeing the data
 
