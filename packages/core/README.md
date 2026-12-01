@@ -73,9 +73,10 @@ import { CamelCase, SnakeCase } from '@ts-foundation/core/types'
 type Column = SnakeCase<'userId'> // 'user_id'
 type Field = CamelCase<'http_server'> // 'httpServer'
 ```
-| `Enum<T>` | constraint for const-object enums |
-|-----------|-----------------------------------|
-| `Nil`     | `null \| undefined`               |
+| `Enum<T>` | constraint for const-object enums                                           |
+|-----------|-----------------------------------------------------------------------------|
+| `Falsy`   | `false \| 0 \| 0n \| '' \| null \| undefined`: the falsy values with a type |
+| `Nil`     | `null \| undefined`                                                         |
 
 ```ts
 import { Enum, ObjectValues } from '@ts-foundation/core/types'
@@ -440,26 +441,37 @@ import { Http, Output, Resolve, Value } from '@ts-foundation/core/operators'
 
 ### Value
 
-| Function                              | Returns                                           | Throws                                                 |
-|---------------------------------------|---------------------------------------------------|--------------------------------------------------------|
-| `orThrowNilResult(value)`             | `value`, without `null` / `undefined` in its type | `NilResultFailure` for `null` / `undefined`            |
-| `voidOrThrowNilResult(value)`         | nothing                                           | `NilResultFailure` for `null` / `undefined`            |
-| `trueOrThrowCondition(value)`         | `true`                                            | `ConditionFailure` when `value` is falsy               |
-| `falseOrThrowCondition(value)`        | `false`                                           | `ConditionFailure` when `value` is truthy              |
-| `orThrowEmptyArray(array)`            | the array, with its own type                      | `EmptyFailure` when empty                              |
-| `firstOrThrowEmptyArray(array)`       | the first element                                 | `EmptyFailure` when empty, `NilResultFailure` when nil |
-| `lastOrThrowEmptyArray(array)`        | the last element                                  | `EmptyFailure` when empty, `NilResultFailure` when nil |
-| `notNilOrThrowCanceled(value)`        | `value`, without `null` / `undefined` in its type | `OperationCanceledIssue` for `null` / `undefined`      |
-| `arrayNotEmptyOrThrowCanceled(array)` | the array                                         | `OperationCanceledIssue` when missing or empty         |
-| `falseOrThrowCanceled(value)`         | `false`                                           | `OperationCanceledIssue` when `value` is truthy        |
-| `trueOrThrowCanceled(value)`          | `true`                                            | `OperationCanceledIssue` when `value` is falsy         |
-| `asPartial(value?)`                   | `value`, or `{}`                                  | —                                                      |
+Guards of one argument for promise chains: each returns its value or throws an issue.
 
-The `true…` / `false…` methods judge by JavaScript truthiness, `Boolean(value)`: `'false'` and `'0'` are true.
-Read text flags with `schema`'s `Field.Boolean`.
+| Guard            | Returns                                           | Default issue      |
+|------------------|---------------------------------------------------|--------------------|
+| `present(value)` | `value`, without `null` / `undefined` in its type | `NilResultFailure` |
+| `nonEmpty(list)` | the array, with its own type                      | `EmptyFailure`     |
+| `first(list)`    | the first element, as is                          | `EmptyFailure`     |
+| `last(list)`     | the last element, as is                           | `EmptyFailure`     |
+| `truthy(value)`  | `value` when truthy: `true` for a `boolean`       | `ConditionFailure` |
+| `falsy(value)`   | `value` when falsy: `false` for a `boolean`       | `ConditionFailure` |
+
+- `Value.or(issue)` gives the same six guards throwing `issue()`, called only on failure.
+- `Value.canceled` gives them throwing `OperationCanceledIssue`: a chain with nothing to do ends as a cancel, which
+  `TryCatch` and `Resolve.canceledOrThrowError` keep quiet.
+- `truthy` and `falsy` judge by JavaScript truthiness, `Boolean(value)`: `'false'`, `'0'` and an invalid `Date` are
+  truthy, `NaN` falsy. Read text flags with `schema`'s `Field.Boolean`.
+- `nonEmpty`, `first` and `last` fail on an empty array, `null`, `undefined` or a value that is not an array;
+  `first` and `last` do not check the element: a nil element comes back as is.
+- `Value.asPartial(value?)` returns `value`, or `{}` when it is `undefined`.
 
 ```ts
-const user = Value.orThrowNilResult(await repository.findOne(id)) // User
+const user = await repository
+  .findOne(id)
+  .then(Value.or(() => new NotFoundFailure({ message: 'user not found' })).present)
+
+await repository
+  .exists({ where: { event_id } })
+  .then(Value.or(() => new ConflictFailure()).falsy)
+
+const rows = await query().then(Value.canceled.nonEmpty)
+const head = Value.first(rows)
 ```
 
 ### Resolve

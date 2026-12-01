@@ -21,6 +21,21 @@ type Enumerate<
 export type Nil = null | undefined
 
 /**
+ * @description The values `Boolean()` reads as `false` that have a literal type; `NaN` has none.
+ *
+ * @example
+ *
+ * ```ts
+ * import { Falsy } from '@ts-foundation/core'
+ *
+ * type Filled = Exclude<string | Nil, Falsy>
+ * // string
+ *
+ * ```
+ */
+export type Falsy = false | 0 | 0n | '' | null | undefined
+
+/**
  * @description Combine several object types into a single flatten type.
  *
  * @example

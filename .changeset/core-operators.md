@@ -4,25 +4,26 @@
 
 Rebuild the operators as the `@ts-foundation/core/operators` subpath, also re-exported from the root.
 
-- `Value`, `Resolve`, `Output` and `Http` keep their names and methods.
+- `Resolve`, `Output` and `Http` keep their names and methods; `Value` keeps its name, with new guards.
 - Every conversion (`Resolve.fromError`, `Output.fromError`, `Http.fromError`) keeps the original error as
   `cause`, with its stack, and accepts any caught value (`unknown`): `null`, numbers and strings no longer
   crash it or end up as a non-string `message`.
 - Issues and cancels are recognized across copies of the package, such as its ESM and CJS builds loaded side
   by side.
-- `Value`:
-  - `trueOrThrowCanceled` returns `true` instead of `false`;
-  - `trueOrThrowCondition`, `falseOrThrowCondition`, `trueOrThrowCanceled` and `falseOrThrowCanceled` judge by
-    JavaScript truthiness, `Boolean(value)`: text flags such as `'yes'` and `'on'` are no longer read, and
-    `'false'` and `'0'` are true;
-  - `orThrowEmptyArray`, `firstOrThrowEmptyArray` and `lastOrThrowEmptyArray` throw `EmptyFailure` for an empty
-    array, and `first…` / `last…` `NilResultFailure` for a nil element (they used to throw `NilResultFailure` for
-    an empty array, and `last…` `EmptyArrayFailure` for a nil element);
-  - `orThrowNilResult`, `notNilOrThrowCanceled`, `firstOrThrowEmptyArray`, `lastOrThrowEmptyArray` and
-    `Http.responseDataOrThrowNilResult` return the value without `null` / `undefined` in its type;
-  - `orThrowEmptyArray` and `arrayNotEmptyOrThrowCanceled` return the array type they are given, `readonly`
-    included; their type parameter is now the array type, not the element type (`<number[]>`, not
-    `<number>`); `arrayNotEmptyOrThrowCanceled` accepts `null` / `undefined`.
+- `Value` is six guards of one argument for promise chains, each returning its value or throwing an issue:
+  - `present` (`NilResultFailure`), `nonEmpty`, `first`, `last` (`EmptyFailure`), `truthy` and `falsy`
+    (`ConditionFailure`); `Value.or(issue)` gives the six throwing `issue()`, called only on failure, and
+    `Value.canceled` throwing `OperationCanceledIssue`;
+  - `nonEmpty`, `first` and `last` fail on an empty array, `null`, `undefined` or a value that is not an array,
+    `nonEmpty` returns the array type it is given, `readonly` included, and `first` / `last` return the element
+    as is;
+  - `truthy` and `falsy` judge by JavaScript truthiness, `Boolean(value)`: text flags such as `'yes'` and `'on'`
+    are no longer read, and `'false'` and `'0'` are true; they return the value, `true` / `false` for a `boolean`;
+  - `orThrowNilResult`, `voidOrThrowNilResult`, `trueOrThrowCondition`, `falseOrThrowCondition`,
+    `orThrowEmptyArray`, `firstOrThrowEmptyArray`, `lastOrThrowEmptyArray`, `notNilOrThrowCanceled`,
+    `arrayNotEmptyOrThrowCanceled`, `falseOrThrowCanceled` and `trueOrThrowCanceled` are removed;
+  - `asPartial` stays.
+- `Http.responseDataOrThrowNilResult` returns the value without `null` / `undefined` in its type.
 - `Resolve.fromError` keeps every issue as is, failures included, and returns `Issue`; it used to turn a
   failure into a `RejectIssue` with code `1.0`. Anything else becomes a `FailureInstance`, as in `TryCatch`,
   instead of a `RejectIssue`.
