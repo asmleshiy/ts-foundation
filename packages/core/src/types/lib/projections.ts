@@ -46,66 +46,6 @@ export type Subtract<
 >
 
 /**
- * @description `Projection` of the core `Difference`.
- *
- * @example
- *
- * ```ts
- * import { Projections } from '@ts-foundation/core'
- *
- * type TDifference = Projections.Difference<{ a: string, shared: number }, { b: () => void, shared: string }>
- * // { a: string }
- *
- * ```
- */
-export type Difference<
-  T1 extends object,
-  T2 extends object
-> = Projection<
-  Core.Difference<T1, T2>
->
-
-/**
- * @description `Projection` of the core `Intersection`.
- *
- * @example
- *
- * ```ts
- * import { Projections } from '@ts-foundation/core'
- *
- * type TIntersection = Projections.Intersection<{ a: string, shared: number }, { b: boolean, shared: string }>
- * // { shared: string }
- *
- * ```
- */
-export type Intersection<
-  T1 extends object,
-  T2 extends object
-> = Projection<
-  Core.Intersection<T1, T2>
->
-
-/**
- * @description `Projection` of the core `Merge`.
- *
- * @example
- *
- * ```ts
- * import { Projections } from '@ts-foundation/core'
- *
- * type TMerge = Projections.Merge<{ a: string, shared: number }, { save: () => void, shared: string }>
- * // { a: string, shared: string }
- *
- * ```
- */
-export type Merge<
-  T1 extends object,
-  T2 extends object
-> = Projection<
-  Core.Merge<T1, T2>
->
-
-/**
  * @description `Projection` of the core `Override`.
  *
  * @example

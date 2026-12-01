@@ -95,18 +95,15 @@ export type State = ObjectValues<typeof State> // 'SUCCESS' | 'ERROR'
 A projection is the **data part** of a type: what remains once everything that is not a data field is cut
 off. It describes the plain object a projection function returns.
 
-| Type                           | What it does                                                    |
-|--------------------------------|-----------------------------------------------------------------|
-| `Projection<T>`                | the data fields of `T`                                          |
-| `DeepProjection<T>`            | `Projection` at every level, through arrays and optional fields |
-| `Immutable<T>`                 | `Projection` with every field `readonly`                        |
-| `DeepImmutable<T>`             | `Immutable` at every level                                      |
-| `Undefinable<T>`               | adds `\| undefined` to every field                              |
-| `SwitchSchema<T, TSchema>`     | renames fields by a `{ from: to }` schema                       |
-| `FlipSchema<T>`                | swaps the keys and values of a schema                           |
-| `Lens<T>`                      | non-empty `{ [key]: undefined }` selection of `T`'s data keys   |
-| `LensProjection<TData, TLens>` | the fields picked by a lens, each possibly `undefined`          |
-| `GroupBy<T, K>`                | entries grouped by a string key                                 |
+| Type                       | What it does                                                    |
+|----------------------------|-----------------------------------------------------------------|
+| `Projection<T>`            | the data fields of `T`                                          |
+| `DeepProjection<T>`        | `Projection` at every level, through arrays and optional fields |
+| `Immutable<T>`             | `Projection` with every field `readonly`                        |
+| `DeepImmutable<T>`         | `Immutable` at every level                                      |
+| `Undefinable<T>`           | adds `\| undefined` to every field                              |
+| `SwitchSchema<T, TSchema>` | renames fields by a `{ from: to }` schema                       |
+| `FlipSchema<T>`            | swaps the keys and values of a schema                           |
 
 What a projection keeps:
 
@@ -133,8 +130,7 @@ Two things a type cannot tell apart from data fields:
 - **TypeScript `private` / `protected` fields** are hidden by the type, but are ordinary properties at runtime,
   so a projection copies them. Use `#private` for fields that must never be projected.
 
-`Select`, `Subtract`, `Override`, `Extend`, `Difference`, `Intersection` and `Merge` also exist as
-projections, under the `Projections` namespace:
+`Select`, `Subtract`, `Override` and `Extend` also exist as projections, under the `Projections` namespace:
 
 ```ts
 import { Projections } from '@ts-foundation/core/types'
@@ -149,25 +145,29 @@ type Picked = Projections.Select<{ id: unknown, save: unknown }, User> // { id: 
 Runtime helpers with no dependencies.
 
 ```ts
-import { isTrue, projection } from '@ts-foundation/core/utils'
-// or from the root: import { isTrue, projection } from '@ts-foundation/core'
+import { chunk, projection } from '@ts-foundation/core/utils'
+// or from the root: import { chunk, projection } from '@ts-foundation/core'
 ```
 
 ### Common helpers
 
-| Function                   | What it does                                                                                                |
-|----------------------------|-------------------------------------------------------------------------------------------------------------|
-| `isNil(value)`             | `value` is `null` or `undefined`, as a type guard                                                           |
-| `isNilOrEmpty(array)`      | `array` is `null`, `undefined` or empty                                                                     |
-| `inRange(value, min, max)` | `min <= value < max`                                                                                        |
-| `isTrue(value)`            | truthiness that also reads `'true'`, `'1'`, `'on'`, `'yes'`, `'ok'` (any case); a `Date` is true when valid |
-| `sleep(ms)`                | resolves after `ms` milliseconds                                                                            |
+| Function               | What it does                                                                             |
+|------------------------|------------------------------------------------------------------------------------------|
+| `isNil(value)`         | `value` is `null` or `undefined`, as a type guard                                        |
+| `sleep(ms)`            | resolves after `ms` milliseconds                                                         |
+| `chunk(array, size)`   | `array` in consecutive slices of `size`, the last one shorter; `size` a positive integer |
+| `round(value, digits)` | `value` rounded half away from zero to `digits` decimals, from 0 to 100                  |
 
 ```ts
-import { isTrue } from '@ts-foundation/core/utils'
+import { chunk, round } from '@ts-foundation/core/utils'
 
-const debug: boolean = isTrue(process.env['DEBUG']) // 'yes', 'ON', '1' … → true
+chunk([1, 2, 3, 4, 5], 2) // [[1, 2], [3, 4], [5]]
+round(1.005, 2) // 1.01, where Math.round(1.005 * 100) / 100 gives 1
+round(-2.5, 0) // -3
 ```
+
+`round` shifts the decimal exponent instead of multiplying, so values such as `1.005` round as written. A `size` or
+`digits` out of range throws `TypeFailure`.
 
 ### Case conversion
 
@@ -189,36 +189,30 @@ A round trip is no identity: `userID` → `user_id` → `userId`. A leading, tra
 
 ### JSON helpers
 
-Also available as the `Json` namespace: `Json.fromJson`, `Json.toJson`, `Json.deepCopy`.
-
 | Function                    | What it does                                                                           |
 |-----------------------------|----------------------------------------------------------------------------------------|
 | `fromJson(value, factory?)` | `JSON.parse` that returns `undefined` instead of throwing; `factory` builds the result |
 | `toJson(value)`             | `JSON.stringify` that returns `undefined` instead of throwing                          |
-| `deepCopy(value)`           | `structuredClone` that returns `undefined` instead of throwing                         |
 
-`deepCopy` keeps `Date`, `Map`, `Set`, `BigInt`, `undefined` fields and circular references. Values holding a
-function cannot be cloned, so the result is `undefined`; class instances come back as plain objects.
+For a deep copy, use `structuredClone`.
 
 ### Projection functions
 
-They return exactly what the [projection types](#projections) describe: data fields only, built-ins kept as
-they are, and only an object's own fields counted.
+`projection`, `immutable` and `switchSchema` return what the [projection types](#projections) describe: data
+fields only, built-ins kept as they are, and only an object's own fields counted. `pick` and `omit` keep every own
+field they select, functions included, as `Pick` and `Omit` type them.
 
 | Function                     | What it does                                                           |
 |------------------------------|------------------------------------------------------------------------|
 | `projection(data)`           | deep copy of the data fields, keys sorted, sharing nothing with `data` |
 | `immutable(data)`            | deep copy of the data fields, frozen at every level                    |
-| `difference(a, b)`           | data fields present in only one object                                 |
-| `intersection(a, b)`         | data fields present in both, values from `b`                           |
-| `merge(a, b)`                | data fields of both, `b` winning on shared fields                      |
 | `switchSchema(data, schema)` | renames fields by a `{ from: to }` schema, dropping unmapped ones      |
 | `flipSchema(schema)`         | swaps the keys and values of a schema; the result is frozen            |
-| `lens(data, from)`           | the fields of `data` named by a lens                                   |
-| `groupBy(entries, by)`       | groups entries by a computed key                                       |
+| `pick(data, keys)`           | a new object of the fields named by `keys`                             |
+| `omit(data, keys)`           | a new object of the fields but `keys`                                  |
 
 ```ts
-import { lens, projection, switchSchema } from '@ts-foundation/core/utils'
+import { omit, pick, projection, switchSchema } from '@ts-foundation/core/utils'
 
 class User {
   id = 1
@@ -229,11 +223,13 @@ class User {
 
 const data = projection(new User()) // { created: Date, id: 1, name: 'Ann' }
 const row = switchSchema(data, { created: 'created_at', id: 'user_id' } as const) // { created_at: Date, user_id: 1 }
-const picked = lens(data, { id: undefined }) // { id: 1 }
+const picked = pick(data, ['id']) // { id: 1 }
+const rest = omit(data, ['created']) // { id: 1, name: 'Ann' }
 ```
 
 Like the projection types, these functions see what JavaScript sees: getters defined in a class are skipped, and
 TypeScript `private` / `protected` fields are copied. Use `#private` for fields that must never be projected.
+`projection` and `immutable` take a tree: data that contains itself throws `TypeFailure`.
 
 ### Stopwatch
 
@@ -444,20 +440,23 @@ import { Http, Output, Resolve, Value } from '@ts-foundation/core/operators'
 
 ### Value
 
-| Function                              | Returns                                           | Throws                                                      |
-|---------------------------------------|---------------------------------------------------|-------------------------------------------------------------|
-| `orThrowNilResult(value)`             | `value`, without `null` / `undefined` in its type | `NilResultFailure` for `null` / `undefined`                 |
-| `voidOrThrowNilResult(value)`         | nothing                                           | `NilResultFailure` for `null` / `undefined`                 |
-| `trueOrThrowCondition(value)`         | `true`                                            | `ConditionFailure` when `isTrue(value)` is false            |
-| `falseOrThrowCondition(value)`        | `false`                                           | `ConditionFailure` when `isTrue(value)` is true             |
-| `orThrowEmptyArray(array)`            | the array, with its own type                      | `EmptyFailure` when empty                                   |
-| `firstOrThrowEmptyArray(array)`       | the first element                                 | `EmptyFailure` when empty, `NilResultFailure` when nil      |
-| `lastOrThrowEmptyArray(array)`        | the last element                                  | `EmptyFailure` when empty, `NilResultFailure` when nil      |
-| `notNilOrThrowCanceled(value)`        | `value`, without `null` / `undefined` in its type | `OperationCanceledIssue` for `null` / `undefined`           |
-| `arrayNotEmptyOrThrowCanceled(array)` | the array                                         | `OperationCanceledIssue` when missing or empty              |
-| `falseOrThrowCanceled(value)`         | `false`                                           | `OperationCanceledIssue` when `isTrue(value)` is true       |
-| `trueOrThrowCanceled(value)`          | `true`                                            | `OperationCanceledIssue` when `isTrue(value)` is false      |
-| `asPartial(value?)`                   | `value`, or `{}`                                  | —                                                           |
+| Function                              | Returns                                           | Throws                                                 |
+|---------------------------------------|---------------------------------------------------|--------------------------------------------------------|
+| `orThrowNilResult(value)`             | `value`, without `null` / `undefined` in its type | `NilResultFailure` for `null` / `undefined`            |
+| `voidOrThrowNilResult(value)`         | nothing                                           | `NilResultFailure` for `null` / `undefined`            |
+| `trueOrThrowCondition(value)`         | `true`                                            | `ConditionFailure` when `value` is falsy               |
+| `falseOrThrowCondition(value)`        | `false`                                           | `ConditionFailure` when `value` is truthy              |
+| `orThrowEmptyArray(array)`            | the array, with its own type                      | `EmptyFailure` when empty                              |
+| `firstOrThrowEmptyArray(array)`       | the first element                                 | `EmptyFailure` when empty, `NilResultFailure` when nil |
+| `lastOrThrowEmptyArray(array)`        | the last element                                  | `EmptyFailure` when empty, `NilResultFailure` when nil |
+| `notNilOrThrowCanceled(value)`        | `value`, without `null` / `undefined` in its type | `OperationCanceledIssue` for `null` / `undefined`      |
+| `arrayNotEmptyOrThrowCanceled(array)` | the array                                         | `OperationCanceledIssue` when missing or empty         |
+| `falseOrThrowCanceled(value)`         | `false`                                           | `OperationCanceledIssue` when `value` is truthy        |
+| `trueOrThrowCanceled(value)`          | `true`                                            | `OperationCanceledIssue` when `value` is falsy         |
+| `asPartial(value?)`                   | `value`, or `{}`                                  | —                                                      |
+
+The `true…` / `false…` methods judge by JavaScript truthiness, `Boolean(value)`: `'false'` and `'0'` are true.
+Read text flags with `schema`'s `Field.Boolean`.
 
 ```ts
 const user = Value.orThrowNilResult(await repository.findOne(id)) // User

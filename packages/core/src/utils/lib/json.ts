@@ -48,27 +48,3 @@ export const toJson = <
   }
   catch {}
 }
-
-/**
- * @description A deep copy made with `structuredClone`: `Date`, `Map`, `Set`, `BigInt`, `undefined` fields and circular
- * references survive. Returns `undefined` when the value cannot be cloned, e.g. when it holds a function. Class
- * instances come back as plain objects without their methods.
- *
- * @example
- *
- * ```ts
- * import { deepCopy } from '@ts-foundation/core'
- *
- * const copy = deepCopy({ created: new Date(), tags: new Set(['a']) })
- * // copy.created is a Date, copy.tags is a Set
- *
- * ```
- */
-export const deepCopy = <
-  T extends object
-> (value: T): T | undefined => {
-  try {
-    return structuredClone(value)
-  }
-  catch {}
-}

@@ -1,3 +1,4 @@
+import { TypeFailure } from '../../exceptions'
 import { Nil } from '../../types'
 
 /**
@@ -29,60 +30,62 @@ export const isNil = (value: unknown): value is Nil => value === null || value =
  */
 export const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
 
-/**
- * @description Truthiness that also understands text flags: the strings `'true'`, `'1'`, `'on'`, `'yes'` and `'ok'`
- * (any case) are `true`, other strings are `false`; a `Date` is `true` when it is valid.
- *
- * @example
- *
- * ```ts
- * import { isTrue } from '@ts-foundation/core'
- *
- * isTrue('YES') // true
- * isTrue('false') // false
- * isTrue(new Date('invalid')) // false
- *
- * ```
- */
-export const isTrue = (value: unknown): boolean => {
-  switch (typeof value) {
-    case 'boolean': return value
-    case 'string': return ['true', '1', 'on', 'yes', 'ok'].includes(String(value).toLocaleLowerCase())
-    case 'number': return Boolean(value)
-    case 'object': return value instanceof Date
-      ? value.toString() !== new Date(NaN).toString()
-      : Boolean(value)
-    default: return Boolean(value)
-  }
+const shift = (value: number, digits: number): number => {
+  const [mantissa, exponent = '0'] = String(value).split('e')
+
+  return Number(`${ mantissa }e${ Number(exponent) + digits }`)
 }
 
 /**
- * @description `value` is within `[min, max)`: `min` included, `max` excluded.
+ * @description `array` in consecutive slices of `size` items, the last one shorter when the length is not a
+ * multiple of `size`; `[]` for an empty array. The slices are new arrays. A `size` that is not a positive integer
+ * throws `TypeFailure`.
  *
  * @example
  *
  * ```ts
- * import { inRange } from '@ts-foundation/core'
+ * import { chunk } from '@ts-foundation/core'
  *
- * inRange(200, 200, 300) // true
- * inRange(300, 200, 300) // false
+ * chunk([1, 2, 3, 4, 5], 2) // [[1, 2], [3, 4], [5]]
  *
  * ```
  */
-export const inRange = (value: number, min: number, max: number): boolean => value >= min && value < max
+export const chunk = <T> (array: readonly T[], size: number): T[][] => {
+  if (!Number.isInteger(size) || size < 1) {
+    throw new TypeFailure({ message: `chunk takes a positive integer size, got ${ size }` })
+  }
+
+  return Array.from(
+    { length: Math.ceil(array.length / size) },
+    (_, index) => array.slice(index * size, (index + 1) * size),
+  )
+}
 
 /**
- * @description `array` is `null`, `undefined` or empty.
+ * @description `value` rounded half away from zero to `digits` decimals. The decimal exponent is shifted instead of
+ * multiplying, so `1.005` rounds to `1.01`, not `1`. `NaN`, infinities and `-0` come back as they are, and so does a
+ * value too large to have decimals left. A `digits` that is not an integer from 0 to 100 throws `TypeFailure`.
  *
  * @example
  *
  * ```ts
- * import { isNilOrEmpty } from '@ts-foundation/core'
+ * import { round } from '@ts-foundation/core'
  *
- * isNilOrEmpty([]) // true
- * isNilOrEmpty(undefined) // true
- * isNilOrEmpty([0]) // false
+ * round(1.005, 2) // 1.01
+ * round(-2.5, 0) // -3
  *
  * ```
  */
-export const isNilOrEmpty = <T> (array: readonly T[] | Nil): boolean => !Boolean(array?.length)
+export const round = (value: number, digits: number): number => {
+  if (!Number.isInteger(digits) || digits < 0 || digits > 100) {
+    throw new TypeFailure({ message: `round takes an integer digits from 0 to 100, got ${ digits }` })
+  }
+
+  if (!Number.isFinite(value) || value === 0) return value
+
+  const shifted = shift(Math.abs(value), digits)
+
+  if (!Number.isFinite(shifted)) return value
+
+  return Math.sign(value) * shift(Math.round(shifted), -digits)
+}

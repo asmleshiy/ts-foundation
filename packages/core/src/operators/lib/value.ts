@@ -5,7 +5,7 @@ import {
   OperationCanceledIssue,
 } from '../../exceptions'
 import { Nil } from '../../types'
-import { isNil, isTrue } from '../../utils'
+import { isNil } from '../../utils'
 
 /**
  * @description Guards that return a value or throw the matching issue.
@@ -43,10 +43,10 @@ export abstract class Value {
   }
 
   /**
-   * @description `true` when `isTrue(value)`, otherwise `ConditionFailure`.
+   * @description `true` when `value` is truthy, otherwise `ConditionFailure`.
    */
   static trueOrThrowCondition = <T = object | boolean | string | number>(value: T): true | never => {
-    if (!isTrue(value)) {
+    if (!Boolean(value)) {
       throw new ConditionFailure()
     }
 
@@ -54,10 +54,10 @@ export abstract class Value {
   }
 
   /**
-   * @description `false` when `isTrue(value)` is false, otherwise `ConditionFailure`.
+   * @description `false` when `value` is falsy, otherwise `ConditionFailure`.
    */
   static falseOrThrowCondition = <T = object | boolean | string | number>(value: T): false | never => {
-    if (isTrue(value)) {
+    if (Boolean(value)) {
       throw new ConditionFailure()
     }
 
@@ -122,10 +122,10 @@ export abstract class Value {
   }
 
   /**
-   * @description `false` when `isTrue(value)` is false, otherwise `OperationCanceledIssue`.
+   * @description `false` when `value` is falsy, otherwise `OperationCanceledIssue`.
    */
   static falseOrThrowCanceled = <T = object | boolean | string | number>(value: T): false | never => {
-    if (isTrue(value)) {
+    if (Boolean(value)) {
       throw new OperationCanceledIssue()
     }
 
@@ -133,10 +133,10 @@ export abstract class Value {
   }
 
   /**
-   * @description `true` when `isTrue(value)`, otherwise `OperationCanceledIssue`.
+   * @description `true` when `value` is truthy, otherwise `OperationCanceledIssue`.
    */
   static trueOrThrowCanceled = <T = object | boolean | string | number>(value: T): true | never => {
-    if (!isTrue(value)) {
+    if (!Boolean(value)) {
       throw new OperationCanceledIssue()
     }
 

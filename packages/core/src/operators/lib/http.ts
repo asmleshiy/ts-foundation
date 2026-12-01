@@ -10,7 +10,7 @@ import {
   UpstreamUnavailableFailure,
 } from '../../exceptions'
 import { Checkbox } from '../../types'
-import { inRange, isNil } from '../../utils'
+import { isNil } from '../../utils'
 
 import { messageOf } from './caught'
 import { SimpleResponse } from './http.types'
@@ -68,7 +68,7 @@ export abstract class Http {
   /**
    * @description `200 <= status < 300`.
    */
-  static isSuccess = <T>({ status }: SimpleResponse<T>): boolean => inRange(status, 200, 300)
+  static isSuccess = <T>({ status }: SimpleResponse<T>): boolean => status >= 200 && status < 300
 
   /**
    * @description The response data.

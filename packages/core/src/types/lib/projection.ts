@@ -1,4 +1,4 @@
-import { Checkbox, Combine, ObjectKeys } from './core'
+import { Combine } from './core'
 
 type Leaf =
   | ArrayBuffer
@@ -200,68 +200,3 @@ export type FlipSchema<
     [K in keyof T as T[K]]: K
   }>
 >
-
-/**
- * @description A non-empty selection of the data keys of `T`, each mapped to `undefined`.
- *
- * @example
- *
- * ```ts
- * import { Lens } from '@ts-foundation/core'
- *
- * type User = { id: number, name: string, save: () => void }
- *
- * const a: Lens<User> = { id: undefined } // ok
- * const b: Lens<User> = {} // error
- *
- * ```
- */
-export type Lens<
-  T extends object
-> = Checkbox<
-  Record<ObjectKeys<T>, undefined>
->
-
-/**
- * @description The fields of `TData` picked by a lens, each possibly `undefined`.
- *
- * @example
- *
- * ```ts
- * import { LensProjection } from '@ts-foundation/core'
- *
- * type User = { id: number, name: string }
- *
- * type TLensProjection = LensProjection<User, { id: undefined }>
- * // { id: number | undefined }
- *
- * ```
- */
-export type LensProjection<
-  TData extends object,
-  TLens extends Record<string, undefined>
-> = Undefinable<
-  Projection<{
-    [K in keyof TLens]: K extends keyof TData
-      ? TData[K]
-      : never
-  }>
->
-
-/**
- * @description Entries grouped by a string key.
- *
- * @example
- *
- * ```ts
- * import { GroupBy } from '@ts-foundation/core'
- *
- * type TGroupBy = GroupBy<{ id: number }, 'even' | 'odd'>
- * // { even: { id: number }[], odd: { id: number }[] }
- *
- * ```
- */
-export type GroupBy<
-  T extends object,
-  K extends string = string
-> = Record<K, T[]>

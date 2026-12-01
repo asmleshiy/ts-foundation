@@ -1,11 +1,8 @@
+import { TypeFailure } from '../../exceptions'
 import {
   DeepImmutable,
   DeepProjection,
   FlipSchema,
-  GroupBy,
-  Lens,
-  LensProjection,
-  Projections,
   SwitchSchema,
 } from '../../types'
 
@@ -36,101 +33,46 @@ const dataEntries = (value: object): Entry[] => Object
 
 const byKey = ([a]: Entry, [b]: Entry): number => a.localeCompare(b)
 
-const projectValue = (value: unknown): unknown => {
+const isOwnField = (data: object, key: PropertyKey): boolean => Object.prototype.propertyIsEnumerable.call(data, key)
+
+const enter = (value: object, path: Set<object>, name: string): void => {
+  if (path.has(value)) {
+    throw new TypeFailure({ message: `${ name } takes data without cycles: an object contains itself` })
+  }
+
+  path.add(value)
+}
+
+const projectValue = (value: unknown, path: Set<object>): unknown => {
   if (!isTraversable(value) || isLeaf(value)) return value
-  if (Array.isArray(value)) return value.map(projectValue)
 
-  return Object.fromEntries(
-    dataEntries(value)
-      .sort(byKey)
-      .map(([key, entry]) => [key, projectValue(entry)]),
-  )
-}
+  enter(value, path, 'projection')
 
-const immutableValue = (value: unknown): unknown => {
-  if (!isTraversable(value) || isLeaf(value)) return value
-  if (Array.isArray(value)) return Object.freeze(value.map(immutableValue))
-
-  return Object.freeze(Object.fromEntries(
-    dataEntries(value).map(([key, entry]) => [key, immutableValue(entry)]),
-  ))
-}
-
-/**
- * @description The data fields present in only one of the two objects, keys sorted.
- *
- * @example
- *
- * ```ts
- * import { difference } from '@ts-foundation/core'
- *
- * difference({ a: 1, shared: 1 }, { b: 2, shared: 2 }) // { a: 1, b: 2 }
- *
- * ```
- */
-export const difference = <
-  T1 extends object,
-  T2 extends object
-> (a: T1, b: T2): Projections.Difference<T1, T2> => {
-
-  const entries = [
-    ...dataEntries(a).filter(([key]) => !Object.hasOwn(b, key)),
-    ...dataEntries(b).filter(([key]) => !Object.hasOwn(a, key)),
-  ]
-
-  return Object.fromEntries(entries.sort(byKey)) as Projections.Difference<T1, T2>
-}
-
-/**
- * @description The data fields present in both objects, with the values of `b`, keys sorted.
- *
- * @example
- *
- * ```ts
- * import { intersection } from '@ts-foundation/core'
- *
- * intersection({ a: 1, shared: 1 }, { b: 2, shared: 2 }) // { shared: 2 }
- *
- * ```
- */
-export const intersection = <
-  T1 extends object,
-  T2 extends object
-> (a: T1, b: T2): Projections.Intersection<T1, T2> => {
-
-  const entries = dataEntries(b)
-    .filter(([key]) =>
-      Object.hasOwn(a, key)
-      && !isFunction(a[key as keyof T1]),
+  const result = Array.isArray(value)
+    ? value.map(entry => projectValue(entry, path))
+    : Object.fromEntries(
+      dataEntries(value)
+        .sort(byKey)
+        .map(([key, entry]) => [key, projectValue(entry, path)]),
     )
 
-  return Object.fromEntries(entries.sort(byKey)) as Projections.Intersection<T1, T2>
+  path.delete(value)
+
+  return result
 }
 
-/**
- * @description The data fields of both objects, `b` winning on shared fields, keys sorted. A field whose winning
- * value is a function is dropped.
- *
- * @example
- *
- * ```ts
- * import { merge } from '@ts-foundation/core'
- *
- * merge({ a: 1, shared: 1 }, { b: 2, shared: 2 }) // { a: 1, b: 2, shared: 2 }
- *
- * ```
- */
-export const merge = <
-  T1 extends object,
-  T2 extends object
-> (a: T1, b: T2): Projections.Merge<T1, T2> => {
+const immutableValue = (value: unknown, path: Set<object>): unknown => {
+  if (!isTraversable(value) || isLeaf(value)) return value
 
-  const entries = [
-    ...Object.entries(a).filter(([key]) => !Object.hasOwn(b, key)),
-    ...Object.entries(b),
-  ].filter(([, value]) => !isFunction(value))
+  enter(value, path, 'immutable')
 
-  return Object.fromEntries(entries.sort(byKey)) as Projections.Merge<T1, T2>
+  const result = Array.isArray(value)
+    ? value.map(entry => immutableValue(entry, path))
+    : Object.fromEntries(dataEntries(value).map(([key, entry]) => [key, immutableValue(entry, path)]))
+
+  path.delete(value)
+
+  return Object.freeze(result)
 }
 
 /**
@@ -183,7 +125,7 @@ export const flipSchema = <
 
 /**
  * @description A deep, frozen copy of the data fields. Arrays stay arrays and are frozen too; built-ins such as `Date`
- * and `Map` are kept as they are.
+ * and `Map` are kept as they are. Data that contains itself throws `TypeFailure`.
  *
  * @example
  *
@@ -197,11 +139,12 @@ export const flipSchema = <
  */
 export const immutable = <
   TData extends object
-> (data: TData): DeepImmutable<TData> => immutableValue(data) as DeepImmutable<TData>
+> (data: TData): DeepImmutable<TData> => immutableValue(data, new Set()) as DeepImmutable<TData>
 
 /**
  * @description A deep copy of the data fields, keys sorted. Arrays stay arrays with their items projected; built-ins
- * such as `Date` and `Map` are kept as they are. The result shares no object or array with the input.
+ * such as `Date` and `Map` are kept as they are. The result shares no object or array with the input. Data that
+ * contains itself throws `TypeFailure`.
  *
  * @example
  *
@@ -214,61 +157,57 @@ export const immutable = <
  */
 export const projection = <
   TData extends object
-> (data: TData): DeepProjection<TData> => projectValue(data) as DeepProjection<TData>
+> (data: TData): DeepProjection<TData> => projectValue(data, new Set()) as DeepProjection<TData>
 
 /**
- * @description The fields of `data` named by a lens; function-valued and missing fields are skipped.
+ * @description A new object of the own fields of `data` named by `keys`, values kept by reference; `data` is not
+ * changed. A key `data` lacks is skipped; function-valued fields count like any other.
  *
  * @example
  *
  * ```ts
- * import { lens } from '@ts-foundation/core'
+ * import { pick } from '@ts-foundation/core'
  *
- * lens({ id: 1, name: 'Ann', secret: 'x' }, { id: undefined, name: undefined }) // { id: 1, name: 'Ann' }
+ * pick({ id: 1, name: 'Ann', secret: 'x' }, ['id', 'name']) // { id: 1, name: 'Ann' }
  *
  * ```
  */
-export const lens = <
-  TData extends object,
-  TLens extends Lens<TData> = Lens<TData>
-> (data: TData, from: TLens): LensProjection<TData, TLens> => {
+export const pick = <
+  T extends object,
+  K extends keyof T
+> (data: T, keys: readonly K[]): Pick<T, K> => {
 
-  const entries = Object
-    .keys(from)
-    .filter(key =>
-      Object.hasOwn(data, key)
-      && !isFunction(data[key as keyof TData]),
-    )
-    .map(key => [key, data[key as keyof TData]])
+  const entries = keys
+    .filter(key => isOwnField(data, key))
+    .map((key): [PropertyKey, unknown] => [key, data[key]])
 
-  return Object.fromEntries(entries) as LensProjection<TData, TLens>
+  return Object.fromEntries(entries) as Pick<T, K>
 }
 
 /**
- * @description Group entries by a computed key, in their original order.
+ * @description A new object of the own fields of `data` but `keys`, values kept by reference; `data` is not changed.
+ * The counterpart of `pick`; function-valued fields count like any other.
  *
  * @example
  *
  * ```ts
- * import { groupBy } from '@ts-foundation/core'
+ * import { omit } from '@ts-foundation/core'
  *
- * groupBy([1, 2, 3].map(id => ({ id })), ({ id }) => id % 2 ? 'odd' : 'even')
- * // { odd: [{ id: 1 }, { id: 3 }], even: [{ id: 2 }] }
+ * omit({ id: 1, name: 'Ann', secret: 'x' }, ['secret']) // { id: 1, name: 'Ann' }
  *
  * ```
  */
-export const groupBy = <
+export const omit = <
   T extends object,
-  K extends string = string
-> (entries: T[], by: (entry: T) => K): GroupBy<T, K> => {
+  K extends keyof T
+> (data: T, keys: readonly K[]): Omit<T, K> => {
 
-  const groups = new Map<K, T[]>()
+  const skipped = new Set<PropertyKey>(keys)
 
-  for (const entry of entries) {
-    const key = by(entry)
+  const entries = Reflect
+    .ownKeys(data)
+    .filter(key => !skipped.has(key) && isOwnField(data, key))
+    .map((key): [PropertyKey, unknown] => [key, data[key as keyof T]])
 
-    groups.set(key, [...groups.get(key) ?? [], entry])
-  }
-
-  return Object.fromEntries(groups) as GroupBy<T, K>
+  return Object.fromEntries(entries) as Omit<T, K>
 }

@@ -12,6 +12,9 @@ Rebuild the operators as the `@ts-foundation/core/operators` subpath, also re-ex
   by side.
 - `Value`:
   - `trueOrThrowCanceled` returns `true` instead of `false`;
+  - `trueOrThrowCondition`, `falseOrThrowCondition`, `trueOrThrowCanceled` and `falseOrThrowCanceled` judge by
+    JavaScript truthiness, `Boolean(value)`: text flags such as `'yes'` and `'on'` are no longer read, and
+    `'false'` and `'0'` are true;
   - `orThrowEmptyArray`, `firstOrThrowEmptyArray` and `lastOrThrowEmptyArray` throw `EmptyFailure` for an empty
     array, and `first…` / `last…` `NilResultFailure` for a nil element (they used to throw `NilResultFailure` for
     an empty array, and `last…` `EmptyArrayFailure` for a nil element);
