@@ -12,6 +12,7 @@ import {
   ExcludeExact,
   Extend,
   ExtractExact,
+  Falsy,
   Intersection,
   IntRange,
   KeysSelector,
@@ -55,6 +56,18 @@ describe('Nil', () => {
 
   it('should be null or undefined', () => {
     expectTypeOf<Nil>().toEqualTypeOf<null | undefined>()
+  })
+
+})
+
+describe('Falsy', () => {
+
+  it('should be the falsy values with a literal type', () => {
+    expectTypeOf<Falsy>().toEqualTypeOf<false | 0 | 0n | '' | null | undefined>()
+  })
+
+  it('should leave the truthy part when excluded', () => {
+    expectTypeOf<Exclude<string | boolean | Nil, Falsy>>().toEqualTypeOf<string | true>()
   })
 
 })
