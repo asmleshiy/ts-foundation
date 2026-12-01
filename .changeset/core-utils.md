@@ -22,3 +22,5 @@ Rebuild the runtime helpers as the `@ts-foundation/core/utils` subpath, also re-
   - `flipSchema` freezes its result;
   - `groupBy` no longer throws for group keys such as `toString` or `__proto__`.
 - `lens` accepts a lens over a subset of fields when the data type is given explicitly.
+- `Stopwatch`, a lap timer on `performance.now()`: `lap(label?)`, the getters `laps`, `lap_ms` and `total_ms`,
+  `summary()` as data and `beautify()` as a table for a terminal; it logs nothing.

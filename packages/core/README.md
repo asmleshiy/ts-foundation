@@ -235,6 +235,44 @@ const picked = lens(data, { id: undefined }) // { id: 1 }
 Like the projection types, these functions see what JavaScript sees: getters defined in a class are skipped, and
 TypeScript `private` / `protected` fields are copied. Use `#private` for fields that must never be projected.
 
+### Stopwatch
+
+A lap timer on `performance.now()`: `lap(label)` records the time since the previous lap and starts the next one.
+It logs nothing and holds no timer; the laps come back as data or as a table for a terminal.
+
+| Member            | What it gives                                                                 |
+|-------------------|-------------------------------------------------------------------------------|
+| `lap(label?)`     | records the lap in progress and starts the next one; returns the stopwatch    |
+| `laps`            | the laps as frozen `{ index, label, ms }`                                     |
+| `lap_ms`          | the time of the lap in progress                                               |
+| `total_ms`        | the time since the start, the lap in progress included                        |
+| `summary()`       | a frozen `{ laps, total_ms }` for a log entry                                 |
+| `beautify(args?)` | the laps as an aligned table string, `{ colors }` forcing ANSI colours on/off |
+| `reset()`         | drops the laps and restarts the clock; returns the stopwatch                  |
+
+```ts
+import { Stopwatch } from '@ts-foundation/core/utils'
+
+const stopwatch = new Stopwatch()
+
+await fetchReport()
+stopwatch.lap('fetch')
+
+await saveReport()
+stopwatch.lap('save')
+
+logger.info('report saved', stopwatch.summary())
+
+console.log(stopwatch.beautify())
+// #  Label       ms     %
+// 0  fetch  1234.57  82.2
+// 1  save    268.10  17.8
+//    total  1502.67
+```
+
+Times are in milliseconds and not rounded; `beautify` shows two decimals. Its colours follow `NO_COLOR`,
+`FORCE_COLOR` and whether the standard output is a TTY, unless `colors` is given.
+
 ## Exceptions
 
 Every failure gets one typed shape: an `Error` with a stable `code`, an `http_status` to answer with and a
