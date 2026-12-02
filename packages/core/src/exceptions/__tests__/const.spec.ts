@@ -20,7 +20,9 @@ const RETIRED_CODES = [
   '3.0',
   '3.400',
   '3.400.1',
+  '3.401',
   ...Array.from({ length: 11 }, (_, index) => `3.401.${ index + 1 }`),
+  '3.403',
   '3.403.1',
   '3.403.2',
   '3.404',
@@ -28,6 +30,9 @@ const RETIRED_CODES = [
   '3.409',
   '3.429',
   '3.500',
+  '3.502',
+  '3.503',
+  '3.504',
   '4.0',
   '4.2.1',
   '4.2.2',
@@ -52,15 +57,15 @@ describe('IssueCode', () => {
     ['Empty', `${ IssueScope.Common }.6`],
     ['Runtime', `${ IssueScope.Common }.7`],
     ['Type', `${ IssueScope.Common }.7.1`],
-    ['Unauthorized', `${ IssueScope.Http }.${ HttpStatus.Unauthorized }`],
-    ['Forbidden', `${ IssueScope.Http }.${ HttpStatus.Forbidden }`],
-    ['Upstream', `${ IssueScope.Http }.${ HttpStatus.BadGateway }`],
-    ['UpstreamUnavailable', `${ IssueScope.Http }.${ HttpStatus.ServiceUnavailable }`],
-    ['UpstreamTimeout', `${ IssueScope.Http }.${ HttpStatus.GatewayTimeout }`],
+    ['Unauthorized', `${ IssueScope.Http }.1`],
+    ['Forbidden', `${ IssueScope.Http }.2`],
+    ['Upstream', `${ IssueScope.Http }.3`],
+    ['UpstreamUnavailable', `${ IssueScope.Http }.3.1`],
+    ['UpstreamTimeout', `${ IssueScope.Http }.3.2`],
     ['Connection', `${ IssueScope.Sdk }.1`],
     ['Database', `${ IssueScope.Sdk }.2`],
     ['Store', `${ IssueScope.Sdk }.3`],
-  ])('should keep %s derived from its scope and status', (key, expected) => {
+  ])('should keep %s counted within its scope', (key, expected) => {
     expect(IssueCode[key]).toBe(expected)
   })
 

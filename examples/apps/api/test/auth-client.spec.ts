@@ -12,6 +12,7 @@ import {
 import type { AuthCaller } from '@packages/auth'
 import { Auth, AuthRole } from '@packages/auth'
 import { API_KEY_HEADER } from '@packages/auth/api-key'
+import { IssueCode } from '@ts-foundation/core/exceptions'
 import type { FastifyInstance } from 'fastify'
 import Fastify from 'fastify'
 import request from 'supertest'
@@ -313,7 +314,7 @@ describe('the key verification of api', () => {
         // Then:
         expect(pinoError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
           args: expect.objectContaining({ ip }),
-          code: '3.503',
+          code: IssueCode.UpstreamUnavailable,
           method: 'me',
           sender: 'AuthClientProvider',
         }))

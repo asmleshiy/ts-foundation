@@ -14,6 +14,7 @@ describe(issueReasonDecode.name, () => {
     ['2.6.3', [2, 6, 3]],
     ['3.400.2', [3, 400, 2]],
     ['3.401.11', [3, 401, 11]],
+    ['3.3.1', [3, 3, 1]],
   ])('should decode %s into its numeric parts', (value, expected) => {
     expect(issueReasonDecode(value)).toEqual(expected)
   })
