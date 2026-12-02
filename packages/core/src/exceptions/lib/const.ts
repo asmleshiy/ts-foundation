@@ -88,7 +88,7 @@ export const IssueScope = {
   Reject: 1,
   Common: 2,
   Http: 3,
-  Sdk: 4,
+  Infrastructure: 4,
 } as const
 
 Object.freeze(IssueScope satisfies Enum<number>)
@@ -124,7 +124,7 @@ export const IssueCode = {
   OperationThrottled: '1.4',
   OperationTimedOut: '1.5',
   // Common
-  Validation: '2.1.1',
+  Validation: '2.1',
   NilResult: '2.2',
   Condition: '2.3',
   NotFound: '2.4',
@@ -138,7 +138,7 @@ export const IssueCode = {
   Upstream: '3.3',
   UpstreamUnavailable: '3.3.1',
   UpstreamTimeout: '3.3.2',
-  // Sdk
+  // Infrastructure
   Connection: '4.1',
   Database: '4.2',
   Store: '4.3',

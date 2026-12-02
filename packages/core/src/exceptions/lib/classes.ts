@@ -3,24 +3,34 @@ import { Checkbox } from '../../types'
 import { HttpStatus, IssueCode } from './const'
 import {
   FailureInstance,
+  Issue,
   issueArgs,
-  IssueInstance,
 } from './issue'
 import {
   FailureInstanceConstructorArgs,
-  IssueInstanceConstructorArgs,
+  IssueConstructorArgs,
   ValidationArgs,
   ValidationIssue,
 } from './types'
 
 /**
- * @description An operation the library declined to run or finish: canceled, aborted, throttled or timed out.
+ * @description An operation the library declined to run or finish: canceled, aborted, throttled or timed out. The
+ * base of the rejects, and a reject built from args, with the `Reject` code, status 500 and its message by default.
+ *
+ * @example
+ *
+ * ```ts
+ * import { RejectIssue } from '@ts-foundation/core'
+ *
+ * throw new RejectIssue({ message: 'Nothing to do' })
+ *
+ * ```
  */
-export class RejectIssue extends IssueInstance {
+export class RejectIssue extends Issue {
 
   readonly name: string = 'RejectIssue'
 
-  constructor (args?: Checkbox<IssueInstanceConstructorArgs>) {
+  constructor (args?: Checkbox<IssueConstructorArgs>) {
     super(issueArgs({
       code: IssueCode.Reject,
       http_status: HttpStatus.InternalServerError,
@@ -37,10 +47,10 @@ export class OperationCanceledIssue extends RejectIssue {
 
   readonly name: string = 'OperationCanceledIssue'
 
-  constructor (args?: Checkbox<IssueInstanceConstructorArgs>) {
+  constructor (args?: Checkbox<IssueConstructorArgs>) {
     super(issueArgs({
       code: IssueCode.OperationCanceled,
-      http_status: HttpStatus.BadRequest,
+      http_status: HttpStatus.ServiceUnavailable,
       message: 'Operation canceled',
     }, args))
   }
@@ -54,7 +64,7 @@ export class OperationAbortedIssue extends RejectIssue {
 
   readonly name: string = 'OperationAbortedIssue'
 
-  constructor (args?: Checkbox<IssueInstanceConstructorArgs>) {
+  constructor (args?: Checkbox<IssueConstructorArgs>) {
     super(issueArgs({
       code: IssueCode.OperationAborted,
       http_status: HttpStatus.Conflict,
@@ -71,7 +81,7 @@ export class OperationThrottledIssue extends RejectIssue {
 
   readonly name: string = 'OperationThrottledIssue'
 
-  constructor (args?: Checkbox<IssueInstanceConstructorArgs>) {
+  constructor (args?: Checkbox<IssueConstructorArgs>) {
     super(issueArgs({
       code: IssueCode.OperationThrottled,
       http_status: HttpStatus.TooManyRequests,
@@ -88,7 +98,7 @@ export class OperationTimedOutIssue extends RejectIssue {
 
   readonly name: string = 'OperationTimedOutIssue'
 
-  constructor (args?: Checkbox<IssueInstanceConstructorArgs>) {
+  constructor (args?: Checkbox<IssueConstructorArgs>) {
     super(issueArgs({
       code: IssueCode.OperationTimedOut,
       http_status: HttpStatus.GatewayTimeout,

@@ -1,11 +1,11 @@
-import { Checkbox, Combine } from '../../types'
+import { Combine } from '../../types'
 
-import { HttpStatus, IssueCode } from './const'
 import { isReported } from './reported'
 import {
   FailureInstanceConstructorArgs,
+  IssueConstructorArgs,
   IssueDefaults,
-  IssueInstanceConstructorArgs,
+  IssueReasonCode,
   TFailure,
   TIssue,
 } from './types'
@@ -14,9 +14,14 @@ const ISSUE_BRAND: unique symbol = Symbol.for('@ts-foundation/core/issue')
 
 const FAILURE_BRAND: unique symbol = Symbol.for('@ts-foundation/core/failure')
 
-type IssueArgs<T extends object> = Combine<
+type IssueArgs = Combine<
   & IssueDefaults
-  & FailureInstanceConstructorArgs<T>
+  & Omit<IssueConstructorArgs, keyof IssueDefaults>
+>
+
+type FailureArgs<T extends object> = Combine<
+  & IssueDefaults
+  & Omit<FailureInstanceConstructorArgs<T>, keyof IssueDefaults>
 >
 
 const withoutUndefined = <T extends object> (value: FailureInstanceConstructorArgs<T> | undefined): FailureInstanceConstructorArgs<T> => {
@@ -58,7 +63,7 @@ const withoutUndefined = <T extends object> (value: FailureInstanceConstructorAr
 export const issueArgs = <T extends object = object>(
   defaults: IssueDefaults,
   args?: FailureInstanceConstructorArgs<T>,
-): IssueArgs<T> => {
+): FailureArgs<T> => {
 
   return {
     ...defaults,
@@ -138,18 +143,19 @@ export class NeverError extends Error {
 }
 
 /**
- * @description The base of every issue: an `Error` with a `code` and an `http_status`. A `cause` passed to the
- * constructor is kept as the error's `cause`, with its stack.
+ * @description The base of every issue: an `Error` with a `code` and an `http_status`. A subclass gives its code,
+ * status and message, through `issueArgs`; a `cause` passed to the constructor is kept as the error's `cause`, with
+ * its stack.
  */
 export abstract class Issue extends Error implements Readonly<TIssue> {
 
   abstract readonly name: string
 
   declare readonly message: string
-  declare readonly code: string
-  declare readonly http_status: number | undefined
+  declare readonly code: IssueReasonCode
+  declare readonly http_status: number
 
-  protected constructor ({ cause, code, http_status, message }: IssueInstanceConstructorArgs) {
+  protected constructor ({ cause, code, http_status, message }: IssueArgs) {
     super(undefined, cause === undefined ? undefined : { cause })
 
     Object.assign(this, {
@@ -181,7 +187,7 @@ export abstract class Failure<T extends object = object> extends Issue implement
   declare readonly method: string | undefined
   declare readonly args: T | undefined
 
-  protected constructor (args: FailureInstanceConstructorArgs<T>) {
+  protected constructor (args: FailureArgs<T>) {
     super(args)
 
     Object.assign(this, {
@@ -196,40 +202,22 @@ export abstract class Failure<T extends object = object> extends Issue implement
 Object.defineProperty(Failure.prototype, FAILURE_BRAND, { value: true })
 
 /**
- * @description A concrete issue built from args; defaults to the `Reject` code and its message.
+ * @description A failure built from a code, a status and a message, all given; the base of the library's failure
+ * classes, each passing its own through `issueArgs`.
  *
  * @example
  *
  * ```ts
- * import { IssueInstance } from '@ts-foundation/core'
+ * import { FailureInstance, HttpStatus } from '@ts-foundation/core'
  *
- * throw new IssueInstance({ message: 'Nothing to do' })
+ * import { AppIssueCode } from './codes'
  *
- * ```
- */
-export class IssueInstance extends Issue {
-
-  readonly name: string = 'IssueInstance'
-
-  constructor (args?: Checkbox<IssueInstanceConstructorArgs>) {
-    super(issueArgs({
-      code: IssueCode.Reject,
-      http_status: undefined,
-      message: 'Operation rejected',
-    }, args))
-  }
-
-}
-
-/**
- * @description A concrete failure built from args; defaults to the `Reject` code and its message, and status 500.
- *
- * @example
- *
- * ```ts
- * import { FailureInstance } from '@ts-foundation/core'
- *
- * throw new FailureInstance({ message: e.message, cause: e, sender: 'UserRepository', method: 'find' })
+ * throw new FailureInstance({
+ *   code: AppIssueCode.PaymentDeclined,
+ *   http_status: HttpStatus.PaymentRequired,
+ *   message: 'Payment declined',
+ *   cause: e,
+ * })
  *
  * ```
  */
@@ -237,12 +225,8 @@ export class FailureInstance<T extends object = object> extends Failure<T> {
 
   readonly name: string = 'FailureInstance'
 
-  constructor (args?: Checkbox<FailureInstanceConstructorArgs<T>>) {
-    super(issueArgs({
-      code: IssueCode.Reject,
-      http_status: HttpStatus.InternalServerError,
-      message: 'Operation rejected',
-    }, args))
+  constructor (args: FailureArgs<T>) {
+    super(args)
   }
 
 }

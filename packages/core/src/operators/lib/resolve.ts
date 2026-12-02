@@ -1,7 +1,7 @@
 import {
-  FailureInstance,
   isIssue,
   Issue,
+  RuntimeFailure,
 } from '../../exceptions'
 
 import { isCanceled, messageOf } from './caught'
@@ -35,14 +35,14 @@ export abstract class Resolve {
   static asVoid = (): void => {}
 
   /**
-   * @description An issue as is, a cancel included; anything else as a `FailureInstance` with its message, keeping it
+   * @description An issue as is, a cancel included; anything else as a `RuntimeFailure` with its message, keeping it
    * as `cause`. `Output.fromError` differs: it gives an empty output for a cancel and wraps an issue that is not a
    * failure.
    */
   static toIssue = (e: unknown): Issue => {
     if (isIssue(e)) return e
 
-    return new FailureInstance({
+    return new RuntimeFailure({
       message: messageOf(e),
       cause: e,
     })

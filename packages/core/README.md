@@ -318,11 +318,11 @@ Each class answers with the status right for the caller, so a handler answers `i
 | Class                                                  | Code                | Status   | Meaning                                              |
 |--------------------------------------------------------|---------------------|----------|------------------------------------------------------|
 | `RejectIssue`                                          | `1.0`               | 500      | an operation the library declined to run or finish   |
-| `OperationCanceledIssue`                               | `1.2`               | 400      | the caller's signal aborted it, or `dispose` did     |
+| `OperationCanceledIssue`                               | `1.2`               | 503      | the caller's signal aborted it, or `dispose` did     |
 | `OperationAbortedIssue`                                | `1.3`               | 409      | a `Single({ error: true })` call skipped             |
 | `OperationThrottledIssue`                              | `1.4`               | 429      | a `Throttle` or `Concurrency` call not started       |
 | `OperationTimedOutIssue`                               | `1.5`               | 504      | a `Timeout` deadline reached                         |
-| `ValidationFailure`                                    | `2.1.1`             | 400      | values that failed validation, `issues` listing them |
+| `ValidationFailure`                                    | `2.1`               | 400      | values that failed validation, `issues` listing them |
 | `NilResultFailure`, `ConditionFailure`, `EmptyFailure` | `2.2`, `2.3`, `2.6` | 500      | a value that is nil, fails a condition or is empty   |
 | `NotFoundFailure`                                      | `2.4`               | 404      | what the caller asked for does not exist             |
 | `ConflictFailure`                                      | `2.5`               | 409      | it conflicts with the current state                  |
@@ -333,9 +333,12 @@ Each class answers with the status right for the caller, so a handler answers `i
 | `ConnectionFailure`                                    | `4.1`               | 503      | a connection failed, with no response                |
 | `DatabaseFailure`, `StoreFailure`                      | `4.2`, `4.3`        | 500      | a database error, a shared-mode store failing        |
 
-Rejects extend `IssueInstance`; failures extend `FailureInstance` and also carry `sender`, `method` and `args`,
+Rejects extend `RejectIssue`; failures extend `FailureInstance` and also carry `sender`, `method` and `args`,
 so a log line says where the failure happened and with which input. Every class accepts the same constructor
-args, each overriding its default; `undefined` keeps the default.
+args, each overriding its default; `undefined` keeps the default. `RejectIssue` itself is a reject built from args;
+`FailureInstance` takes a code, a status and a message, all given, as the base of a custom failure. An error that is
+not an issue, caught by `TryCatch`, `Resolve.toIssue` or `Output.fromError`, becomes a `RuntimeFailure` keeping it as
+`cause`.
 
 | Field         | Default                              |
 |---------------|--------------------------------------|
@@ -504,13 +507,13 @@ const head = Value.first(rows)
 
 | Function             | What it does                                                                                |
 |----------------------|---------------------------------------------------------------------------------------------|
-| `toIssue(e)`         | an issue as is, a cancel included; anything else as a `FailureInstance` with `e` as `cause` |
-| `throwIssue(e)`      | throws `toIssue(e)`                                                                         |
-| `canceledOrThrow(e)` | returns on an `OperationCanceledIssue`, throws anything else as `toIssue(e)`                |
-| `asVoid`             | drops a result in a promise chain                                                           |
+| `toIssue(e)`         | an issue as is, a cancel included; anything else as a `RuntimeFailure` with `e` as `cause` |
+| `throwIssue(e)`      | throws `toIssue(e)`                                                                        |
+| `canceledOrThrow(e)` | returns on an `OperationCanceledIssue`, throws anything else as `toIssue(e)`               |
+| `asVoid`             | drops a result in a promise chain                                                          |
 
-`toIssue` keeps any issue as it is; `Output.fromError` gives an empty output for a cancel and wraps an issue that is
-not a failure. In `TryCatch`, `resolve` receives the issue already, and leaving it out throws that issue as is.
+`toIssue` keeps any issue as it is; `Output.fromError` keeps a cancel as the output's cancel and wraps an issue that
+is not a failure. In `TryCatch`, `resolve` receives the issue already, and leaving it out throws that issue as is.
 
 ```ts
 await sync()
@@ -527,7 +530,7 @@ failure instead of throwing it; or a `cancel`, the canceled operation it caught.
 |-----------------------------------------|------------------------------------------------------------------------------------------------------|
 | `from(result)`, `empty()`               | an output holding `result`, or `undefined`                                                           |
 | `failure(failure)`, `canceled(cancel?)` | an output holding a failure, or a cancel (a new `OperationCanceledIssue` when left out)              |
-| `fromError(e)`                          | a cancel → kept as caught; a failure → kept; any other issue or value → `FailureInstance` as `cause` |
+| `fromError(e)`                          | a cancel → kept; a failure → kept; another issue → `FailureInstance`; else `RuntimeFailure`          |
 | `orThrowFailure(output)`                | throws the cancel, as caught, or the failure; otherwise returns the output                           |
 | `resultOrThrowFailure(output)`          | throws the cancel, as caught, or the failure; otherwise returns the result, typed `T`                |
 | `voidOrThrowFailure(output)`            | throws the failure; otherwise, a cancel included, returns nothing                                    |

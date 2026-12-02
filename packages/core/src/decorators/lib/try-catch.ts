@@ -1,10 +1,10 @@
 import {
-  FailureInstance,
   isFailure,
   isIssue,
   Issue,
   IssueTransformer,
   markReported,
+  RuntimeFailure,
   TypeFailure,
 } from '../../exceptions'
 import { scopeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
@@ -164,7 +164,7 @@ const transformed = (caught: unknown, transformers: readonly IssueTransformer[])
 const issueOf = ({ caught, method, sender, transform }: IssueOfArgs): Issue => {
   if (isIssue(caught)) return caught
 
-  return transformed(caught, transform) ?? new FailureInstance({
+  return transformed(caught, transform) ?? new RuntimeFailure({
     cause: caught,
     message: messageOf(caught),
     method,
@@ -318,7 +318,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * - anything else goes through `transform`, then the scope's transformers (`TsFoundation.setTransformers`), in order,
  *   and the first issue returned wins (`Http.issueOf` gives an HTTP client's 503 as
  *   `UpstreamUnavailableFailure`); a transformer that throws counts as returning `undefined`;
- * - an error no transformer recognises becomes a `FailureInstance` with its message, the class and method names as
+ * - an error no transformer recognises becomes a `RuntimeFailure` with its message, the class and method names as
  *   `sender` and `method` and the caught value as `cause`.
  *
  * `logging` reports the issue to the scope's logger (the console unless set, nothing for `null`; a throwing logger is

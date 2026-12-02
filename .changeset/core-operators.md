@@ -27,7 +27,7 @@ Rebuild the operators as the `@ts-foundation/core/operators` subpath, also re-ex
     `arrayNotEmptyOrThrowCanceled`, `falseOrThrowCanceled` and `trueOrThrowCanceled` are removed;
   - `asPartial` stays.
 - `Resolve.toIssue` keeps every issue as is, failures included, and returns `Issue`; it used to turn a
-  failure into a `RejectIssue` with code `1.0`. Anything else becomes a `FailureInstance`, as in `TryCatch`,
+  failure into a `RejectIssue` with code `1.0`. Anything else becomes a `RuntimeFailure`, as in `TryCatch`,
   instead of a `RejectIssue`.
 - `Output`:
   - `Output.from` accepts a result of any type;

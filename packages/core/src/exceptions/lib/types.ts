@@ -10,12 +10,12 @@ export type TIssue = {
   /**
    * The issue's code, `scope.code` or `scope.code.sub`; the class's own when left out of the constructor.
    */
-  code: string
+  code: IssueReasonCode
 
   /**
    * The HTTP status a handler answers with; the class's own when left out of the constructor.
    */
-  http_status: number | undefined
+  http_status: number
 
   /**
    * The issue's message; the class's default when left out of the constructor.
@@ -42,7 +42,7 @@ export type IssueDefaults = Pick<
 /**
  * @description Constructor args of an issue; `cause` is the error it wraps, kept with its stack.
  */
-export type IssueInstanceConstructorArgs = Combine<
+export type IssueConstructorArgs = Combine<
   & Partial<
     Pick<
       TIssue,

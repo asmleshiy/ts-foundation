@@ -5,6 +5,7 @@ import {
   isIssue,
   Issue,
   OperationCanceledIssue,
+  RuntimeFailure,
 } from '../../exceptions'
 
 import { isCanceled, messageOf } from './caught'
@@ -143,9 +144,9 @@ export class Output<T> {
 
   /**
    * @description An output for anything caught: a canceled operation is kept as the output's cancel, a failure as
-   * its failure, any other issue or value becomes a `FailureInstance` that keeps it as `cause`; it fits any
-   * `Output<T>`, so `.catch(Output.fromError)` closes an `Out<T>` chain. `Resolve.toIssue` differs: it keeps a cancel
-   * and any issue as they are.
+   * its failure, any other issue a `FailureInstance` under its code and status, any other value a `RuntimeFailure`,
+   * each keeping it as `cause`; it fits any `Output<T>`, so `.catch(Output.fromError)` closes an `Out<T>` chain.
+   * `Resolve.toIssue` differs: it keeps a cancel and any issue as they are.
    */
   static fromError = (e: unknown): Output<never> => {
     if (isCanceled(e)) return Output.canceled(e as Issue)
@@ -161,7 +162,7 @@ export class Output<T> {
       }))
     }
 
-    return Output.failure(new FailureInstance({
+    return Output.failure(new RuntimeFailure({
       message: messageOf(e),
       cause: e,
     }))

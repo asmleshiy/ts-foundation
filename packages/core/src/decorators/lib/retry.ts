@@ -82,7 +82,7 @@ const buildRetry = (args?: Checkbox<RetryArgs> & ErrorFilter): Wrap => {
  * all but them; `if` the errors the predicate accepts. At most one filter is set. A cancel
  * (`OperationCanceledIssue`) is never retried. Stacked above `Method.TryCatch`, the filter sees the issue `TryCatch`
  * throws: the precise failure its transformers give (`UpstreamUnavailableFailure` for an HTTP client's 503 with
- * `Http.issueOf`), else a `FailureInstance` whose `cause` is the original error.
+ * `Http.issueOf`), else a `RuntimeFailure` whose `cause` is the original error.
  *
  * @example
  *

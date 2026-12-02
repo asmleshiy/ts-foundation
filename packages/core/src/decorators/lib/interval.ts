@@ -1,7 +1,7 @@
 import {
-  FailureInstance,
   isIssue,
   OperationCanceledIssue,
+  RuntimeFailure,
   TypeFailure,
 } from '../../exceptions'
 import { registerDisposer } from '../../lifecycle/lib/registry'
@@ -193,7 +193,7 @@ export const schedule = ({
         picked: undefined,
         issue: isIssue(caught)
           ? caught
-          : new FailureInstance({
+          : new RuntimeFailure({
             cause: caught,
             message: messageOf(caught),
             method: method.name,
