@@ -2,9 +2,14 @@
 
 TypeScript building blocks published as small, tree-shakeable packages.
 
-| Package                                | Description                                                               |
-|----------------------------------------|---------------------------------------------------------------------------|
-| [`@ts-foundation/core`](packages/core) | Utility types and helpers, one subpath export per feature (being rebuilt) |
+| Package                                      | Description                                                                                            |
+|----------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| [`@ts-foundation/core`](packages/core)       | Utility types, helpers, typed exceptions and operators, one subpath export per feature (being rebuilt) |
+| [`@ts-foundation/schema`](packages/schema)   | Class fields that validate, convert and document themselves, on zod 4                                  |
+| [`@ts-foundation/config`](packages/config)   | Typed configuration from the environment on schema classes: checked at once, listed for docs           |
+| [`@ts-foundation/openapi`](packages/openapi) | OpenAPI 3.1 documents and a Scalar API reference from schema classes                                   |
+| [`@ts-foundation/redis`](packages/redis)     | Redis adapters for the core stores: cache, lock, rate, queue and bus, cluster-safe                     |
+| [`@ts-foundation/otel`](packages/otel)       | OpenTelemetry for the core decorators: spans, span events and metrics                                  |
 
 Every subpath ships ESM and CommonJS builds with matching type declarations.
 
