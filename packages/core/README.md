@@ -327,9 +327,9 @@ Each class answers with the status right for the caller, so a handler answers `i
 | `NotFoundFailure`                                      | `2.4`               | 404      | what the caller asked for does not exist             |
 | `ConflictFailure`                                      | `2.5`               | 409      | it conflicts with the current state                  |
 | `RuntimeFailure`, `TypeFailure`                        | `2.7`, `2.7.1`      | 500      | a failure of the code, a value of the wrong type     |
-| `UnauthorizedFailure`, `ForbiddenFailure`              | `3.401`, `3.403`    | 401, 403 | not authenticated, not allowed                       |
-| `UpstreamFailure`                                      | `3.502`             | 502      | a service this one calls answered with an error      |
-| `UpstreamUnavailableFailure`, `UpstreamTimeoutFailure` | `3.503`, `3.504`    | 503, 504 | it is unavailable or rate limits, it timed out       |
+| `UnauthorizedFailure`, `ForbiddenFailure`              | `3.1`, `3.2`        | 401, 403 | not authenticated, not allowed                       |
+| `UpstreamFailure`                                      | `3.3`               | 502      | a service this one calls answered with an error      |
+| `UpstreamUnavailableFailure`, `UpstreamTimeoutFailure` | `3.3.1`, `3.3.2`    | 503, 504 | it is unavailable or rate limits, it timed out       |
 | `ConnectionFailure`                                    | `4.1`               | 503      | a connection failed, with no response                |
 | `DatabaseFailure`, `StoreFailure`                      | `4.2`, `4.3`        | 500      | a database error, a shared-mode store failing        |
 
@@ -373,8 +373,9 @@ if (isFailure(e)) logger.error(e.message, { code: e.code, sender: e.sender, meth
 
 ### Codes
 
-`IssueCode` holds the library's codes as `scope.code[.sub]`; an HTTP code carries its status
-(`Unauthorized` → `3.401`). A code the library stops using is retired, never given to another meaning, so a
+`IssueCode` holds the library's codes as `scope.code[.sub]`: `code` counts within the scope and `sub` names a
+subclass, so a prefix matches a family (`3.3` and `3.3.1`, any upstream failure). A code says what went wrong,
+`http_status` how to answer. A code the library stops using is retired, never given to another meaning, so a
 client's switch keeps working. `IssueScope` names the scopes, `HttpStatus` the HTTP statuses, and
 `typeofIssueCode(value)` tells whether a string is a library code. `issueReasonDecode('2.7.1')` gives
 `[2, 7, 1]`.

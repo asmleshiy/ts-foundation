@@ -100,9 +100,10 @@ type LibraryIssueCode =
   | `${ IssueScope }.${ number }.${ number }`
 
 /**
- * @description The library's issue codes, `scope.code[.sub]`, the stable identifier a client switches on; an HTTP code
- * carries its status (`Unauthorized` → `'3.401'`). A code the library stops using is retired, never given to another
- * meaning.
+ * @description The library's issue codes, `scope.code[.sub]`, the stable identifier a client switches on: `code` counts
+ * within the scope and `sub` names a subclass, so a prefix matches a family (`'3.3'` and `'3.3.1'`, any upstream
+ * failure). A code says what went wrong, `http_status` how to answer. A code the library stops using is retired,
+ * never given to another meaning.
  *
  * @example
  *
@@ -111,7 +112,7 @@ type LibraryIssueCode =
  *
  * IssueCode.NotFound // '2.4'
  *
- * const code: IssueCode = '3.401'
+ * const code: IssueCode = '3.1'
  *
  * ```
  */
@@ -132,11 +133,11 @@ export const IssueCode = {
   Runtime: '2.7',
   Type: '2.7.1',
   // Http
-  Unauthorized: '3.401',
-  Forbidden: '3.403',
-  Upstream: '3.502',
-  UpstreamUnavailable: '3.503',
-  UpstreamTimeout: '3.504',
+  Unauthorized: '3.1',
+  Forbidden: '3.2',
+  Upstream: '3.3',
+  UpstreamUnavailable: '3.3.1',
+  UpstreamTimeout: '3.3.2',
   // Sdk
   Connection: '4.1',
   Database: '4.2',

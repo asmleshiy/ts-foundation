@@ -15,7 +15,7 @@ const CODE_FORMAT = /^\d+\.\d+(?:\.\d+)?$/
  * ```ts
  * import { issueReasonDecode } from '@ts-foundation/core'
  *
- * issueReasonDecode('3.401.11') // [3, 401, 11]
+ * issueReasonDecode('3.3.1') // [3, 3, 1]
  *
  * ```
  */

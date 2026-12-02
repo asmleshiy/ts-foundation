@@ -8,7 +8,7 @@ Rebuild the exceptions as the `@ts-foundation/core/exceptions` subpath, also re-
   - `ValidationFailure` answers 400, `NotFoundFailure` 404, `ConnectionFailure` 503, `OperationAbortedIssue` 409;
     the other failures of a value keep 500;
   - `ExistsFailure` is `ConflictFailure` (409), `Http401UnauthorizedFailure` and `Http403ForbiddenFailure` are
-    `UnauthorizedFailure` and `ForbiddenFailure`, each keeping its code;
+    `UnauthorizedFailure` and `ForbiddenFailure`;
   - `UpstreamFailure` (502), `UpstreamUnavailableFailure` (503) and `UpstreamTimeoutFailure` (504) take the
     place of the `Http…Failure` classes for a service this one calls;
   - removed: `OperationFailedIssue`, `CommonFailure`, `InvalidFailure`, `EmptyStringFailure`,
@@ -17,6 +17,10 @@ Rebuild the exceptions as the `@ts-foundation/core/exceptions` subpath, also re-
     to another meaning;
   - default messages are sentences (`'Not found'`); `IssueCode` keys name the meaning (`Unauthorized`,
     `Upstream`) and no longer double as messages.
+- Scope 3 codes count as the other scopes do, the third segment naming a subclass, instead of carrying an HTTP
+  status: `UnauthorizedFailure` `3.1`, `ForbiddenFailure` `3.2`, `UpstreamFailure` `3.3`,
+  `UpstreamUnavailableFailure` `3.3.1` and `UpstreamTimeoutFailure` `3.3.2`, so `3.3` matches any upstream failure
+  by prefix; `3.401`, `3.403`, `3.502`, `3.503` and `3.504` are retired.
 - `ISSUE_METADATA` and the metadata bag are removed.
 - Renames:
   - `BaseIssue` → `Issue`, `FailureIssue` → `Failure`;
