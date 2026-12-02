@@ -550,30 +550,46 @@ const user = Output.resultOrThrowFailure(await load(1))
 
 ### Http
 
-| Function                                 | What it does                                                |
-|------------------------------------------|-------------------------------------------------------------|
-| `isSuccess(response)`                    | `200 <= status < 300`                                       |
-| `responseData(response)`                 | `response.data`                                             |
-| `responseDataOrThrowNilResult(response)` | `response.data`, or `NilResultFailure` when it is nil       |
-| `fromError(e)`                           | the failure for an HTTP client error, keeping it as `cause` |
-| `throwFailure(e)`                        | throws `fromError(e)`                                       |
+| Function                 | What it does                                                                         |
+|--------------------------|--------------------------------------------------------------------------------------|
+| `isSuccess(response)`    | `200 <= status < 300`                                                                |
+| `responseData(response)` | `response.data`                                                                      |
+| `fromError(e)`           | an issue as is; else the failure for an HTTP client error, keeping it as `cause`     |
+| `throwFailure(e)`        | throws `fromError(e)`                                                                |
+| `issueOf(e)`             | the failure for an HTTP client error, a failure as is, `undefined` for anything else |
 
 `fromError` reads `e.response` (`{ status, data }`, the shape axios and similar clients use):
 
-| Error                                   | Failure                            |
+| Error                                   | Issue                              |
 |-----------------------------------------|------------------------------------|
 | status 408, 504                         | `UpstreamTimeoutFailure` (504)     |
 | status 429, 503                         | `UpstreamUnavailableFailure` (503) |
 | any other status                        | `UpstreamFailure` (502)            |
 | no response (the request never got one) | `ConnectionFailure`                |
-| already a failure                       | returned as is                     |
+| already an issue                        | returned as is                     |
 
 The upstream's status is the upstream's fault, never the caller's: it goes in `args` with the message and the
-response data (`{ status, message, data? }`), and the failure answers with its own status.
+response data (`{ status, message, data? }`), and the failure answers with its own status. An issue thrown earlier in
+the chain, such as the cancel of `Value.canceled`, passes `throwFailure` as it is.
 
 ```ts
 const user = await client
-  .get<User>(`/users/${ id }`)
-  .then(Http.responseDataOrThrowNilResult)
+  .get<User | null>(`/users/${ id }`)
+  .then(Http.responseData)
+  .then(Value.present)
   .catch(Http.throwFailure)
+```
+
+`issueOf` is an `IssueTransformer`: it converts an HTTP client's error, one with a `response` or a `request`, and
+leaves anything else to the next transformer.
+
+```ts
+TsFoundation.setTransformers({ transformers: [Http.issueOf] }) // every TryCatch of the scope
+
+class Users {
+
+  @Method.TryCatch({ transform: [Http.issueOf] }) // one method
+  async find (id: string): Promise<User> { … }
+
+}
 ```

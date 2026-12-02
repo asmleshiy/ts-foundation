@@ -26,7 +26,6 @@ Rebuild the operators as the `@ts-foundation/core/operators` subpath, also re-ex
     `orThrowEmptyArray`, `firstOrThrowEmptyArray`, `lastOrThrowEmptyArray`, `notNilOrThrowCanceled`,
     `arrayNotEmptyOrThrowCanceled`, `falseOrThrowCanceled` and `trueOrThrowCanceled` are removed;
   - `asPartial` stays.
-- `Http.responseDataOrThrowNilResult` returns the value without `null` / `undefined` in its type.
 - `Resolve.toIssue` keeps every issue as is, failures included, and returns `Issue`; it used to turn a
   failure into a `RejectIssue` with code `1.0`. Anything else becomes a `FailureInstance`, as in `TryCatch`,
   instead of a `RejectIssue`.
@@ -45,4 +44,8 @@ Rebuild the operators as the `@ts-foundation/core/operators` subpath, also re-ex
     status `UpstreamFailure` (502), instead of the class and status of the upstream's status;
   - the upstream's status, the message and the response data go in `args` as `{ status, message, data? }`;
   - an error without a response gives `ConnectionFailure` instead of an `HttpFailure` without a status.
-- `HttpError.response` is optional.
+- `Http.fromError` returns an issue of the library as is, a cancel or a reject included, typed `Issue`, instead of
+  wrapping one that is not a failure in a `ConnectionFailure`; `throwFailure` throws it so.
+- `Http.issueOf` gives the failure of an HTTP client's error, as an `IssueTransformer`.
+- `Http.responseDataOrThrowNilResult` (`.then(Http.responseData).then(Value.present)`) and the `HttpError` type are
+  removed.

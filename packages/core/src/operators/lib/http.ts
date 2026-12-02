@@ -4,7 +4,8 @@ import {
   FailureInstanceConstructorArgs,
   HttpStatus,
   isFailure,
-  NilResultFailure,
+  isIssue,
+  Issue,
   UpstreamFailure,
   UpstreamTimeoutFailure,
   UpstreamUnavailableFailure,
@@ -49,17 +50,45 @@ const isRequestError = (e: unknown): boolean => {
 }
 
 /**
+ * @description The failure of an HTTP client error: the `Upstream…Failure` of its response's status, or
+ * `ConnectionFailure` without a response, keeping the error as `cause`.
+ */
+const failureOf = (e: unknown): Failure => {
+  const response = responseOf(e)
+
+  if (!response) {
+    return new ConnectionFailure({
+      args: { message: messageOf(e) },
+      cause: e,
+    })
+  }
+
+  const { data, status } = response
+  const Upstream = UPSTREAM_BY_STATUS.get(status) ?? UpstreamFailure
+
+  return new Upstream({
+    args: {
+      message: messageOf(e),
+      status,
+      ...isNil(data) ? {} : { data },
+    },
+    cause: e,
+  })
+}
+
+/**
  * @description Helpers for HTTP responses and HTTP client errors.
  *
  * @example
  *
  * ```ts
- * import { Http } from '@ts-foundation/core'
+ * import { Http, Value } from '@ts-foundation/core'
  *
  * const user = await client
- *   .get<User>(`/users/${ id }`)
- *   .then(Http.responseDataOrThrowNilResult)
- *   .catch(Http.throwFailure) // an Upstream*Failure, or ConnectionFailure without a response
+ *   .get<User | null>(`/users/${ id }`)
+ *   .then(Http.responseData)
+ *   .then(Value.present)
+ *   .catch(Http.throwFailure) // an Upstream*Failure, ConnectionFailure without a response, an issue as is
  *
  * ```
  */
@@ -76,55 +105,22 @@ export abstract class Http {
   static responseData = <T>({ data }: SimpleResponse<T>): T => data
 
   /**
-   * @description The response data, or `NilResultFailure` when it is `null` or `undefined`.
-   */
-  static responseDataOrThrowNilResult = <T>({ data }: SimpleResponse<T>): NonNullable<T> | never => {
-    if (isNil(data)) {
-      throw new NilResultFailure()
-    }
-
-    return data as NonNullable<T>
-  }
-
-  /**
-   * @description The failure for an HTTP client error, keeping the error as `cause`. The upstream's status is the
-   * upstream's fault, never the caller's: it goes in `args` (`status`, `message`, `data` when the response has
-   * any), and the failure answers with its own status.
+   * @description The issue for anything caught: an issue of the library as is, a failure, a cancel or a reject alike;
+   * else the failure for an HTTP client error, keeping the error as `cause`. The upstream's status is the upstream's
+   * fault, never the caller's: it goes in `args` (`status`, `message`, `data` when the response has any), and the
+   * failure answers with its own status.
    *
-   * - a failure is returned as is;
    * - 408 and 504 give `UpstreamTimeoutFailure` (504), 429 and 503 `UpstreamUnavailableFailure` (503), any other
    *   status `UpstreamFailure` (502);
    * - an error without a response (the request never got one) gives a `ConnectionFailure`.
    */
-  static fromError = (e: unknown): Failure => {
-    if (isFailure(e)) return e
-
-    const response = responseOf(e)
-
-    if (!response) {
-      return new ConnectionFailure({
-        args: { message: messageOf(e) },
-        cause: e,
-      })
-    }
-
-    const { data, status } = response
-    const Upstream = UPSTREAM_BY_STATUS.get(status) ?? UpstreamFailure
-
-    return new Upstream({
-      args: {
-        message: messageOf(e),
-        status,
-        ...isNil(data) ? {} : { data },
-      },
-      cause: e,
-    })
-  }
+  static fromError = (e: unknown): Issue => isIssue(e) ? e : failureOf(e)
 
   /**
-   * @description `Http.fromError(e)` for an HTTP client's error, one carrying a `response` with a numeric `status` or a
-   * `request` that got none, and for a failure; `undefined` for anything else. An `IssueTransformer`, so a database
-   * error that reaches it is left to the next transformer instead of becoming a `ConnectionFailure`.
+   * @description The failure `Http.fromError` gives for an HTTP client's error, one carrying a `response` with a
+   * numeric `status` or a `request` that got none; a failure as is; `undefined` for anything else. An
+   * `IssueTransformer`, so a database error that reaches it is left to the next transformer instead of becoming a
+   * `ConnectionFailure`.
    *
    * @example
    *
@@ -133,13 +129,13 @@ export abstract class Http {
    * ```
    */
   static issueOf = (e: unknown): Failure | undefined => {
-    if (!isFailure(e) && !isRequestError(e)) return undefined
+    if (isFailure(e)) return e
 
-    return Http.fromError(e)
+    return isRequestError(e) ? failureOf(e) : undefined
   }
 
   /**
-   * @description Throws `Http.fromError(e)`.
+   * @description Throws `Http.fromError(e)`: an issue of the library as is, an HTTP client error as its failure.
    */
   static throwFailure = (e: unknown): never => {
     throw Http.fromError(e)
