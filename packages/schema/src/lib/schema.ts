@@ -356,6 +356,7 @@ const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>)
  */
 const serializerOf = (spec: Spec): SchemaSerializer<unknown> => {
   const context = {
+    by_property: {},
     input: {},
     strict: false,
   }
@@ -413,6 +414,7 @@ const segmentsOf = (path: string): PropertyKey[] => [...path.matchAll(PATH_SEGME
  */
 const standardOf = <T> (spec: Spec): StandardSchema<T> => {
   const context = {
+    by_property: {},
     input: {},
     strict: false,
   }

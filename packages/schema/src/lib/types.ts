@@ -34,9 +34,18 @@ export type FieldInfo = {
 export type SchemaClass<T> = abstract new (...args: any[]) => T
 
 /**
- * @description The input object a field belongs to, as given.
+ * @description The input object a field belongs to, as given, keyed by input keys.
  */
 export type SchemaInput = Readonly<Record<string, unknown>>
+
+/**
+ * @description The input `when` and `check` read: each field of the class `This` under its property name, with the
+ * value as given, not checked yet; a key the class does not declare is left out. Any key for a field with no class
+ * (one given as `of`).
+ */
+export type FieldInput<This = unknown> = unknown extends This
+  ? SchemaInput
+  : { readonly [K in keyof This as This[K] extends (...args: never[]) => unknown ? never : K]?: unknown }
 
 /**
  * @description One problem with an input, as `ValidationFailure` lists it: `path` is the field it is about
@@ -58,7 +67,7 @@ export type SchemaResult<T> =
 /**
  * @description The options every field takes; hover one for what it does.
  */
-export type FieldOptions<T> = {
+export type FieldOptions<T, This = unknown> = {
 
   /** @description Runs on the validated value; its result is the field's value. */
   after?: (value: T) => T
@@ -72,8 +81,11 @@ export type FieldOptions<T> = {
   /** @description Runs on the value as given, before it is checked. */
   before?: (value: unknown) => unknown
 
-  /** @description An extra rule on the validated value and the whole input: `false` or a message fails the field. */
-  check?: (value: T, input: SchemaInput) => boolean | string
+  /**
+   * @description An extra rule on the validated value and the input, by property name: `false` or a message fails
+   * the field.
+   */
+  check?: (value: T, input: FieldInput<This>) => boolean | string
 
   /** @description `false` keeps a string from being converted into the field's type (`'42'` into `42`). */
   coerce?: boolean
@@ -118,12 +130,15 @@ export type FieldOptions<T> = {
    */
   secret?: boolean
 
-  /** @description Reads the field only when it returns `true`; otherwise it is skipped and left out. */
-  when?: (input: SchemaInput) => boolean
+  /**
+   * @description Reads the field only when it returns `true` for the input, by property name; otherwise it is skipped
+   * and left out.
+   */
+  when?: (input: FieldInput<This>) => boolean
 }
 
-export type StringOptions = Combine<
-  & FieldOptions<string>
+export type StringOptions<This = unknown> = Combine<
+  & FieldOptions<string, This>
   & {
 
     /** @description Converts the value to lower or upper case after trimming. */
@@ -143,8 +158,8 @@ export type StringOptions = Combine<
   }
 >
 
-export type NumberOptions = Combine<
-  & FieldOptions<number>
+export type NumberOptions<This = unknown> = Combine<
+  & FieldOptions<number, This>
   & {
 
     /** @description The largest value allowed. */
@@ -158,8 +173,8 @@ export type NumberOptions = Combine<
   }
 >
 
-export type FloatOptions = Combine<
-  & NumberOptions
+export type FloatOptions<This = unknown> = Combine<
+  & NumberOptions<This>
   & {
 
     /** @description Rounds the validated value to this many decimal places. */
@@ -167,8 +182,8 @@ export type FloatOptions = Combine<
   }
 >
 
-export type DateOptions = Combine<
-  & FieldOptions<Date>
+export type DateOptions<This = unknown> = Combine<
+  & FieldOptions<Date, This>
   & {
 
     /** @description The latest date allowed. */
@@ -181,26 +196,27 @@ export type DateOptions = Combine<
 
 /**
  * @description A field decorator in both forms: legacy `(prototype, key)` and standard `(undefined, context)`, the
- * standard one accepting only fields of type `T`, `null` or `undefined`. `'~type'` only carries `T` for the fields
- * that take this one as `of`.
+ * standard one accepting only fields of type `T`, `null` or `undefined`. `This` is the class of the field decorated,
+ * inferred in both forms, which types the input of `when` and `check`; `This & object` keeps the standard form from
+ * inferring `undefined` from the legacy one. `'~type'` only carries `T` for the fields that take this one as `of`.
  */
-export interface FieldDecorator<T> {
-  (target: object, key: string | symbol): void
-  <This, V extends T | null | undefined>(value: undefined, context: ClassFieldDecoratorContext<This, V>): void
+export interface FieldDecorator<T, This = unknown> {
+  (target: This & object, key: string | symbol): void
+  <V extends T | null | undefined>(value: undefined, context: ClassFieldDecoratorContext<This, V>): void
   readonly '~type'?: T
 }
 
 /**
  * @description What a field holding others takes as `of`: a field (`Field.Int()`) or a class.
  */
-export type FieldSource = FieldDecorator<any> | SchemaClass<object>
+export type FieldSource = FieldDecorator<any, any> | SchemaClass<object>
 
 /**
  * @description The type of the values a `FieldSource` gives.
  */
 export type FieldValue<O> = O extends SchemaClass<infer T>
   ? T
-  : O extends FieldDecorator<infer T>
+  : O extends FieldDecorator<infer T, any>
     ? T
     : never
 
@@ -252,8 +268,8 @@ export type EnumSource = Readonly<Record<string, number | string>> | readonly (n
 
 export type EnumValue<E> = E extends readonly (infer V)[] ? V : E[keyof E]
 
-export type EnumOptions<E extends EnumSource> = Combine<
-  & FieldOptions<EnumValue<E>>
+export type EnumOptions<E extends EnumSource, This = unknown> = Combine<
+  & FieldOptions<EnumValue<E>, This>
   & {
 
     /** @description The values allowed: an enum object's values, or a list. */
@@ -261,8 +277,8 @@ export type EnumOptions<E extends EnumSource> = Combine<
   }
 >
 
-export type ObjectOptions<T> = Combine<
-  & FieldOptions<T>
+export type ObjectOptions<T, This = unknown> = Combine<
+  & FieldOptions<T, This>
   & {
 
     /** @description The class the value is checked as, nested. */
@@ -270,8 +286,8 @@ export type ObjectOptions<T> = Combine<
   }
 >
 
-export type ArrayOptions<O extends FieldSource> = Combine<
-  & FieldOptions<FieldValue<O>[]>
+export type ArrayOptions<O extends FieldSource, This = unknown> = Combine<
+  & FieldOptions<FieldValue<O>[], This>
   & {
 
     /** @description The most items allowed. */
@@ -288,12 +304,12 @@ export type ArrayOptions<O extends FieldSource> = Combine<
   }
 >
 
-export type RecordOptions<O extends FieldSource, K extends string> = Combine<
-  & FieldOptions<Record<K, FieldValue<O>>>
+export type RecordOptions<O extends FieldSource, K extends string, This = unknown> = Combine<
+  & FieldOptions<Record<K, FieldValue<O>>, This>
   & {
 
     /** @description A field every key is checked by (`Field.Uuid()`). */
-    key?: FieldDecorator<K>
+    key?: FieldDecorator<K, any>
 
     /** @description The most keys allowed. */
     max?: number
@@ -306,8 +322,8 @@ export type RecordOptions<O extends FieldSource, K extends string> = Combine<
   }
 >
 
-export type JsonOptions<O extends FieldSource> = Combine<
-  & FieldOptions<FieldValue<O>>
+export type JsonOptions<O extends FieldSource, This = unknown> = Combine<
+  & FieldOptions<FieldValue<O>, This>
   & {
 
     /** @description What the parsed JSON is checked as: a field or a class. */
@@ -318,8 +334,8 @@ export type JsonOptions<O extends FieldSource> = Combine<
 /**
  * @description `Field.Schema` options: `json_schema` documents the field when its library exports no JSON Schema.
  */
-export type SchemaFieldOptions<S extends StandardSchema> = Combine<
-  & FieldOptions<StandardOutput<S>>
+export type SchemaFieldOptions<S extends StandardSchema, This = unknown> = Combine<
+  & FieldOptions<StandardOutput<S>, This>
   & {
 
     /** @description Documents the field when its library exports no JSON Schema. */

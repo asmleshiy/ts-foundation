@@ -4,6 +4,7 @@ import { fieldsOf, SPEC } from './registry'
 import {
   Checked,
   checkField,
+  Context,
   documentElement,
   EncodeContext,
   encodeElement,
@@ -22,12 +23,32 @@ import {
 import {
   JsonSchema,
   SchemaClass,
+  SchemaInput,
   SchemaIssue,
   StandardSchema,
 } from './types'
 
 const keyPathOf = (parent: string, key: PropertyKey): string =>
   typeof key === 'number' ? indexPathOf(parent, key) : pathOf(parent, String(key))
+
+/**
+ * @description `value` keyed by the property names of `fields`: each field's value as given, read under its input key;
+ * a key no field reads is left out.
+ */
+const byProperty = (fields: ReadonlyMap<string, Spec>, value: SchemaInput): SchemaInput => {
+  const input: Record<string, unknown> = {}
+
+  fields.forEach(({ options }, key) => {
+    const name = inputKeyOf({
+      key,
+      options,
+    })
+
+    if (Object.hasOwn(value, name)) input[key] = value[name]
+  })
+
+  return Object.freeze(input)
+}
 
 /**
  * @description An instance of `of` made from its prototype, without its constructor, holding the checked fields of
@@ -39,7 +60,13 @@ export const checkClass = (of: SchemaClass<unknown>, value: unknown, parent: str
   const fields = fieldsOf(of)
   const instance: Record<string, unknown> = Object.create(of.prototype as object)
   const issues: SchemaIssue[] = []
-  const context = {
+  let named: SchemaInput | undefined
+  const context: Context = {
+    get by_property (): SchemaInput {
+      named ??= byProperty(fields, value)
+
+      return named
+    },
     input: value,
     strict,
   }

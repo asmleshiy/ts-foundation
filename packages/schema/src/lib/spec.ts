@@ -16,10 +16,12 @@ export type Checked =
   | { value: unknown }
 
 /**
- * @description Where a value is checked: `input` is the object its field belongs to, `strict` whether classes reject
+ * @description Where a value is checked: `input` is the object its field belongs to, as given; `by_property` the same
+ * object keyed by property names, which `when` and `check` read, built on first read; `strict` whether classes reject
  * keys they do not declare.
  */
 export type Context = {
+  readonly by_property: SchemaInput
   input: SchemaInput
   strict: boolean
 }
@@ -163,7 +165,7 @@ const checkValue = (spec: Spec, given: unknown, path: string, context: Context):
   if ('issues' in checked) return checked
 
   try {
-    const verdict = check?.(checked.value, context.input) ?? true
+    const verdict = check?.(checked.value, context.by_property) ?? true
 
     if (verdict !== true) return issue('custom', typeof verdict === 'string' ? verdict : 'Invalid value', path)
 
@@ -254,10 +256,11 @@ export const checkElement = (spec: Spec, given: unknown, path: string, context: 
  */
 export const checkField = (spec: Spec, key: string, context: Context, parent: string): Checked | typeof SKIPPED => {
   const { default: missing, optional, when } = spec.options
-  const { input } = context
   const path = pathOf(parent, key)
 
-  if (when && !when(input)) return SKIPPED
+  if (when && !when(context.by_property)) return SKIPPED
+
+  const { input } = context
 
   const given = input[inputKeyOf({
     key,

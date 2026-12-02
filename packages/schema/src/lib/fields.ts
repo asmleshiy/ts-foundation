@@ -46,22 +46,29 @@ import {
   StringOptions,
 } from './types'
 
+/**
+ * @description `This`, the class of the field decorated, is inferred; it types the input of `when` and `check`.
+ */
 type FieldFactories = {
-  Allow: (args?: FieldOptions<unknown>) => FieldDecorator<unknown>
-  Array: <O extends FieldSource> (args: ArrayOptions<O>) => FieldDecorator<FieldValue<O>[]>
-  Boolean: (args?: FieldOptions<boolean>) => FieldDecorator<boolean>
-  Date: (args?: DateOptions) => FieldDecorator<Date>
-  Email: (args?: StringOptions) => FieldDecorator<string>
-  Enum: <const E extends EnumSource> (args: EnumOptions<E>) => FieldDecorator<EnumValue<E>>
-  Float: (args?: FloatOptions) => FieldDecorator<number>
-  Int: (args?: NumberOptions) => FieldDecorator<number>
-  Json: <O extends FieldSource> (args: JsonOptions<O>) => FieldDecorator<FieldValue<O>>
-  Object: <T> (args: ObjectOptions<T>) => FieldDecorator<T>
-  Record: <O extends FieldSource, K extends string = string> (args: RecordOptions<O, K>) => FieldDecorator<Record<K, FieldValue<O>>>
-  Schema: <S extends StandardSchema> (args: SchemaFieldOptions<S>) => FieldDecorator<StandardOutput<S>>
-  String: (args?: StringOptions) => FieldDecorator<string>
-  Url: (args?: StringOptions) => FieldDecorator<string>
-  Uuid: (args?: StringOptions) => FieldDecorator<string>
+  Allow: <This = unknown> (args?: FieldOptions<unknown, This>) => FieldDecorator<unknown, This>
+  Array: <O extends FieldSource, This = unknown> (args: ArrayOptions<O, This>) => FieldDecorator<FieldValue<O>[], This>
+  Boolean: <This = unknown> (args?: FieldOptions<boolean, This>) => FieldDecorator<boolean, This>
+  Date: <This = unknown> (args?: DateOptions<This>) => FieldDecorator<Date, This>
+  Email: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
+  Enum: <const E extends EnumSource, This = unknown> (args: EnumOptions<E, This>) => FieldDecorator<EnumValue<E>, This>
+  Float: <This = unknown> (args?: FloatOptions<This>) => FieldDecorator<number, This>
+  Int: <This = unknown> (args?: NumberOptions<This>) => FieldDecorator<number, This>
+  Json: <O extends FieldSource, This = unknown> (args: JsonOptions<O, This>) => FieldDecorator<FieldValue<O>, This>
+  Object: <T, This = unknown> (args: ObjectOptions<T, This>) => FieldDecorator<T, This>
+  Record: <O extends FieldSource, K extends string = string, This = unknown> (
+    args: RecordOptions<O, K, This>,
+  ) => FieldDecorator<Record<K, FieldValue<O>>, This>
+  Schema: <S extends StandardSchema, This = unknown> (
+    args: SchemaFieldOptions<S, This>,
+  ) => FieldDecorator<StandardOutput<S>, This>
+  String: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
+  Url: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
+  Uuid: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
 }
 
 const NUMERIC = /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*$/
