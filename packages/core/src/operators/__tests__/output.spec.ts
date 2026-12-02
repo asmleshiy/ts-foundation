@@ -8,6 +8,7 @@ import {
 
 import { Output } from '..'
 import {
+  ConflictFailure,
   FailureInstance,
   IssueCode,
   NotFoundFailure,
@@ -27,16 +28,16 @@ describe(Output.name, () => {
 
   describe('constructors', () => {
 
-    it('should hold neither result nor failure when built without args', () => {
-      expect(new Output()).toEqual({ result: undefined, failure: undefined })
-    })
-
     it('should hold any result', () => {
       expect(Output.from(result).result).toBe(result)
     })
 
     it('should build an empty output', () => {
-      expect(Output.empty()).toEqual({ result: undefined, failure: undefined })
+      expect(Output.empty()).toEqual({
+        cancel: undefined,
+        failure: undefined,
+        result: undefined,
+      })
     })
 
     it('should hold a failure', () => {
@@ -47,17 +48,39 @@ describe(Output.name, () => {
       expect(Output.failure(failure).failure).toBe(failure)
     })
 
-  })
-
-  describe('getters', () => {
-
-    it('should read the result and the failure', () => {
+    it('should hold a result and a failure together', () => {
       // Given:
-      const failure = new NotFoundFailure()
+      const failure = new ConflictFailure()
+
+      // When:
+      const sut = new Output({
+        failure,
+        result,
+      })
 
       // Then:
+      expect(sut.result).toBe(result)
+      expect(sut.failure).toBe(failure)
+    })
+
+    it('should hold the cancel given', () => {
+      // Given:
+      const cancel = new OperationCanceledIssue({ message })
+
+      // Then:
+      expect(Output.canceled(cancel).cancel).toBe(cancel)
+    })
+
+    it('should hold a new OperationCanceledIssue without a cancel given', () => {
+      expect(Output.canceled().cancel).toBeInstanceOf(OperationCanceledIssue)
+    })
+
+  })
+
+  describe('getResult', () => {
+
+    it('should read the result', () => {
       expect(Output.getResult(Output.from(result))).toBe(result)
-      expect(Output.getFailure(Output.failure(failure))).toBe(failure)
     })
 
   })
@@ -80,7 +103,7 @@ describe(Output.name, () => {
 
   describe('when the output has no failure', () => {
 
-    it('should return the output, the result, nothing and an empty output', () => {
+    it('should return the output, the result and nothing', () => {
       // Given:
       const sut = Output.from(result)
 
@@ -88,7 +111,6 @@ describe(Output.name, () => {
       expect(Output.orThrowFailure(sut)).toBe(sut)
       expect(Output.resultOrThrowFailure(sut)).toBe(result)
       expect(Output.voidOrThrowFailure(sut)).toBeUndefined()
-      expect(Output.emptyOrThrowFailure(sut)).toEqual(Output.empty())
     })
 
     it('should return a falsy result', () => {
@@ -103,7 +125,6 @@ describe(Output.name, () => {
       ['orThrowFailure', Output.orThrowFailure],
       ['resultOrThrowFailure', Output.resultOrThrowFailure],
       ['voidOrThrowFailure', Output.voidOrThrowFailure],
-      ['emptyOrThrowFailure', Output.emptyOrThrowFailure],
     ])('should make %s throw the same failure', (_, sut) => {
       // Given:
       const failure = new NotFoundFailure()
@@ -112,12 +133,65 @@ describe(Output.name, () => {
       expect(() => sut(Output.failure(failure))).toThrow(failure)
     })
 
+    it.each([
+      ['orThrowFailure', Output.orThrowFailure],
+      ['resultOrThrowFailure', Output.resultOrThrowFailure],
+      ['voidOrThrowFailure', Output.voidOrThrowFailure],
+    ])('should make %s throw the failure of an output holding a result too', (_, sut) => {
+      // Given:
+      const failure = new ConflictFailure()
+
+      // Then:
+      expect(() => sut(new Output({
+        failure,
+        result,
+      }))).toThrow(failure)
+    })
+
+  })
+
+  describe('when the output has a cancel', () => {
+
+    it.each([
+      ['orThrowFailure', Output.orThrowFailure],
+      ['resultOrThrowFailure', Output.resultOrThrowFailure],
+    ])('should make %s throw the same cancel', (_, sut) => {
+      // Given:
+      const cancel = new OperationCanceledIssue({ message })
+
+      // Then:
+      expect(() => sut(Output.canceled(cancel))).toThrow(cancel)
+    })
+
+    it('should make voidOrThrowFailure return', () => {
+      expect(Output.voidOrThrowFailure(Output.canceled())).toBeUndefined()
+    })
+
   })
 
   describe('fromError', () => {
 
-    it('should return an empty output for a canceled operation', () => {
-      expect(Output.fromError(new OperationCanceledIssue())).toEqual(Output.empty())
+    it('should keep a canceled operation as the cancel', () => {
+      // Given:
+      const cancel = new OperationCanceledIssue({ message })
+
+      // When:
+      const sut = Output.fromError(cancel)
+
+      // Then:
+      expect(sut.cancel).toBe(cancel)
+      expect(sut.failure).toBeUndefined()
+    })
+
+    it('should keep a canceled operation from another package copy, recognized by its code', () => {
+      // Given: an issue branded by another copy of the package
+      const cancel = Object.assign(
+        Object.create({ [Symbol.for('@ts-foundation/core/issue')]: true }),
+        { code: IssueCode.OperationCanceled },
+      )
+
+      // Then:
+      expect(Output.fromError(cancel).cancel).toBe(cancel)
     })
 
     it('should keep a failure as the failure', () => {
@@ -169,21 +243,6 @@ describe(Output.name, () => {
       // Then:
       expect(sut?.message).toBe(expected)
       expect(sut?.cause).toBe(value)
-    })
-
-  })
-
-  describe('fromErrorAsync', () => {
-
-    it('should resolve to the same conversion as fromError', async () => {
-      // Given:
-      const failure = new NotFoundFailure()
-
-      // When:
-      const sut = await Output.fromErrorAsync(failure)
-
-      // Then:
-      expect(sut.failure).toBe(failure)
     })
 
   })

@@ -222,11 +222,14 @@ describe('Method.Return', () => {
 
   describe('edge cases', () => {
 
-    describe('when an Output carries a failure', () => {
+    describe('when an Output carries a failure or a cancel', () => {
 
-      it('should return it as it is without checking its result', async () => {
+      it.each([
+        ['a failure', () => Output.failure(new FailureInstance({ message: faker.lorem.sentence() }))],
+        ['a cancel', () => Output.canceled()],
+      ])('should return one carrying %s as it is without checking its result', async (_, outputOf) => {
         // Given:
-        const output = Output.failure(new FailureInstance({ message: faker.lorem.sentence() }))
+        const output = outputOf()
 
         body.mockResolvedValue(output)
 
