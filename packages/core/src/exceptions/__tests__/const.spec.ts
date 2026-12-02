@@ -13,7 +13,7 @@ import {
 const RETIRED_CODES = [
   '1.1',
   '2.0',
-  '2.1',
+  '2.1.1',
   '2.6.1',
   '2.6.2',
   '2.6.3',
@@ -49,7 +49,7 @@ describe('IssueCode', () => {
     ['OperationAborted', `${ IssueScope.Reject }.3`],
     ['OperationThrottled', `${ IssueScope.Reject }.4`],
     ['OperationTimedOut', `${ IssueScope.Reject }.5`],
-    ['Validation', `${ IssueScope.Common }.1.1`],
+    ['Validation', `${ IssueScope.Common }.1`],
     ['NilResult', `${ IssueScope.Common }.2`],
     ['Condition', `${ IssueScope.Common }.3`],
     ['NotFound', `${ IssueScope.Common }.4`],
@@ -62,9 +62,9 @@ describe('IssueCode', () => {
     ['Upstream', `${ IssueScope.Http }.3`],
     ['UpstreamUnavailable', `${ IssueScope.Http }.3.1`],
     ['UpstreamTimeout', `${ IssueScope.Http }.3.2`],
-    ['Connection', `${ IssueScope.Sdk }.1`],
-    ['Database', `${ IssueScope.Sdk }.2`],
-    ['Store', `${ IssueScope.Sdk }.3`],
+    ['Connection', `${ IssueScope.Infrastructure }.1`],
+    ['Database', `${ IssueScope.Infrastructure }.2`],
+    ['Store', `${ IssueScope.Infrastructure }.3`],
   ])('should keep %s counted within its scope', (key, expected) => {
     expect(IssueCode[key]).toBe(expected)
   })

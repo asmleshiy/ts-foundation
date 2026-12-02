@@ -8,11 +8,11 @@ import {
 
 import { Resolve } from '..'
 import {
-  FailureInstance,
   IssueCode,
   NotFoundFailure,
   OperationAbortedIssue,
   OperationCanceledIssue,
+  RuntimeFailure,
 } from '../../exceptions'
 
 describe(Resolve.name, () => {
@@ -47,7 +47,7 @@ describe(Resolve.name, () => {
 
     describe('when given a native error', () => {
 
-      it('should wrap it into a FailureInstance that keeps it as cause', () => {
+      it('should wrap it into a RuntimeFailure that keeps it as cause', () => {
         // Given:
         const error = new Error(message)
 
@@ -55,7 +55,7 @@ describe(Resolve.name, () => {
         const sut = Resolve.toIssue(error)
 
         // Then:
-        expect(sut).toBeInstanceOf(FailureInstance)
+        expect(sut).toBeInstanceOf(RuntimeFailure)
         expect(sut.message).toBe(message)
         expect(sut.cause).toBe(error)
       })
@@ -75,7 +75,7 @@ describe(Resolve.name, () => {
         const sut = Resolve.toIssue(value)
 
         // Then:
-        expect(sut).toBeInstanceOf(FailureInstance)
+        expect(sut).toBeInstanceOf(RuntimeFailure)
         expect(sut.message).toBe(expected)
         expect(sut.cause).toBe(value)
       })
@@ -87,7 +87,7 @@ describe(Resolve.name, () => {
   describe('throwIssue', () => {
 
     it('should throw the converted issue', () => {
-      expect(() => Resolve.throwIssue(new Error(message))).toThrow(FailureInstance)
+      expect(() => Resolve.throwIssue(new Error(message))).toThrow(RuntimeFailure)
     })
 
   })
@@ -117,8 +117,8 @@ describe(Resolve.name, () => {
       expect(() => Resolve.canceledOrThrow(failure)).toThrow(failure)
     })
 
-    it('should throw a native error as a FailureInstance', () => {
-      expect(() => Resolve.canceledOrThrow(new Error(message))).toThrow(FailureInstance)
+    it('should throw a native error as a RuntimeFailure', () => {
+      expect(() => Resolve.canceledOrThrow(new Error(message))).toThrow(RuntimeFailure)
     })
 
   })

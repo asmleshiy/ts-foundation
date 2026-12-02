@@ -16,23 +16,26 @@ import {
   isIssue,
   Issue,
   issueArgs,
-  IssueInstance,
+  IssueDefaults,
   NeverError,
+  RejectIssue,
 } from '..'
 import { Checkbox } from '../../types'
 
 const AppIssueCode = defineIssueCodes({ PaymentDeclined: '10.1' })
+
+const PAYMENT_DECLINED: IssueDefaults = {
+  code: AppIssueCode.PaymentDeclined,
+  http_status: HttpStatus.PaymentRequired,
+  message: 'Payment declined',
+}
 
 class PaymentDeclinedFailure extends FailureInstance {
 
   readonly name: string = 'PaymentDeclinedFailure'
 
   constructor (args?: Checkbox<FailureInstanceConstructorArgs>) {
-    super(issueArgs({
-      code: AppIssueCode.PaymentDeclined,
-      http_status: HttpStatus.PaymentRequired,
-      message: 'Payment declined',
-    }, args))
+    super(issueArgs(PAYMENT_DECLINED, args))
   }
 
 }
@@ -67,42 +70,26 @@ describe('base classes', () => {
 
   describe('happy path', () => {
 
-    describe('when created without args', () => {
+    describe('when a RejectIssue is created without args', () => {
 
-      it('should default IssueInstance to the Reject code and no status', () => {
+      it('should default to the Reject code, status 500 and its message', () => {
         // When:
-        const sut = new IssueInstance()
+        const sut = new RejectIssue()
 
         // Then:
         expect(sut).toMatchObject({
-          name: 'IssueInstance',
-          message: 'Operation rejected',
-          code: '1.0',
-          http_status: undefined,
-        })
-      })
-
-      it('should default FailureInstance to the Reject code and status 500', () => {
-        // When:
-        const sut = new FailureInstance()
-
-        // Then:
-        expect(sut).toMatchObject({
-          name: 'FailureInstance',
+          name: 'RejectIssue',
           message: 'Operation rejected',
           code: '1.0',
           http_status: 500,
-          sender: undefined,
-          method: undefined,
-          args: undefined,
         })
       })
 
     })
 
-    describe('when created with args', () => {
+    describe('when a FailureInstance is created', () => {
 
-      it('should override the defaults with them', () => {
+      it('should keep the code, status and message given, with the other fields', () => {
         // When:
         const sut = new FailureInstance({
           message,
@@ -125,9 +112,21 @@ describe('base classes', () => {
         })
       })
 
+      it('should leave the fields not given undefined', () => {
+        // When:
+        const sut = new FailureInstance({ ...PAYMENT_DECLINED })
+
+        // Then:
+        expect(sut).toMatchObject({
+          sender: undefined,
+          method: undefined,
+          args: undefined,
+        })
+      })
+
       it('should ignore fields it does not know', () => {
         // Given: an args object with an extra field
-        const input = { message, extra: true }
+        const input = { ...PAYMENT_DECLINED, extra: true }
 
         // When:
         const sut = new FailureInstance(input)
@@ -138,30 +137,24 @@ describe('base classes', () => {
 
     })
 
-    describe('when a field is passed as undefined next to another field', () => {
-
-      it.each([
-        ['message', { args: {}, message: undefined }, 'Operation rejected'],
-        ['code', { args: {}, code: undefined }, '1.0'],
-        ['http_status', { args: {}, http_status: undefined }, 500],
-      ] as const)('should keep the default %s', (field, input, expected) => {
-        expect(new FailureInstance(input)[field]).toBe(expected)
-      })
-
-    })
-
     describe('when serialized', () => {
 
       it('should keep the legacy field order of a failure', () => {
         // When:
-        const sut = new FailureInstance({ message, sender, method, args })
+        const sut = new FailureInstance({
+          ...PAYMENT_DECLINED,
+          message,
+          sender,
+          method,
+          args,
+        })
 
         // Then:
         expect(Object.keys(sut)).toEqual(['message', 'code', 'http_status', 'method', 'sender', 'args', 'name'])
         expect(JSON.parse(JSON.stringify(sut))).toEqual({
           message,
-          code: '1.0',
-          http_status: 500,
+          code: '10.1',
+          http_status: 402,
           method,
           sender,
           args,
@@ -170,7 +163,7 @@ describe('base classes', () => {
       })
 
       it('should keep the legacy field order of an issue', () => {
-        expect(Object.keys(new IssueInstance())).toEqual(['message', 'code', 'http_status', 'name'])
+        expect(Object.keys(new RejectIssue())).toEqual(['message', 'code', 'http_status', 'name'])
       })
 
     })
@@ -183,7 +176,7 @@ describe('base classes', () => {
 
       it('should head the stack with the name and message and keep the throw site', () => {
         // When:
-        const sut = new FailureInstance({ message })
+        const sut = new FailureInstance({ ...PAYMENT_DECLINED, message })
 
         // Then:
         expect(sut.stack?.split('\n')[0]).toBe(`FailureInstance: ${ message }`)
@@ -199,7 +192,7 @@ describe('base classes', () => {
         const cause = new Error(message)
 
         // When: it is wrapped
-        const sut = new FailureInstance({ message: cause.message, cause })
+        const sut = new FailureInstance({ ...PAYMENT_DECLINED, cause })
 
         // Then:
         expect(sut.cause).toBe(cause)
@@ -208,7 +201,7 @@ describe('base classes', () => {
 
       it('should NOT serialize the cause', () => {
         // Given:
-        const sut = new FailureInstance({ cause: new Error(message) })
+        const sut = new FailureInstance({ ...PAYMENT_DECLINED, cause: new Error(message) })
 
         // Then:
         expect(Object.keys(sut)).not.toContain('cause')
@@ -221,7 +214,7 @@ describe('base classes', () => {
 
       it('should have no cause', () => {
         // Then:
-        expect(Object.hasOwn(new FailureInstance({ cause: undefined }), 'cause')).toBe(false)
+        expect(Object.hasOwn(new FailureInstance({ ...PAYMENT_DECLINED, cause: undefined }), 'cause')).toBe(false)
       })
 
     })
@@ -231,7 +224,7 @@ describe('base classes', () => {
   describe('own fields', () => {
 
     it('should carry no symbol-keyed field', () => {
-      expect(Object.getOwnPropertySymbols(new FailureInstance())).toEqual([])
+      expect(Object.getOwnPropertySymbols(new FailureInstance({ ...PAYMENT_DECLINED }))).toEqual([])
     })
 
   })
@@ -239,11 +232,15 @@ describe('base classes', () => {
   describe('hierarchy', () => {
 
     it.each([Failure, Issue, Error])('should make a FailureInstance an instance of %o', Class => {
-      expect(new FailureInstance()).toBeInstanceOf(Class)
+      expect(new FailureInstance({ ...PAYMENT_DECLINED })).toBeInstanceOf(Class)
     })
 
-    it('should NOT make an IssueInstance a Failure', () => {
-      expect(new IssueInstance()).not.toBeInstanceOf(Failure)
+    it.each([Issue, Error])('should make a RejectIssue an instance of %o', Class => {
+      expect(new RejectIssue()).toBeInstanceOf(Class)
+    })
+
+    it('should NOT make a RejectIssue a Failure', () => {
+      expect(new RejectIssue()).not.toBeInstanceOf(Failure)
     })
 
   })
@@ -253,8 +250,8 @@ describe('base classes', () => {
 describe(isIssue.name, () => {
 
   it.each([
-    new IssueInstance(),
-    new FailureInstance(),
+    new RejectIssue(),
+    new FailureInstance({ ...PAYMENT_DECLINED }),
     new PaymentDeclinedFailure(),
   ])('should accept the issue %o', value => {
     expect(isIssue(value)).toBe(true)
@@ -270,10 +267,10 @@ describe(isIssue.name, () => {
 
   it.each([
     new Error('x'),
-    { code: '1.0', message: 'Operation rejected', name: 'IssueInstance', http_status: undefined },
+    { code: '1.0', message: 'Operation rejected', name: 'RejectIssue', http_status: 500 },
     null,
     undefined,
-    'IssueInstance',
+    'RejectIssue',
   ])('should NOT accept %o', value => {
     expect(isIssue(value)).toBe(false)
   })
@@ -283,14 +280,14 @@ describe(isIssue.name, () => {
 describe(isFailure.name, () => {
 
   it.each([
-    new FailureInstance(),
+    new FailureInstance({ ...PAYMENT_DECLINED }),
     new PaymentDeclinedFailure(),
   ])('should accept the failure %o', value => {
     expect(isFailure(value)).toBe(true)
   })
 
   it.each([
-    new IssueInstance(),
+    new RejectIssue(),
     new Error('x'),
     null,
   ])('should NOT accept %o', value => {
@@ -334,15 +331,24 @@ describe(issueArgs.name, () => {
     })
   })
 
-  it('should keep a default an arg leaves undefined', () => {
+  it.each([
+    ['message', { args: {}, message: undefined }, 'Payment declined'],
+    ['code', { args: {}, code: undefined }, '10.1'],
+    ['http_status', { args: {}, http_status: undefined }, 402],
+  ] as const)('should keep the default %s an arg leaves undefined', (field, input, expected) => {
+    expect(new PaymentDeclinedFailure(input)[field]).toBe(expected)
+  })
+
+  it('should keep the defaults of a RejectIssue an arg leaves undefined', () => {
     // When:
-    const sut = new PaymentDeclinedFailure({
-      args,
-      http_status: undefined,
-    })
+    const sut = new RejectIssue({ cause: undefined, message: undefined })
 
     // Then:
-    expect(sut.http_status).toBe(HttpStatus.PaymentRequired)
+    expect(sut).toMatchObject({
+      message: 'Operation rejected',
+      code: '1.0',
+      http_status: 500,
+    })
   })
 
 })

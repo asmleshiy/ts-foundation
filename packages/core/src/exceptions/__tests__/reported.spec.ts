@@ -6,9 +6,9 @@ import {
 } from 'vitest'
 
 import {
-  IssueInstance,
   markReported,
   NotFoundFailure,
+  RejectIssue,
 } from '..'
 
 describe(markReported.name, () => {
@@ -16,7 +16,7 @@ describe(markReported.name, () => {
   describe('when an issue is new', () => {
 
     it('should not be reported', () => {
-      expect(new IssueInstance()).toHaveProperty('reported', false)
+      expect(new RejectIssue()).toHaveProperty('reported', false)
     })
 
   })
@@ -36,10 +36,10 @@ describe(markReported.name, () => {
 
     it('should leave other issues unreported', () => {
       // Given:
-      const sut = new IssueInstance()
+      const sut = new RejectIssue()
 
       // When:
-      markReported(new IssueInstance())
+      markReported(new RejectIssue())
 
       // Then:
       expect(sut.reported).toBe(false)

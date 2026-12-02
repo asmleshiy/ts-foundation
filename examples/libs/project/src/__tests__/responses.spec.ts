@@ -19,8 +19,8 @@ import { Method } from '@ts-foundation/core/decorators'
 import {
   ConflictFailure,
   IssueCode,
-  IssueInstance,
   NotFoundFailure,
+  RejectIssue,
   ValidationFailure,
 } from '@ts-foundation/core/exceptions'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
@@ -192,12 +192,12 @@ class FailController {
 
   @Get('issue')
   issue (): never {
-    throw new IssueInstance({ message: SECRET_MESSAGE })
+    throw new RejectIssue({ message: SECRET_MESSAGE })
   }
 
   @Get('success-status')
   successStatus (): never {
-    throw new IssueInstance({
+    throw new RejectIssue({
       http_status: 200,
       message: 'Some issue',
     })
@@ -611,7 +611,7 @@ describe('Project responses', () => {
 
       })
 
-      describe('when a route throws an issue without a status', () => {
+      describe('when a route throws a RejectIssue', () => {
 
         it('should answer 500 with its code and message', async () => {
           // When:

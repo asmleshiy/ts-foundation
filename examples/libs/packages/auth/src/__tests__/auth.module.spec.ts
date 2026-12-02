@@ -50,7 +50,7 @@ const RATE_LIMIT = 60 as const
 class StatusFilter implements ExceptionFilter {
 
   catch (exception: unknown, host: ArgumentsHost): void {
-    const status = isIssue(exception) ? exception.http_status ?? 500 : 500
+    const status = isIssue(exception) ? exception.http_status : 500
     const name = isIssue(exception) ? exception.name : undefined
 
     void host

@@ -14,9 +14,9 @@ import {
   ConnectionFailure,
   isFailure,
   IssueCode,
-  IssueInstance,
   NotFoundFailure,
   OperationCanceledIssue,
+  RejectIssue,
   TypeFailure,
 } from '../../exceptions'
 
@@ -313,7 +313,7 @@ describe('Method.Retry', () => {
 
     it.each([
       ['OperationCanceledIssue', new OperationCanceledIssue()],
-      ['an issue with the cancel code', new IssueInstance({ code: IssueCode.OperationCanceled })],
+      ['an issue with the cancel code', new RejectIssue({ code: IssueCode.OperationCanceled })],
     ])('should rethrow %s at once', async (_, cancel) => {
       // Given:
       const target = new Target()

@@ -11,12 +11,12 @@ import {
 
 import { Method } from '..'
 import {
-  FailureInstance,
   Issue,
   IssueCode,
-  IssueInstance,
   NotFoundFailure,
   OperationCanceledIssue,
+  RejectIssue,
+  RuntimeFailure,
   TypeFailure,
 } from '../../exceptions'
 import { Logger, TsFoundation } from '../../lifecycle'
@@ -181,7 +181,7 @@ describe('Method.TryCatch', () => {
 
     describe('when an async method rejects with an error from outside the library', () => {
 
-      it('should reject with a FailureInstance', async () => {
+      it('should reject with a RuntimeFailure', async () => {
         // Given:
         body.mockRejectedValue(error)
 
@@ -189,7 +189,7 @@ describe('Method.TryCatch', () => {
         const sut = new Target().fetch(id)
 
         // Then:
-        await expect(sut).rejects.toBeInstanceOf(FailureInstance)
+        await expect(sut).rejects.toBeInstanceOf(RuntimeFailure)
       })
 
       it('should carry the message, the place and the original as cause, without the picked args', async () => {
@@ -220,11 +220,11 @@ describe('Method.TryCatch', () => {
         expect(log).toHaveBeenCalledExactlyOnceWith({
           args: { id },
           cause: error,
-          code: IssueCode.Reject,
+          code: IssueCode.Runtime,
           level: 'error',
           message: error.message,
           method: 'fetch',
-          name: 'FailureInstance',
+          name: 'RuntimeFailure',
           scope: 'global',
           sender: 'Target',
           stack: expect.any(String),
@@ -237,7 +237,7 @@ describe('Method.TryCatch', () => {
 
       it('should rethrow the same issue', async () => {
         // Given:
-        const issue = new IssueInstance({ message: faker.lorem.sentence() })
+        const issue = new RejectIssue({ message: faker.lorem.sentence() })
 
         body.mockRejectedValue(issue)
 
@@ -250,7 +250,7 @@ describe('Method.TryCatch', () => {
 
       it('should report it with the class and method names and the picked args', async () => {
         // Given:
-        const issue = new IssueInstance({
+        const issue = new RejectIssue({
           cause: error,
           message: faker.lorem.sentence(),
         })
@@ -268,7 +268,7 @@ describe('Method.TryCatch', () => {
           level: 'error',
           message: issue.message,
           method: 'fetch',
-          name: 'IssueInstance',
+          name: 'RejectIssue',
           scope: 'global',
           sender: 'Target',
           stack: issue.stack,
@@ -329,7 +329,7 @@ describe('Method.TryCatch', () => {
 
     describe('when a sync method throws', () => {
 
-      it('should throw a FailureInstance carrying the original as cause', () => {
+      it('should throw a RuntimeFailure carrying the original as cause', () => {
         // Given:
         body.mockImplementation(thrown(error))
 
@@ -349,7 +349,7 @@ describe('Method.TryCatch', () => {
         body.mockImplementation(thrown(error))
 
         // When:
-        expect(() => new Target().read(id)).toThrow(FailureInstance)
+        expect(() => new Target().read(id)).toThrow(RuntimeFailure)
 
         // Then:
         expect(log).toHaveBeenCalledOnce()
@@ -380,7 +380,7 @@ describe('Method.TryCatch', () => {
 
         // Then:
         expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: error }))
-        expect(fallback.mock.calls[0]?.[0]).toBeInstanceOf(FailureInstance)
+        expect(fallback.mock.calls[0]?.[0]).toBeInstanceOf(RuntimeFailure)
       })
 
       it('should still report the issue', async () => {
@@ -439,7 +439,7 @@ describe('Method.TryCatch', () => {
         expect(log).not.toHaveBeenCalled()
       })
 
-      it('should still reject with a FailureInstance', async () => {
+      it('should still reject with a RuntimeFailure', async () => {
         // Given:
         body.mockRejectedValue(error)
 
@@ -447,7 +447,7 @@ describe('Method.TryCatch', () => {
         const sut = new Target().quiet(id)
 
         // Then:
-        await expect(sut).rejects.toBeInstanceOf(FailureInstance)
+        await expect(sut).rejects.toBeInstanceOf(RuntimeFailure)
       })
 
     })
@@ -503,7 +503,7 @@ describe('Method.TryCatch', () => {
 
       it('should NOT report it again', async () => {
         // Given:
-        const issue = new IssueInstance()
+        const issue = new RejectIssue()
 
         body.mockRejectedValue(issue)
 
@@ -619,7 +619,7 @@ describe('Method.TryCatch', () => {
 
         // Then:
         expect(consoleError).toHaveBeenCalledExactlyOnceWith(
-          `Target.fetch FailureInstance: ${ error.message }`,
+          `Target.fetch RuntimeFailure: ${ error.message }`,
           expect.objectContaining({
             cause: error,
             scope: 'global',

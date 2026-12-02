@@ -12,8 +12,8 @@ import {
   HttpStatus,
   isFailure,
   isIssue,
+  Issue,
   IssueCode,
-  IssueInstance,
   NilResultFailure,
   NotFoundFailure,
   OperationAbortedIssue,
@@ -34,7 +34,7 @@ import {
 const REJECT_ISSUES = [
   {
     Class: RejectIssue,
-    Parent: IssueInstance,
+    Parent: Issue,
     http_status: HttpStatus.InternalServerError,
     key: 'Reject',
     message: 'Operation rejected',
@@ -42,7 +42,7 @@ const REJECT_ISSUES = [
   {
     Class: OperationCanceledIssue,
     Parent: RejectIssue,
-    http_status: HttpStatus.BadRequest,
+    http_status: HttpStatus.ServiceUnavailable,
     key: 'OperationCanceled',
     message: 'Operation canceled',
   },

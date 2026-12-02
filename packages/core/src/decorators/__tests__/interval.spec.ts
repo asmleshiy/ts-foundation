@@ -15,9 +15,9 @@ import {
   Method,
 } from '..'
 import {
-  FailureInstance,
   NotFoundFailure,
   OperationCanceledIssue,
+  RuntimeFailure,
   TypeFailure,
 } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
@@ -339,7 +339,7 @@ describe('Method.Interval', () => {
           cause: error,
           level: 'error',
           method: 'poll',
-          name: FailureInstance.name,
+          name: RuntimeFailure.name,
           scope: 'global',
           sender: 'unknown',
         }))

@@ -11,7 +11,6 @@ import {
 
 import { Fn, Method } from '..'
 import {
-  FailureInstance,
   RuntimeFailure,
   TypeFailure,
 } from '../../exceptions'
@@ -225,7 +224,7 @@ describe('Method.Return', () => {
     describe('when an Output carries a failure or a cancel', () => {
 
       it.each([
-        ['a failure', () => Output.failure(new FailureInstance({ message: faker.lorem.sentence() }))],
+        ['a failure', () => Output.failure(new RuntimeFailure({ message: faker.lorem.sentence() }))],
         ['a cancel', () => Output.canceled()],
       ])('should return one carrying %s as it is without checking its result', async (_, outputOf) => {
         // Given:

@@ -12,11 +12,11 @@ import {
 import { Method } from '..'
 import {
   ConnectionFailure,
-  FailureInstance,
   isFailure,
-  IssueInstance,
   IssueTransformer,
   NotFoundFailure,
+  RejectIssue,
+  RuntimeFailure,
   UpstreamUnavailableFailure,
 } from '../../exceptions'
 import { Logger, TsFoundation } from '../../lifecycle'
@@ -212,7 +212,7 @@ describe('Method.TryCatch transform and logging', () => {
 
     describe('when no transformer recognises the error', () => {
 
-      it('should reject with a FailureInstance carrying the error as cause', async () => {
+      it('should reject with a RuntimeFailure carrying the error as cause', async () => {
         // Given:
         class Target {
 
@@ -229,7 +229,7 @@ describe('Method.TryCatch transform and logging', () => {
         const sut = await rejected(new Target().fetch())
 
         // Then:
-        expect(sut).toBeInstanceOf(FailureInstance)
+        expect(sut).toBeInstanceOf(RuntimeFailure)
         expect(sut).toHaveProperty('cause', error)
       })
 
@@ -485,7 +485,7 @@ describe('Method.TryCatch transform and logging', () => {
 
       it('should neither match nor hide the method\'s issue', async () => {
         // Given:
-        const issue = new IssueInstance()
+        const issue = new RejectIssue()
 
         body.mockRejectedValue(issue)
 

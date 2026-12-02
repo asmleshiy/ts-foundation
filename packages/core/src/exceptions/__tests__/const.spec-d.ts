@@ -6,7 +6,8 @@ import {
   HttpStatus,
   isCodeOf,
   IssueCode,
-  IssueInstanceConstructorArgs,
+  IssueConstructorArgs,
+  IssueReasonCode,
   IssueScope,
   TFailure,
   typeofIssueCode,
@@ -33,17 +34,17 @@ describe('enum-style constants', () => {
 describe('shape types', () => {
 
   it('should accept cause in the constructor args', () => {
-    expectTypeOf<IssueInstanceConstructorArgs>().toEqualTypeOf<{
+    expectTypeOf<IssueConstructorArgs>().toEqualTypeOf<{
       cause?: unknown
-      code?: string
-      http_status?: number | undefined
+      code?: IssueReasonCode
+      http_status?: number
       message?: string
     }>()
     expectTypeOf<FailureInstanceConstructorArgs>().toEqualTypeOf<{
       args?: object | undefined
       cause?: unknown
-      code?: string
-      http_status?: number | undefined
+      code?: IssueReasonCode
+      http_status?: number
       message?: string
       method?: string | undefined
       sender?: string | undefined
@@ -53,8 +54,8 @@ describe('shape types', () => {
   it('should flatten TFailure', () => {
     expectTypeOf<TFailure>().toEqualTypeOf<{
       args: object | undefined
-      code: string
-      http_status: number | undefined
+      code: IssueReasonCode
+      http_status: number
       message: string
       method: string | undefined
       name: string

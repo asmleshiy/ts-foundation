@@ -14,6 +14,7 @@ import {
   NotFoundFailure,
   OperationAbortedIssue,
   OperationCanceledIssue,
+  RuntimeFailure,
 } from '../../exceptions'
 
 describe(Output.name, () => {
@@ -219,7 +220,7 @@ describe(Output.name, () => {
       expect(sut?.cause).toBe(issue)
     })
 
-    it('should convert a native error into FailureInstance, keeping it as cause', () => {
+    it('should convert a native error into RuntimeFailure, keeping it as cause', () => {
       // Given:
       const error = new Error(message)
 
@@ -227,7 +228,8 @@ describe(Output.name, () => {
       const sut = Output.fromError(error).failure
 
       // Then:
-      expect(sut).toBeInstanceOf(FailureInstance)
+      expect(sut).toBeInstanceOf(RuntimeFailure)
+      expect(sut?.code).toBe(IssueCode.Runtime)
       expect(sut?.message).toBe(message)
       expect(sut?.cause).toBe(error)
     })

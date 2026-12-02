@@ -420,18 +420,18 @@ describe(TsFoundationScope.name, () => {
 
       // When:
       consoleLogger.log({
-        code: '1.0',
+        code: '2.7',
         level,
         message,
         method: 'fetch',
-        name: 'FailureInstance',
+        name: 'RuntimeFailure',
         scope: GLOBAL_NAME,
         sender: 'Api',
       })
 
       // Then:
-      expect(write).toHaveBeenCalledExactlyOnceWith(`Api.fetch FailureInstance: ${ message }`, {
-        code: '1.0',
+      expect(write).toHaveBeenCalledExactlyOnceWith(`Api.fetch RuntimeFailure: ${ message }`, {
+        code: '2.7',
         scope: GLOBAL_NAME,
       })
       write.mockRestore()

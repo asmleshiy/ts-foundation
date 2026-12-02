@@ -15,8 +15,8 @@ import {
   Method,
 } from '..'
 import {
-  FailureInstance,
   OperationCanceledIssue,
+  RuntimeFailure,
   TypeFailure,
 } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
@@ -319,7 +319,7 @@ describe('Method.Cron', () => {
           cause: error,
           level: 'error',
           method: 'poll',
-          name: FailureInstance.name,
+          name: RuntimeFailure.name,
         }))
       })
 

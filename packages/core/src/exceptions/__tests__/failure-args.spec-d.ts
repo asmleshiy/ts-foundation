@@ -18,7 +18,8 @@ describe('the args of a failure', () => {
 
   it('should be an object unless typed', () => {
     expectTypeOf(new NotFoundFailure().args).toEqualTypeOf<object | undefined>()
-    expectTypeOf(new FailureInstance().args).toEqualTypeOf<object | undefined>()
+    expectTypeOf(new FailureInstance({ code: '10.1', http_status: 402, message: 'Payment declined' }).args)
+      .toEqualTypeOf<object | undefined>()
   })
 
   it('should take the type given', () => {

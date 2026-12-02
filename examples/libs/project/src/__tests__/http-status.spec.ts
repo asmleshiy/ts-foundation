@@ -2,9 +2,9 @@ import { faker } from '@faker-js/faker'
 import {
   ConflictFailure,
   ConnectionFailure,
-  IssueInstance,
   NotFoundFailure,
   OperationThrottledIssue,
+  RejectIssue,
   UpstreamUnavailableFailure,
   ValidationFailure,
 } from '@ts-foundation/core/exceptions'
@@ -32,13 +32,12 @@ describe(httpStatusOf.name, () => {
 
   describe('when the issue has no error status', () => {
 
-    it.each<[string, number | undefined]>([
-      ['none', undefined],
+    it.each<[string, number]>([
       ['a success status', 200],
       ['a status above 599', 600],
     ])('should give 500 for %s', (_name, http_status) => {
       // Given:
-      const issue = new IssueInstance({
+      const issue = new RejectIssue({
         http_status,
         message: faker.lorem.sentence(),
       })
@@ -55,7 +54,7 @@ describe(isServerIssue.name, () => {
 
   it.each<[string, unknown, boolean]>([
     ['a ConnectionFailure answering 503', new ConnectionFailure(), true],
-    ['an issue without a status', new IssueInstance(), true],
+    ['a RejectIssue answering 500', new RejectIssue(), true],
     ['a NotFoundFailure answering 404', new NotFoundFailure(), false],
     ['an OperationThrottledIssue answering 429', new OperationThrottledIssue(), false],
     ['an error outside the library', new Error(faker.lorem.sentence()), false],
