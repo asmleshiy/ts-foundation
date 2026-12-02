@@ -32,7 +32,14 @@ Rebuild the operators as the `@ts-foundation/core/operators` subpath, also re-ex
   instead of a `RejectIssue`.
 - `Output`:
   - `Output.from` accepts a result of any type;
-  - `failure` is the `Failure` class, so a stored failure is rethrown as the same object.
+  - `failure` is the `Failure` class, so a stored failure is rethrown as the same object;
+  - `Output.failure`, `Output.fromError` and the new `Output.canceled` give an `Output<never>`, so
+    `.catch(Output.fromError)` closes an `Out<T>` chain under `strictNullChecks`;
+  - a canceled operation is kept in `cancel` instead of becoming an empty output: `orThrowFailure` and
+    `resultOrThrowFailure` rethrow it as caught, `voidOrThrowFailure` returns on it;
+  - `resultOrThrowFailure` returns `T`;
+  - the constructor takes a result, a failure, both, or a cancel, and refuses an output holding nothing;
+  - `fromErrorAsync`, `emptyOrThrowFailure` and `getFailure` are removed.
 - `Http.fromError` answers an upstream's error as the upstream's fault, never the caller's:
   - 408 and 504 give `UpstreamTimeoutFailure` (504), 429 and 503 `UpstreamUnavailableFailure` (503), any other
     status `UpstreamFailure` (502), instead of the class and status of the upstream's status;

@@ -519,21 +519,31 @@ await sync()
 
 ### Output
 
-`Output<T>` holds a `result` or a `failure` (a `Failure`, with its stack and `cause`), for code that returns a
-failure instead of throwing it. `Out<T>` is `Promise<Output<T>>`.
+`Output<T>` holds a `result`, a `failure` (a `Failure`, with its stack and `cause`), or both, for code that returns a
+failure instead of throwing it; or a `cancel`, the canceled operation it caught. `Out<T>` is `Promise<Output<T>>`.
 
-| Function                                                                              | What it does                                                                                         |
-|---------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| `from(result)`, `empty()`, `failure(failure)`                                         | build an output                                                                                      |
-| `getResult(output)`, `getFailure(output)`                                             | read a field                                                                                         |
-| `orThrowFailure`, `resultOrThrowFailure`, `voidOrThrowFailure`, `emptyOrThrowFailure` | throw the failure, otherwise return the output, the result, nothing or an empty output               |
-| `fromError(e)`, `fromErrorAsync(e)`                                                   | a cancel → empty; a failure → kept; any other issue or value → `FailureInstance` with `e` as `cause` |
+| Function                                | What it does                                                                                         |
+|-----------------------------------------|------------------------------------------------------------------------------------------------------|
+| `from(result)`, `empty()`               | an output holding `result`, or `undefined`                                                           |
+| `failure(failure)`, `canceled(cancel?)` | an output holding a failure, or a cancel (a new `OperationCanceledIssue` when left out)              |
+| `fromError(e)`                          | a cancel → kept as caught; a failure → kept; any other issue or value → `FailureInstance` as `cause` |
+| `orThrowFailure(output)`                | throws the cancel, as caught, or the failure; otherwise returns the output                           |
+| `resultOrThrowFailure(output)`          | throws the cancel, as caught, or the failure; otherwise returns the result, typed `T`                |
+| `voidOrThrowFailure(output)`            | throws the failure; otherwise, a cancel included, returns nothing                                    |
+| `getResult(output)`, `wrap`             | read the result; `Method.Return`'s `wrap` for an output                                              |
+
+- `failure`, `canceled` and `fromError` give an `Output<never>`, which fits any `Out<T>`, so `.catch(Output.fromError)`
+  closes a chain; `empty()` gives an `Output<undefined>`, which fits `Out<T | undefined>`, not `Out<T>`.
+- `new Output({ result, failure })` builds an output holding a result, a failure, or both, such as a found entity
+  with the conflict it causes; one holding nothing does not compile.
+- A cancel is rethrown as the same object, which `TryCatch` and `Resolve.canceledOrThrow` keep quiet;
+  `voidOrThrowFailure` returns on it, so a chain ended early as nothing to do ends at the method returning `OutEmpty`.
 
 ```ts
 const load = (id: number): Out<User> => repository
   .findOne(id)
   .then(Output.from)
-  .catch(Output.fromErrorAsync)
+  .catch(Output.fromError)
 
 const user = Output.resultOrThrowFailure(await load(1))
 ```

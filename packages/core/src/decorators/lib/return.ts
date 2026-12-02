@@ -100,7 +100,7 @@ const buildReturn = <E extends ReturnEntry, W extends ReturnWrap | undefined> (a
   }
 
   const check = (scope: Scope, params: unknown[], result: unknown, async: boolean): unknown => {
-    if (result instanceof Output && result.failure) return result
+    if (result instanceof Output && (result.failure || result.cancel)) return result
 
     let value: unknown
 
@@ -160,8 +160,8 @@ const buildReturn = <E extends ReturnEntry, W extends ReturnWrap | undefined> (a
  *
  * `wrap: { get, set? }` checks a value inside the result: `get` takes it out, `set` puts what `of` gives back into a
  * new result; without `set`, `of` only validates and the result is returned as it is. `Output.wrap` does so for an
- * `Output`, and an `Output` carrying a failure is returned as it is. `of`, through `wrap` when given, must give the
- * method's result type, else the decorator does not compile.
+ * `Output`, and an `Output` carrying a failure or a cancel is returned as it is. `of`, through `wrap` when given, must
+ * give the method's result type, else the decorator does not compile.
  *
  * Below `Instance` or `HashTable`, a result is checked once and cached as mapped; below `TryCatch`, a failure is
  * reported as any other.
