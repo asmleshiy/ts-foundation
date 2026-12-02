@@ -28,9 +28,10 @@ describe(Output.name, () => {
 describe(Resolve.name, () => {
 
   it('should accept anything caught and return an issue', () => {
-    expectTypeOf(Resolve.fromError).parameter(0).toBeUnknown()
-    expectTypeOf(Resolve.fromError).returns.toEqualTypeOf<Issue>()
-    expectTypeOf(Resolve.canceledOrThrowError).parameter(0).toBeUnknown()
+    expectTypeOf(Resolve.toIssue).parameter(0).toBeUnknown()
+    expectTypeOf(Resolve.toIssue).returns.toEqualTypeOf<Issue>()
+    expectTypeOf(Resolve.throwIssue).returns.toBeNever()
+    expectTypeOf(Resolve.canceledOrThrow).parameter(0).toBeUnknown()
   })
 
 })

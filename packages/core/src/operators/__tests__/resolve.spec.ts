@@ -23,24 +23,24 @@ describe(Resolve.name, () => {
     message = faker.lorem.sentence()
   })
 
-  describe('asVoid and asUndefined', () => {
+  describe('asVoid', () => {
 
     it('should drop the result', () => {
       expect(Resolve.asVoid()).toBeUndefined()
-      expect(Resolve.asUndefined()).toBeUndefined()
     })
 
   })
 
-  describe('fromError', () => {
+  describe('toIssue', () => {
 
     describe('when given an issue', () => {
 
       it.each([
         new OperationAbortedIssue(),
+        new OperationCanceledIssue(),
         new NotFoundFailure(),
       ])('should return %o as is', issue => {
-        expect(Resolve.fromError(issue)).toBe(issue)
+        expect(Resolve.toIssue(issue)).toBe(issue)
       })
 
     })
@@ -52,7 +52,7 @@ describe(Resolve.name, () => {
         const error = new Error(message)
 
         // When:
-        const sut = Resolve.fromError(error)
+        const sut = Resolve.toIssue(error)
 
         // Then:
         expect(sut).toBeInstanceOf(FailureInstance)
@@ -72,7 +72,7 @@ describe(Resolve.name, () => {
         [{ message: 'plain' }, 'plain'],
       ])('should wrap %j with the message %j', (value, expected) => {
         // When:
-        const sut = Resolve.fromError(value)
+        const sut = Resolve.toIssue(value)
 
         // Then:
         expect(sut).toBeInstanceOf(FailureInstance)
@@ -84,18 +84,18 @@ describe(Resolve.name, () => {
 
   })
 
-  describe('throwError', () => {
+  describe('throwIssue', () => {
 
     it('should throw the converted issue', () => {
-      expect(() => Resolve.throwError(new Error(message))).toThrow(FailureInstance)
+      expect(() => Resolve.throwIssue(new Error(message))).toThrow(FailureInstance)
     })
 
   })
 
-  describe('canceledOrThrowError', () => {
+  describe('canceledOrThrow', () => {
 
     it('should swallow a canceled operation', () => {
-      expect(Resolve.canceledOrThrowError(new OperationCanceledIssue())).toBeUndefined()
+      expect(Resolve.canceledOrThrow(new OperationCanceledIssue())).toBeUndefined()
     })
 
     it('should swallow a canceled operation from another package copy, recognized by its code', () => {
@@ -106,7 +106,7 @@ describe(Resolve.name, () => {
       )
 
       // Then:
-      expect(Resolve.canceledOrThrowError(canceled)).toBeUndefined()
+      expect(Resolve.canceledOrThrow(canceled)).toBeUndefined()
     })
 
     it('should rethrow a failure as is', () => {
@@ -114,11 +114,11 @@ describe(Resolve.name, () => {
       const failure = new NotFoundFailure()
 
       // Then:
-      expect(() => Resolve.canceledOrThrowError(failure)).toThrow(failure)
+      expect(() => Resolve.canceledOrThrow(failure)).toThrow(failure)
     })
 
     it('should throw a native error as a FailureInstance', () => {
-      expect(() => Resolve.canceledOrThrowError(new Error(message))).toThrow(FailureInstance)
+      expect(() => Resolve.canceledOrThrow(new Error(message))).toThrow(FailureInstance)
     })
 
   })

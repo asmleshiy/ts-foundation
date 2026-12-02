@@ -2,12 +2,13 @@ import { describe, expectTypeOf, it } from 'vitest'
 
 import { Method } from '..'
 import {
+  ConflictFailure,
   ConnectionFailure,
   isFailure,
   Issue,
   NotFoundFailure,
 } from '../../exceptions'
-import { Http, Resolve } from '../../operators'
+import { Http } from '../../operators'
 
 describe('Method.TryCatch', () => {
 
@@ -91,7 +92,11 @@ describe('Method.TryCatch', () => {
         return 1
       }
 
-      @Method.TryCatch({ resolve: Resolve.throwError })
+      @Method.TryCatch({
+        resolve: (e): never => {
+          throw new ConflictFailure({ cause: e })
+        },
+      })
       async strict (): Promise<string> {
         return ''
       }
