@@ -48,9 +48,10 @@ export type FieldInput<This = unknown> = unknown extends This
   : { readonly [K in keyof This as This[K] extends (...args: never[]) => unknown ? never : K]?: unknown }
 
 /**
- * @description One problem with an input, as `ValidationFailure` lists it: `path` is the field it is about
- * (`address.city`, `ids[2]`, empty for the input itself), `code` its kind (`required`, `invalid_type`, `too_small`,
- * `too_big`, `invalid_format`, `not_multiple_of`, `invalid_value`, `not_unique`, `unrecognized_keys`, `custom`).
+ * @description One problem with an input, as `ValidationFailure` lists it: `path` is the field it is about, by the
+ * input keys its sender wrote (`address.city`, `ids[2]`, empty for the input itself), `code` its kind (`required`,
+ * `invalid_type`, `too_small`, `too_big`, `invalid_format`, `not_multiple_of`, `invalid_value`, `not_unique`,
+ * `unrecognized_keys`, `custom`).
  */
 export type SchemaIssue = ValidationIssue
 
@@ -73,8 +74,8 @@ export type FieldOptions<T, This = unknown> = {
   after?: (value: T) => T
 
   /**
-   * @description The input key to read and `encode` to write, or a `FieldAlias` rule deriving it from the property
-   * name; the property name when left out.
+   * @description The input key to read, `encode` to write and issues to name the field by, or a `FieldAlias` rule
+   * deriving it from the property name; the property name when left out.
    */
   alias?: string | FieldAlias
 

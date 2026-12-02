@@ -252,20 +252,19 @@ export const checkElement = (spec: Spec, given: unknown, path: string, context: 
 /**
  * @description One field of an input: `SKIPPED` when `when` is false or an optional key is missing; otherwise the
  * field's value through the pipeline, with `message` replacing the issues' messages and `fallback` replacing an
- * invalid value.
+ * invalid value. Its issues are under its input key, the name its sender wrote.
  */
 export const checkField = (spec: Spec, key: string, context: Context, parent: string): Checked | typeof SKIPPED => {
   const { default: missing, optional, when } = spec.options
-  const path = pathOf(parent, key)
 
   if (when && !when(context.by_property)) return SKIPPED
 
-  const { input } = context
-
-  const given = input[inputKeyOf({
+  const name = inputKeyOf({
     key,
     options: spec.options,
-  })]
+  })
+  const path = pathOf(parent, name)
+  const given = context.input[name]
 
   if (given === undefined) {
     if (missing !== undefined) return { value: valueOf(missing) }

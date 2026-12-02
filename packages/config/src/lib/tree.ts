@@ -14,12 +14,14 @@ export type LeafGroup = {
 }
 
 /**
- * @description A value field: the variable it reads as `key`, its property path as `path`, the field as `info`, and
- * the nearest optional group holding it as `group`.
+ * @description A value field: the variable it reads as `key`, its property path as `path`, its path in the input
+ * `assemble` builds as `input_path` (its group's path, then its variable), the field as `info`, and the nearest
+ * optional group holding it as `group`.
  */
 export type Leaf = {
   group?: LeafGroup
   info: FieldInfo
+  input_path: string
   key: string
   path: string
 }
@@ -133,6 +135,7 @@ export const treeOf = (of: SchemaClass<unknown>, parent: string = '', holding: R
 
     return {
       info,
+      input_path: pathOf(parent, alias),
       key: alias,
       path,
     }
@@ -179,11 +182,13 @@ export const leavesOf = (nodes: readonly ConfigNode[]): Leaf[] =>
   nodes.flatMap(node => 'key' in node ? [node] : leavesOf(node.nodes))
 
 /**
- * @description An issue's property path as its variable: `db.host` as `DB_HOST`, `settings.theme` under a variable
- * holding JSON as `SETTINGS.theme`.
+ * @description An issue's path, by input key, as its variable: `db.DB_HOST` as `DB_HOST`, `SETTINGS.theme` under a
+ * variable holding JSON as itself.
  */
 export const variableOf = (leaves: readonly Leaf[], path: string): string => {
-  const leaf = leaves.find(found => path === found.path || path.startsWith(`${ found.path }.`) || path.startsWith(`${ found.path }[`))
+  const leaf = leaves.find(({ input_path }) => path === input_path
+    || path.startsWith(`${ input_path }.`)
+    || path.startsWith(`${ input_path }[`))
 
-  return leaf ? `${ leaf.key }${ path.slice(leaf.path.length) }` : path
+  return leaf ? `${ leaf.key }${ path.slice(leaf.input_path.length) }` : path
 }
