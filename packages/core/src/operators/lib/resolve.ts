@@ -7,8 +7,8 @@ import {
 import { isCanceled, messageOf } from './caught'
 
 /**
- * @description Helpers for promise chains and `catch` blocks: turn anything caught into an issue, swallow a
- * canceled operation, or rethrow.
+ * @description Helpers for promise chains and `catch` blocks: turn anything caught into an issue, rethrow it as one,
+ * or let a canceled operation end quietly.
  *
  * @example
  *
@@ -17,8 +17,14 @@ import { isCanceled, messageOf } from './caught'
  *
  * await sync()
  *   .then(Resolve.asVoid)
- *   .catch(Resolve.canceledOrThrowError)
+ *   .catch(Resolve.canceledOrThrow)
  *
+ * try {
+ *   await sync()
+ * }
+ * catch (e) {
+ *   Resolve.throwIssue(e)
+ * }
  * ```
  */
 export abstract class Resolve {
@@ -29,14 +35,11 @@ export abstract class Resolve {
   static asVoid = (): void => {}
 
   /**
-   * @description Drops a result as `undefined`: `.then(Resolve.asUndefined)`.
+   * @description An issue as is, a cancel included; anything else as a `FailureInstance` with its message, keeping it
+   * as `cause`. `Output.fromError` differs: it gives an empty output for a cancel and wraps an issue that is not a
+   * failure.
    */
-  static asUndefined = (): undefined => undefined
-
-  /**
-   * @description An issue as is; anything else as a `FailureInstance` with its message, keeping it as `cause`.
-   */
-  static fromError = (e: unknown): Issue => {
+  static toIssue = (e: unknown): Issue => {
     if (isIssue(e)) return e
 
     return new FailureInstance({
@@ -46,19 +49,19 @@ export abstract class Resolve {
   }
 
   /**
-   * @description Throws `Resolve.fromError(e)`.
+   * @description Throws `Resolve.toIssue(e)`.
    */
-  static throwError = (e: unknown): never => {
-    throw Resolve.fromError(e)
+  static throwIssue = (e: unknown): never => {
+    throw Resolve.toIssue(e)
   }
 
   /**
-   * @description Swallows an `OperationCanceledIssue`; throws anything else as `Resolve.fromError(e)`.
+   * @description Returns on an `OperationCanceledIssue`; throws anything else as `Resolve.toIssue(e)`.
    */
-  static canceledOrThrowError = (e: unknown): void | never => {
+  static canceledOrThrow = (e: unknown): void | never => {
     if (isCanceled(e)) return
 
-    Resolve.throwError(e)
+    Resolve.throwIssue(e)
   }
 
 }

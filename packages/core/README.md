@@ -479,7 +479,7 @@ Guards of one argument for promise chains: each returns its value or throws an i
 
 - `Value.or(issue)` gives the same six guards throwing `issue()`, called only on failure.
 - `Value.canceled` gives them throwing `OperationCanceledIssue`: a chain with nothing to do ends as a cancel, which
-  `TryCatch` and `Resolve.canceledOrThrowError` keep quiet.
+  `TryCatch` and `Resolve.canceledOrThrow` keep quiet.
 - `truthy` and `falsy` judge by JavaScript truthiness, `Boolean(value)`: `'false'`, `'0'` and an invalid `Date` are
   truthy, `NaN` falsy. Read text flags with `schema`'s `Field.Boolean`.
 - `nonEmpty`, `first` and `last` fail on an empty array, `null`, `undefined` or a value that is not an array;
@@ -501,17 +501,20 @@ const head = Value.first(rows)
 
 ### Resolve
 
-| Function                  | What it does                                                                           |
-|---------------------------|----------------------------------------------------------------------------------------|
-| `fromError(e)`            | an issue as is; anything else as a `RejectIssue` with its message, `e` kept as `cause` |
-| `throwError(e)`           | throws `fromError(e)`                                                                  |
-| `canceledOrThrowError(e)` | swallows an `OperationCanceledIssue`, throws anything else as `fromError(e)`           |
-| `asVoid`, `asUndefined`   | drop a result in a promise chain                                                       |
+| Function             | What it does                                                                                |
+|----------------------|---------------------------------------------------------------------------------------------|
+| `toIssue(e)`         | an issue as is, a cancel included; anything else as a `FailureInstance` with `e` as `cause` |
+| `throwIssue(e)`      | throws `toIssue(e)`                                                                         |
+| `canceledOrThrow(e)` | returns on an `OperationCanceledIssue`, throws anything else as `toIssue(e)`                |
+| `asVoid`             | drops a result in a promise chain                                                           |
+
+`toIssue` keeps any issue as it is; `Output.fromError` gives an empty output for a cancel and wraps an issue that is
+not a failure. In `TryCatch`, `resolve` receives the issue already, and leaving it out throws that issue as is.
 
 ```ts
 await sync()
   .then(Resolve.asVoid)
-  .catch(Resolve.canceledOrThrowError)
+  .catch(Resolve.canceledOrThrow)
 ```
 
 ### Output

@@ -1015,7 +1015,8 @@ export type TryCatchArgs<P extends unknown[], T> = {
   logging?: true | TryCatchLogging<P>
 
   /**
-   * Turns the issue into the call's result, or throws its own; without it, the issue is thrown.
+   * Turns the issue into the call's result, or throws its own; without it, the issue is thrown as is, so a resolver
+   * that only rethrows, such as `Resolve.throwIssue`, is not needed.
    */
   resolve?: (e: Issue) => T
 

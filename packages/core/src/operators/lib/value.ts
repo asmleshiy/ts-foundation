@@ -108,7 +108,7 @@ const DEFAULTS = guards(
 /**
  * @description Guards for promise chains: each takes one value and returns it, or throws an issue. Left as they are,
  * they throw their default issue; `Value.or(issue)` gives the same guards throwing another one, and `Value.canceled`
- * ends a chain with nothing to do as a cancel, which `TryCatch` and `Resolve.canceledOrThrowError` keep quiet.
+ * ends a chain with nothing to do as a cancel, which `TryCatch` and `Resolve.canceledOrThrow` keep quiet.
  *
  * @example
  *

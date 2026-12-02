@@ -124,7 +124,8 @@ export class Output<T> {
 
   /**
    * @description An output for anything caught: a canceled operation gives an empty output, a failure is kept
-   * as is, any other issue or value becomes a `FailureInstance` that keeps it as `cause`.
+   * as is, any other issue or value becomes a `FailureInstance` that keeps it as `cause`. `Resolve.toIssue` differs:
+   * it keeps a cancel and any issue as they are.
    */
   static fromError = (e: unknown): OutputEmpty => {
     if (isCanceled(e)) return Output.empty()

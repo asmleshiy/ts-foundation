@@ -4,8 +4,11 @@
 
 Rebuild the operators as the `@ts-foundation/core/operators` subpath, also re-exported from the root.
 
-- `Resolve`, `Output` and `Http` keep their names and methods; `Value` keeps its name, with new guards.
-- Every conversion (`Resolve.fromError`, `Output.fromError`, `Http.fromError`) keeps the original error as
+- `Output` and `Http` keep their names and methods; `Resolve` and `Value` keep their names, with renamed or new
+  members.
+- `Resolve` names each member by the issue it gives: `fromError` is `toIssue`, `throwError` is `throwIssue`,
+  `canceledOrThrowError` is `canceledOrThrow`, with no aliases; `asUndefined` is removed, `asVoid` stays.
+- Every conversion (`Resolve.toIssue`, `Output.fromError`, `Http.fromError`) keeps the original error as
   `cause`, with its stack, and accepts any caught value (`unknown`): `null`, numbers and strings no longer
   crash it or end up as a non-string `message`.
 - Issues and cancels are recognized across copies of the package, such as its ESM and CJS builds loaded side
@@ -24,7 +27,7 @@ Rebuild the operators as the `@ts-foundation/core/operators` subpath, also re-ex
     `arrayNotEmptyOrThrowCanceled`, `falseOrThrowCanceled` and `trueOrThrowCanceled` are removed;
   - `asPartial` stays.
 - `Http.responseDataOrThrowNilResult` returns the value without `null` / `undefined` in its type.
-- `Resolve.fromError` keeps every issue as is, failures included, and returns `Issue`; it used to turn a
+- `Resolve.toIssue` keeps every issue as is, failures included, and returns `Issue`; it used to turn a
   failure into a `RejectIssue` with code `1.0`. Anything else becomes a `FailureInstance`, as in `TryCatch`,
   instead of a `RejectIssue`.
 - `Output`:
