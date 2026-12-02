@@ -11,8 +11,9 @@ import {
   ConnectionFailure,
   HttpStatus,
   IssueCode,
-  NilResultFailure,
   NotFoundFailure,
+  OperationCanceledIssue,
+  OperationThrottledIssue,
   UpstreamFailure,
   UpstreamTimeoutFailure,
   UpstreamUnavailableFailure,
@@ -47,18 +48,6 @@ describe(Http.name, () => {
 
     it('should return the response data', () => {
       expect(Http.responseData({ status: 200, data })).toBe(data)
-    })
-
-  })
-
-  describe('responseDataOrThrowNilResult', () => {
-
-    it('should return the response data', () => {
-      expect(Http.responseDataOrThrowNilResult({ status: 200, data })).toBe(data)
-    })
-
-    it.each([null, undefined])('should throw NilResultFailure for %s data', nil => {
-      expect(() => Http.responseDataOrThrowNilResult({ status: 200, data: nil })).toThrow(NilResultFailure)
     })
 
   })
@@ -139,23 +128,40 @@ describe(Http.name, () => {
     describe('when the response data is not an object', () => {
 
       it('should keep it as args.data', () => {
-        expect(Http.fromError(clientError(404, '<html>Not Found</html>')).args).toMatchObject({ data: '<html>Not Found</html>' })
+        expect(Http.fromError(clientError(404, '<html>Not Found</html>'))).toMatchObject({
+          args: { data: '<html>Not Found</html>' },
+        })
       })
 
       it.each([null, undefined])('should leave data out of args for %s data', nil => {
-        expect(Http.fromError(clientError(404, nil)).args).not.toHaveProperty('data')
+        expect(Http.fromError(clientError(404, nil))).not.toHaveProperty('args.data')
       })
 
     })
 
-    describe('when given a failure', () => {
+    describe('when given an issue', () => {
 
-      it('should return it untouched', () => {
+      it.each([
+        ['a failure', () => new NotFoundFailure()],
+        ['a cancel', () => new OperationCanceledIssue()],
+        ['a reject', () => new OperationThrottledIssue()],
+      ])('should return %s untouched', (_, issueOf) => {
         // Given:
-        const failure = new NotFoundFailure()
+        const issue = issueOf()
 
         // Then:
-        expect(Http.fromError(failure)).toBe(failure)
+        expect(Http.fromError(issue)).toBe(issue)
+      })
+
+      it('should return a cancel from another package copy untouched, recognized by its brand', () => {
+        // Given: an issue branded by another copy of the package
+        const cancel = Object.assign(
+          Object.create({ [Symbol.for('@ts-foundation/core/issue')]: true }),
+          { code: IssueCode.OperationCanceled },
+        )
+
+        // Then:
+        expect(Http.fromError(cancel)).toBe(cancel)
       })
 
     })
@@ -166,6 +172,14 @@ describe(Http.name, () => {
 
     it('should throw the converted failure', () => {
       expect(() => Http.throwFailure(clientError(404, data))).toThrow(UpstreamFailure)
+    })
+
+    it('should throw a cancel as it is', () => {
+      // Given:
+      const cancel = new OperationCanceledIssue()
+
+      // Then:
+      expect(() => Http.throwFailure(cancel)).toThrow(cancel)
     })
 
   })
