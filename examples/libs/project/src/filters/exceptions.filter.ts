@@ -147,12 +147,7 @@ export class ExceptionsFilter implements ExceptionFilter {
     const { error, http_status } = reportOf(exception)
     const { env } = this.config
 
-    this.log({
-      error,
-      exception,
-      http_status,
-      request,
-    })
+    this.log({ error, http_status, request, exception })
 
     http
       .getResponse<FastifyReply>()
@@ -170,16 +165,16 @@ export class ExceptionsFilter implements ExceptionFilter {
     const { code, message } = error
     const failure = isFailure(exception) ? exception : undefined
     const entry = {
+      sender: failure?.sender ?? ExceptionsFilter.name,
+      method: failure?.method,
+      code,
+      message,
       args: {
         failure_args: failure?.args,
         http_status,
         request_id: request.id,
         url: `${ request.method } ${ request.url }`,
       },
-      code,
-      message,
-      method: failure?.method,
-      sender: failure?.sender ?? ExceptionsFilter.name,
       stack: http_status >= HttpStatus.InternalServerError && exception instanceof Error ? exception.stack : undefined,
     }
 
