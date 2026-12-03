@@ -12,7 +12,7 @@ import { API_KEYS_CALLER_SHARED, API_KEYS_USED_SHARED } from '../const/api-keys.
 import { ApiKeyResponseDto } from '../dto/api-key-response.dto'
 import { CreatedApiKeyResponseDto } from '../dto/created-api-key-response.dto'
 import { ApiKeysRepository } from '../entities/api-key/api-key.repository'
-import type { ApiKeyRow, ApiKeyUse } from '../entities/api-key/api-key.types'
+import type { ApiKeyRow, ApiKeyTouchArgs } from '../entities/api-key/api-key.types'
 import type { ApiKeysService } from '../interfaces/api-keys.interfaces'
 import type {
   ApiKeyCreateArgs,
@@ -78,6 +78,11 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
     return Object.assign(new CreatedApiKeyResponseDto(), apiKeyOf(row), { key })
   }
 
+  @Method.TryCatch({
+    logging: {
+      args: ({ name, role }: ApiKeyIssueArgs) => ({ name, role }),
+    },
+  })
   async issue ({ name, role }: ApiKeyIssueArgs): Promise<ApiKeyIssued | never> {
     const { key, row } = await this.insertKey({ name, role })
 
@@ -154,8 +159,8 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
     const { caller } = await this.findCaller(apiKeyHashOf(key))
 
     if (caller) {
-      this
-        .noteUse(caller.id)
+      void this
+        .touchKey(caller.id)
         .catch(Resolve.asVoid)
     }
 
@@ -204,8 +209,8 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
     by: (id: string) => id,
     ttl_ms: 5_000,
   })
-  private async noteUse (id: string): Promise<void> {
-    await this.markUsed([{
+  private async touchKey (id: string): Promise<void> {
+    await this.touch([{
       id,
       used_at: Date.now(),
     }])
@@ -215,19 +220,21 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
    * @description Writes a batch of uses, the latest per key, so `last_used_at` is at most about 10 seconds late; a
    * batch is sent again after a crash, which `greatest` makes harmless.
    */
-  @Method.Bulk<ApiKeyUse>({
+  @Method.Bulk<ApiKeyTouchArgs>({
     amount: 100,
     per_ms: 5_000,
     shared: API_KEYS_USED_SHARED,
   })
   @Method.TryCatch({ logging: true })
-  private async markUsed (uses: ApiKeyUse[]): Promise<void> {
+  private async touch (uses: ApiKeyTouchArgs[]): Promise<void> {
     const latest = new Map<string, number>()
 
-    uses.forEach(({ id, used_at }) => latest.set(id, Math.max(latest.get(id) ?? 0, used_at)))
+    uses.forEach(({ id, used_at }) =>
+      latest.set(id, Math.max(latest.get(id) ?? 0, used_at)),
+    )
 
     await this.repository
-      .markUsed(
+      .touch(
         [...latest].map(([id, used_at]) => ({ id, used_at })),
       )
   }

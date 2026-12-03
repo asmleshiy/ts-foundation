@@ -3,7 +3,7 @@ import { DatabaseRepository } from '@packages/database'
 import { sql } from 'drizzle-orm'
 
 import { apiKeys } from './api-key.table'
-import type { ApiKeyRow, ApiKeyUse } from './api-key.types'
+import type { ApiKeyRow, ApiKeyTouchArgs } from './api-key.types'
 
 /**
  * @description The queries of `api_keys` beyond the common ones.
@@ -28,7 +28,7 @@ export class ApiKeysRepository extends DatabaseRepository<typeof apiKeys> {
   /**
    * @description One update for every use: `last_used_at` moves to the latest `used_at` of a key, never back.
    */
-  async markUsed (uses: ApiKeyUse[]): Promise<void | never> {
+  async touch (uses: ApiKeyTouchArgs[]): Promise<void | never> {
     if (!uses.length) return
 
     const rows = uses.map(({ id, used_at }) => sql`(${ id }::uuid, ${ new Date(used_at) }::timestamptz)`)

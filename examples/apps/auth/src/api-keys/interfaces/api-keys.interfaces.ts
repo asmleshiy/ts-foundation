@@ -8,5 +8,5 @@ export interface ApiKeysService {
   /**
    * @description Creates a key without a caller, so without the role check of the route: the first owner's.
    */
-  issue (args: ApiKeyIssueArgs): Promise<ApiKeyIssued>
+  issue (args: ApiKeyIssueArgs): Promise<ApiKeyIssued | never>
 }

@@ -1,3 +1,4 @@
+import { SERVER_ISSUES_LOGGING } from '@examples/project'
 import { Injectable } from '@nestjs/common'
 import type { AuthCaller } from '@packages/auth'
 import type { ApiKeyVerifyArgs, ApiKeyVerifyService } from '@packages/auth/api-key'
@@ -21,6 +22,12 @@ export class AuthClientVerifyProvider implements ApiKeyVerifyService {
     private readonly provider: AuthClientProvider,
   ) {}
 
+  @Method.TryCatch({
+    logging: {
+      ...SERVER_ISSUES_LOGGING,
+      args: ({ ip }: ApiKeyVerifyArgs) => ({ ip }),
+    },
+  })
   async verify (args: ApiKeyVerifyArgs): Promise<AuthCaller | undefined | never> {
     const { caller } = await this.lookup(args)
 

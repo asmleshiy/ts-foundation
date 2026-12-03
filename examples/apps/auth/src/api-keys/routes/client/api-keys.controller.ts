@@ -36,13 +36,9 @@ export class ApiKeysController {
   @Post()
   create (
     @Auth.Caller() caller: AuthCaller,
-    @Body() body: CreateApiKeyBodyDto,
+    @Body() { name, role }: CreateApiKeyBodyDto,
   ): Promise<CreatedApiKeyResponseDto> {
-    return this.provider.create({
-      caller,
-      name: body.name,
-      role: body.role,
-    })
+    return this.provider.create({ caller, name, role })
   }
 
   @Docs.Route({
@@ -83,12 +79,9 @@ export class ApiKeysController {
   @Delete(':id')
   revoke (
     @Auth.Caller() caller: AuthCaller,
-    @Param() params: ApiKeyParamsDto,
+    @Param() { id }: ApiKeyParamsDto,
   ): Promise<ApiKeyResponseDto> {
-    return this.provider.revoke({
-      caller,
-      id: params.id,
-    })
+    return this.provider.revoke({ caller, id })
   }
 
 }

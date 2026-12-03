@@ -510,6 +510,27 @@ const config: Linter.Config[] = defineConfig(
       [`${ lintTS }/consistent-type-imports`]: 'off',
     },
   },
+  {
+    /**
+     * An app provider's public method reports its own errors, whoever calls it, so no call path relies on another
+     * method's `TryCatch`. A `TryCatch` reports an issue once, so covering an already covered call logs nothing twice.
+     */
+    files: ['examples/apps/**/*.provider.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          message: 'A public method of an app provider carries `@Method.TryCatch`',
+          selector: [
+            'ClassDeclaration[decorators.0.expression.callee.name="Injectable"] > ClassBody > ',
+            'MethodDefinition[kind="method"][static=false]',
+            ':not([accessibility="private"]):not([accessibility="protected"]):not([key.type="PrivateIdentifier"])',
+            ':not(:has(Decorator MemberExpression[property.name="TryCatch"]))',
+          ].join(''),
+        },
+      ],
+    },
+  },
 )
 
 export default config
