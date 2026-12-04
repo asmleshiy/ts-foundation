@@ -64,6 +64,7 @@ type Decoded = {
 
 type Listener = {
   channel: BroadcastChannel<unknown>
+  concurrency: number
   group?: string
   scope: TsFoundationScope
 }
@@ -97,13 +98,22 @@ const checkChannel = (decorator: string, channel: unknown): BroadcastChannel<unk
 }
 
 const checkListener = (args: BroadcastListenerArgs<unknown> | undefined): Listener => {
-  const { channel, group } = args || {}
+  const { channel, concurrency, group } = args || {}
   const checked = checkChannel(LISTENER, channel)
   const scope = scopeOf(LISTENER, args?.scope)
 
+  if (concurrency !== undefined && (!Number.isInteger(concurrency) || concurrency < 1)) {
+    throw new TypeFailure({ message: `${ LISTENER } takes concurrency as a positive integer` })
+  }
+
   if (group === undefined) {
+    if (concurrency !== undefined) {
+      throw new TypeFailure({ message: `${ LISTENER } takes concurrency with a group only` })
+    }
+
     return {
       channel: checked,
+      concurrency: 1,
       scope,
     }
   }
@@ -114,6 +124,7 @@ const checkListener = (args: BroadcastListenerArgs<unknown> | undefined): Listen
 
   return {
     channel: checked,
+    concurrency: concurrency ?? 1,
     group,
     scope,
   }
@@ -255,14 +266,20 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
 }
 
 /**
- * @description Subscribes `method` to the listener's channel once a bus store is registered, until
- * `TsFoundation.dispose(owner)`. A rejection is reported, then the handler resolves to the bus store.
+ * @description Subscribes `method` to the listener's channel once a bus store is registered, `concurrency` times (so
+ * many members of its group), until `TsFoundation.dispose(owner)`. A rejection is reported, then the handler resolves
+ * to the bus store.
  */
 const listen = ({ listener, method, owner, self }: Listen): void => {
-  const { channel, group, scope } = listener
+  const {
+    channel,
+    concurrency,
+    group,
+    scope,
+  } = listener
+  const unsubscribes: BusUnsubscribe[] = []
 
   let stopped = false
-  let unsubscribe: BusUnsubscribe | undefined
 
   const sender = classNameOf(self) ?? 'unknown'
   const fn = qualifiedName(self, method.name)
@@ -338,7 +355,7 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
     }
   }
 
-  const subscribe = (bus: BusStore): void => {
+  const member = (bus: BusStore): void => {
     void bus
       .subscribe({
         channel: channel.name,
@@ -348,7 +365,7 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
       .then(
         async stop => {
           if (stopped) await stop()
-          else unsubscribe = stop
+          else unsubscribes.push(stop)
         },
         (cause: unknown) => reportBusFailure({
           cause,
@@ -361,12 +378,18 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
       )
   }
 
+  const subscribe = (bus: BusStore): void => {
+    for (let index = 0; index < concurrency; index++) {
+      member(bus)
+    }
+  }
+
   const cancel = whenStore('bus', subscribe, scope)
 
   registerDisposer(owner, async () => {
     stopped = true
     cancel()
-    await unsubscribe?.()
+    await Promise.all(unsubscribes.splice(0).map(async stop => stop()))
   }, scope)
 }
 
@@ -410,15 +433,18 @@ export function BroadcastFn<T> (args: BroadcastArgs<T>): FnDecorator<BroadcastMe
 }
 
 /**
- * @description Calls the method with the data of every message published on `channel`, in this service or
- * another one. Without `group`, every listening process gets each message published while it listens, at most
- * once; with `group`, one process of the group gets it, at least once, and messages published while none runs
- * wait for the next one. A listener handles one message at a time. Its rejection is reported to the logger set
- * with `TsFoundation.setLogger` at `error`, as `Method.TryCatch` reports (once, nothing for a canceled issue or one
- * a `TryCatch` under it reported), without the message's data, and is not retried: stack `Method.Retry` under it.
- * The method stays callable as before. With a telemetry hook in its scope, each message is handled in a consumer
- * span named `process <channel>`, continuing the trace the message carries, and records `broadcast.received` before
- * the method runs and `broadcast.handled` once it settles, `ok` or `error` (nothing for a canceled issue).
+ * @description Calls the method with the data of every message published on `channel`, in this service or another one.
+ * Without `group`, every listening process gets each message published while it listens, at most once; with `group`,
+ * one process of the group gets it, at least once, and messages published while none runs wait for the next one. A
+ * listener handles one message at a time; with `group`, `concurrency` (`1` by default) makes it so many members of the
+ * group in this process, each handling one message and acknowledging it once its call settles, so the method is called
+ * concurrently and must be safe to; on Redis each member is a consumer of the group with its own loop reading the
+ * stream. `concurrency` without `group` throws `TypeFailure`. A rejection is reported to the logger set with
+ * `TsFoundation.setLogger` at `error`, as `Method.TryCatch` reports (once, nothing for a canceled issue or one a
+ * `TryCatch` under it reported), without the message's data, and is not retried: stack `Method.Retry` under it. The
+ * method stays callable as before. With a telemetry hook in its scope, each message is handled in a consumer span named
+ * `process <channel>`, continuing the trace the message carries, and records `broadcast.received` before the method
+ * runs and `broadcast.handled` once it settles, `ok` or `error` (nothing for a canceled issue).
  *
  * A static method listens from the class's definition; an instance method from each instance's creation: on its
  * own with standard decorators, and only in a class marked `@Class.Active()` with legacy ones

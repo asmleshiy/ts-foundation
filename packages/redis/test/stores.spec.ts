@@ -1,4 +1,6 @@
 import { faker } from '@faker-js/faker'
+import { Broadcast, Fn } from '@ts-foundation/core/decorators'
+import { TsFoundation } from '@ts-foundation/core/lifecycle'
 import { BusSubscribeArgs, BusUnsubscribe, StoreKey } from '@ts-foundation/core/stores'
 import { sleep } from '@ts-foundation/core/utils'
 import {
@@ -358,6 +360,61 @@ describe.each(REDIS_TARGETS)('Redis stores on %s', (_name, start) => {
       release()
       await Promise.all(stops.map(stop => stop()))
       vi.restoreAllMocks()
+    })
+
+    describe('when a group listener has concurrency', () => {
+
+      let releases: Array<() => void>
+      let handler: ReturnType<typeof vi.fn<(message: string) => Promise<void>>>
+
+      const pendingOf = async (): Promise<number> => {
+        const [count] = await redis.client.call('XPENDING', `broadcast:{${ channel }}:stream`, group) as [number]
+
+        return count
+      }
+
+      beforeEach(() => {
+        releases = []
+        handler = vi.fn(async () => new Promise<void>(resolve => {
+          releases.push(resolve)
+        }))
+        TsFoundation.setStore({ bus: slowStore({ poll_ms: POLL_MS }) })
+      })
+
+      afterEach(async () => {
+        releases.forEach(resolve => resolve())
+        await TsFoundation.dispose()
+        TsFoundation.reset()
+      })
+
+      it('should hand each member its own message and acknowledge it once its own handler settles', async () => {
+        // Given:
+        const messages = [faker.string.alpha(10), faker.string.alpha(10)]
+        const broadcast = Broadcast.channel<string>(channel)
+        const publish = Fn.Broadcast({ channel: broadcast })(async (next: string): Promise<string> => next)
+
+        Fn.BroadcastListener({
+          channel: broadcast,
+          concurrency: messages.length,
+          group,
+        })(handler)
+        await sleep(SETTLE_MS)
+        await Promise.all(messages.map(async next => publish(next)))
+        await vi.waitFor(() => expect(handler).toHaveBeenCalledTimes(messages.length), { timeout: WAKE_MS })
+
+        expect(handler.mock.calls.map(([next]) => next)).toEqual(expect.arrayContaining(messages))
+        expect(await pendingOf()).toBe(messages.length)
+
+        // When:
+        releases[0]?.()
+
+        // Then:
+        await vi.waitFor(async () => expect(await pendingOf()).toBe(1), { timeout: WAKE_MS })
+
+        releases[1]?.()
+        await vi.waitFor(async () => expect(await pendingOf()).toBe(0), { timeout: WAKE_MS })
+      })
+
     })
 
     it('should wake a subscription at once on a publish', async () => {

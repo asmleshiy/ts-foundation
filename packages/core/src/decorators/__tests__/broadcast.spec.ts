@@ -57,6 +57,34 @@ describe('Method.Broadcast', () => {
   const publisherOf = (target: BroadcastChannel<User>): () => Promise<User> =>
     Fn.Broadcast({ channel: target })(async (): Promise<User> => body())
 
+  const poolFn = (concurrency?: number): (message: User) => unknown => Fn.BroadcastListener({
+    channel,
+    concurrency,
+    group: faker.string.alpha(10),
+  })((message: User): unknown => received(message))
+
+  const usersOf = (count: number): User[] => faker.helpers.multiple(() => ({
+    id: faker.string.uuid(),
+    name: faker.person.fullName(),
+  }), { count })
+
+  const publishAll = async (users: readonly User[]): Promise<void> => {
+    const publish = publisherOf(channel)
+
+    users.forEach(next => body.mockResolvedValueOnce(next))
+    await Promise.all(users.map(async () => publish()))
+  }
+
+  const hold = (): Array<() => void> => {
+    const releases: Array<() => void> = []
+
+    received.mockImplementation(async () => new Promise<void>(resolve => {
+      releases.push(resolve)
+    }))
+
+    return releases
+  }
+
   beforeEach(() => {
     bus = new MemoryBusStore()
     log = vi.fn()
@@ -299,9 +327,112 @@ describe('Method.Broadcast', () => {
 
     })
 
+    describe('when a group listener has concurrency', () => {
+
+      it('should handle so many messages at once, taking the next as one settles', async () => {
+        // Given:
+        const concurrency = faker.number.int({ min: 2, max: 4 })
+        const releases = hold()
+
+        poolFn(concurrency)
+        await sleep(SETTLE_MS)
+        await publishAll(usersOf(concurrency + 1))
+        await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(concurrency))
+
+        // When:
+        releases[0]?.()
+
+        // Then:
+        await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(concurrency + 1))
+      })
+
+      it('should NOT start more than so many at once', async () => {
+        // Given:
+        const concurrency = faker.number.int({ min: 2, max: 4 })
+
+        hold()
+        poolFn(concurrency)
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publishAll(usersOf(concurrency + 1))
+        await sleep(SETTLE_MS)
+
+        // Then:
+        expect(received).toHaveBeenCalledTimes(concurrency)
+      })
+
+      it('should handle each message once', async () => {
+        // Given:
+        const users = usersOf(faker.number.int({ min: 5, max: 10 }))
+
+        poolFn(faker.number.int({ min: 2, max: 4 }))
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publishAll(users)
+        await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(users.length))
+        await sleep(SETTLE_MS)
+
+        // Then:
+        expect(received.mock.calls.map(([message]) => message)).toEqual(expect.arrayContaining(users))
+        expect(received).toHaveBeenCalledTimes(users.length)
+      })
+
+      it('should stop every member once disposed', async () => {
+        // Given:
+        const sut = poolFn(faker.number.int({ min: 2, max: 4 }))
+        const unsubscribes = vi.fn()
+        const subscribe = bus.subscribe.bind(bus)
+
+        vi.spyOn(bus, 'subscribe').mockImplementation(async args => {
+          const stop = await subscribe(args)
+
+          return async () => {
+            unsubscribes()
+            await stop()
+          }
+        })
+        TsFoundation.setStore({ bus: undefined })
+        TsFoundation.setStore({ bus })
+        await sleep(SETTLE_MS)
+
+        // When:
+        await TsFoundation.dispose(sut)
+        await publishAll(usersOf(2))
+        await sleep(SETTLE_MS)
+
+        // Then:
+        expect(received).not.toHaveBeenCalled()
+      })
+
+    })
+
   })
 
   describe('edge cases', () => {
+
+    describe('when a group listener has concurrency 1 or none', () => {
+
+      it.each([1, undefined])('should handle one message at a time with %s', async concurrency => {
+        // Given:
+        const releases = hold()
+
+        poolFn(concurrency)
+        await sleep(SETTLE_MS)
+        await publishAll(usersOf(2))
+        await sleep(SETTLE_MS)
+
+        expect(received).toHaveBeenCalledOnce()
+
+        // When:
+        releases[0]?.()
+
+        // Then:
+        await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(2))
+      })
+
+    })
 
     describe('when the bus is registered after the publish', () => {
 
@@ -710,6 +841,39 @@ describe('Method.Broadcast', () => {
         expect(() => Method.BroadcastListener({
           channel,
           group: '',
+        })).toThrow(TypeFailure)
+      })
+
+    })
+
+    describe('when concurrency is not a positive integer', () => {
+
+      it.each<[string, unknown]>([
+        ['zero', 0],
+        ['negative', -1],
+        ['a fraction', 1.5],
+        ['NaN', Number.NaN],
+        ['a string', '2'],
+      ])('should throw TypeFailure for %s', (_case, concurrency) => {
+        // When:
+        const create = (): unknown => Reflect.apply(Method.BroadcastListener, undefined, [{
+          channel,
+          concurrency,
+          group: faker.string.alpha(10),
+        }])
+
+        // Then:
+        expect(create).toThrow(TypeFailure)
+      })
+
+    })
+
+    describe('when concurrency is set without a group', () => {
+
+      it('should throw TypeFailure', () => {
+        expect(() => Method.BroadcastListener({
+          channel,
+          concurrency: 2,
         })).toThrow(TypeFailure)
       })
 

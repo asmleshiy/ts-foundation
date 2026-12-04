@@ -224,6 +224,14 @@ export type BroadcastListenerArgs<T> = {
   channel: BroadcastChannel<T>
 
   /**
+   * How many of the group's messages the listener handles at once in this process, each acknowledged once its own
+   * call settles: so many members of the group, per instance for an instance method. With `group` only; the method
+   * is called concurrently, so it must be safe to.
+   * @default 1
+   */
+  concurrency?: number
+
+  /**
    * The group of processes sharing the messages: one of them gets each message, at least once, and messages
    * published while none listens wait for the next one. Without it, every listening process gets each message
    * published while it listens, at most once.
