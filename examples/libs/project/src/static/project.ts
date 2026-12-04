@@ -11,6 +11,7 @@ import {
 import { DEBUG_SERVICE, DebugService } from '@packages/debug'
 import { Config } from '@ts-foundation/config'
 import { ValidationFailure } from '@ts-foundation/core/exceptions'
+import type { TsFoundationScope } from '@ts-foundation/core/lifecycle'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
 import { Http } from '@ts-foundation/core/operators'
 import { CommandFactory } from 'nest-commander'
@@ -32,6 +33,11 @@ import { configReportOf } from '../utils/config-report'
 import { foundationLoggerOf } from '../utils/foundation-logger'
 
 import { ProjectTelemetry } from './project-telemetry'
+
+type CreatedArgs<T extends INestApplicationContext> = {
+  app: T
+  scopes: readonly TsFoundationScope[]
+}
 
 type CreatedApp<T extends INestApplicationContext> = {
   app: T
@@ -58,23 +64,26 @@ const checkConfigs = (): void => {
 
 /**
  * @description Hands the library's logs to the app's debug service, has `Method.TryCatch` turn an HTTP client's errors
- * into the library's HTTP failures, starts the telemetry when an OTLP endpoint is set, and runs the app's
- * `Bootstrap.OnCreate` hooks; an app whose hooks fail is closed before the failure is thrown.
+ * into the library's HTTP failures, starts the telemetry when an OTLP endpoint is set, each for the global scope and
+ * every scope in `scopes`, and runs the app's `Bootstrap.OnCreate` hooks; an app whose hooks fail is closed before the
+ * failure is thrown.
  */
-const created = async <T extends INestApplicationContext> (app: T): Promise<CreatedApp<T> | never> => {
+const created = async <T extends INestApplicationContext> ({
+  app,
+  scopes,
+}: CreatedArgs<T>): Promise<CreatedApp<T> | never> => {
   const debugService = app.get<DebugService>(DEBUG_SERVICE)
 
   TsFoundation
+    .scopes(scopes)
     .setLogger({ logger: foundationLoggerOf({ service: debugService }) })
     .setTransformers({ transformers: [Http.issueOf] })
 
   const confService = app.get<ConfService>(CONF_SERVICE)
   const settings = confService.get<ProjectConfig>(PROJECT_CONFIG)
+  const telemetry = confService.get<ProjectTelemetryConfig>(PROJECT_TELEMETRY_CONFIG)
 
-  ProjectTelemetry.start({
-    settings,
-    telemetry: confService.get<ProjectTelemetryConfig>(PROJECT_TELEMETRY_CONFIG),
-  })
+  ProjectTelemetry.start({ scopes, settings, telemetry })
 
   const manager = app.get<BootstrapManager>(BOOTSTRAP_MANAGER)
 
@@ -99,7 +108,10 @@ const created = async <T extends INestApplicationContext> (app: T): Promise<Crea
 /**
  * @description Builds `ProjectModule` around the app's module, checks the configs and runs the create hooks.
  */
-const create = async ({ module }: ProjectBootstrapArgs): Promise<CreatedApp<NestFastifyApplication> | never> => {
+const create = async ({
+  module,
+  scopes = [],
+}: ProjectBootstrapArgs): Promise<CreatedApp<NestFastifyApplication> | never> => {
   const project = ProjectModule.forRoot({ module })
 
   checkConfigs()
@@ -113,20 +125,21 @@ const create = async ({ module }: ProjectBootstrapArgs): Promise<CreatedApp<Nest
     },
   )
 
-  return created(app)
+  return created({ app, scopes })
 }
 
 /**
  * @description Starts the app: `create`, then it listens. `return503OnClosing` answers new requests with 503 from
- * Nest's first shutdown step, before modules close their connections.
+ * Nest's first shutdown step, before modules close their connections. The library's logger, transformers and
+ * telemetry are set for the global scope and every scope in `scopes`, the scopes of the app's modules.
  */
-const bootstrap = async ({ module }: ProjectBootstrapArgs): Promise<INestApplication | never> => {
+const bootstrap = async ({ module, scopes }: ProjectBootstrapArgs): Promise<INestApplication | never> => {
   const {
     app,
     debugService,
     manager,
     settings,
-  } = await create({ module })
+  } = await create({ module, scopes })
   const { env, port, version } = settings
 
   await app.listen(port, PROJECT_HOST)
@@ -149,15 +162,18 @@ const bootstrap = async ({ module }: ProjectBootstrapArgs): Promise<INestApplica
 /**
  * @description Runs the app's CLI: `ProjectCliModule` around `module`, which holds the commands, created without the
  * HTTP server, the configs checked and the create hooks run as for the served app, then the command the arguments
- * name; the context is closed after, whether the command resolves or throws.
+ * name; the context is closed after, whether the command resolves or throws. `scopes` as for `bootstrap`.
  */
-const cli = async ({ module }: ProjectBootstrapArgs): Promise<void | never> => {
+const cli = async ({ module, scopes = [] }: ProjectBootstrapArgs): Promise<void | never> => {
   const project = ProjectCliModule.forRoot({ module })
 
   checkConfigs()
 
   const context = await CommandFactory.createWithoutRunning(project, { bufferLogs: true })
-  const { app } = await created(context)
+  const { app } = await created({
+    app: context,
+    scopes,
+  })
 
   try {
     await CommandFactory.runApplication(app)

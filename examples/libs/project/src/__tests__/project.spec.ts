@@ -17,7 +17,7 @@ import { Bootstrap } from '@packages/bootstrap'
 import { Config } from '@ts-foundation/config'
 import { Method } from '@ts-foundation/core/decorators'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
-import { Resolve } from '@ts-foundation/core/operators'
+import { Http, Resolve } from '@ts-foundation/core/operators'
 import { Field } from '@ts-foundation/schema'
 import request from 'supertest'
 import {
@@ -54,6 +54,8 @@ vi.mock('pino', async original => ({
 
 const OTHER = 'SOME_PROJECT_KEY'
 
+const reporting = TsFoundation.newScope({ name: 'reporting' })
+
 class Reporter {
 
   @Method.TryCatch({
@@ -62,6 +64,18 @@ class Reporter {
   })
   fail (): void {
     throw new Error('some report')
+  }
+
+}
+
+class ScopedReporter {
+
+  @reporting.Method.TryCatch({
+    logging: true,
+    resolve: Resolve.asVoid,
+  })
+  fail (): void {
+    throw new Error('some scoped report')
   }
 
 }
@@ -197,6 +211,7 @@ describe('Project.bootstrap', () => {
     vi.restoreAllMocks()
     Config.reset()
     TsFoundation.reset()
+    reporting.reset()
   })
 
   describe('happy path', () => {
@@ -340,6 +355,40 @@ describe('Project.bootstrap', () => {
           method: 'fail',
           sender: 'Reporter',
         }))
+      })
+
+      it('should report the logs of a scope it is handed through pino, over the scope\'s own logger', async () => {
+        // Given:
+        reporting.setLogger({ logger: null })
+        stubProject(0)
+        sut = await Project.bootstrap({
+          module: PingModule,
+          scopes: [reporting],
+        })
+
+        // When:
+        new ScopedReporter().fail()
+
+        // Then:
+        expect(pinoLog).toHaveBeenCalledWith(expect.objectContaining({
+          message: 'some scoped report',
+          sender: 'ScopedReporter',
+        }))
+      })
+
+      it('should give a scope it is handed the HTTP transformer', async () => {
+        // Given:
+        reporting.setTransformers({ transformers: [] })
+        stubProject(0)
+
+        // When:
+        sut = await Project.bootstrap({
+          module: PingModule,
+          scopes: [reporting],
+        })
+
+        // Then:
+        expect(reporting.transformers).toEqual([Http.issueOf])
       })
 
     })

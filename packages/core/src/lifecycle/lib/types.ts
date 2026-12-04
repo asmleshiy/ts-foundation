@@ -151,6 +151,17 @@ export type TsFoundationTransformersArgs = {
 }
 
 /**
+ * @description What `TsFoundation.scopes(list)` returns: setters that set the global scope and each scope of the list
+ * with the same value, each returning the same builder for the next call. A value goes through each scope's own
+ * setter, so `undefined` goes back to the default for the global scope and to the global scope's for the others.
+ */
+export interface TsFoundationScopes {
+  setLogger (args: TsFoundationLoggerArgs): TsFoundationScopes
+  setTelemetry (args: TsFoundationTelemetryArgs): TsFoundationScopes
+  setTransformers (args: TsFoundationTransformersArgs): TsFoundationScopes
+}
+
+/**
  * @description `setCacheSweep` args.
  */
 export type TsFoundationCacheSweepArgs = {

@@ -1,9 +1,12 @@
+import { TypeFailure } from '../../exceptions'
+
 import { Registration, registrations } from './registry'
 import { globalScope, isScope, TsFoundationScope } from './scope'
 import {
   TsFoundationCacheSweepArgs,
   TsFoundationLoggerArgs,
   TsFoundationScopeArgs,
+  TsFoundationScopes,
   TsFoundationStores,
   TsFoundationTelemetryArgs,
   TsFoundationTransformersArgs,
@@ -17,9 +20,47 @@ const isDue = ({ owner, scope }: Registration, target: object | undefined): bool
 }
 
 /**
+ * @description The global scope, then each scope of `scopes` not already in, in order; anything but an array of
+ * scopes throws `TypeFailure`.
+ */
+const scopesOf = (scopes: unknown): TsFoundationScope[] => {
+  if (!Array.isArray(scopes) || !scopes.every(isScope)) {
+    throw new TypeFailure({ message: 'TsFoundation.scopes takes an array of scopes made by TsFoundation.newScope' })
+  }
+
+  return [...new Set([globalScope(), ...scopes])]
+}
+
+/**
+ * @description A builder setting every scope of `targets` with each call.
+ */
+const scopesBuilder = (targets: readonly TsFoundationScope[]): TsFoundationScopes => {
+  const builder: TsFoundationScopes = Object.freeze({
+    setLogger: (args: TsFoundationLoggerArgs): TsFoundationScopes => {
+      targets.forEach(scope => scope.setLogger(args))
+
+      return builder
+    },
+    setTelemetry: (args: TsFoundationTelemetryArgs): TsFoundationScopes => {
+      targets.forEach(scope => scope.setTelemetry(args))
+
+      return builder
+    },
+    setTransformers: (args: TsFoundationTransformersArgs): TsFoundationScopes => {
+      targets.forEach(scope => scope.setTransformers(args))
+
+      return builder
+    },
+  })
+
+  return builder
+}
+
+/**
  * @description Library-wide controls. `setLogger`, `setTelemetry`, `setTransformers`, `setCacheSweep`, `setStore` and
  * `reset` configure the global scope, the scope of every decorator that names none, and return it for the next call;
- * `newScope` makes another scope.
+ * `newScope` makes another scope; `scopes(list)` sets a logger, a telemetry hook and transformers on the global scope
+ * and every scope of the list at once: one of each for a service's every scope.
  *
  * @example
  *
@@ -33,6 +74,10 @@ const isDue = ({ owner, scope }: Registration, target: object | undefined): bool
  *     client: new Redis(process.env.REDIS_URL),
  *     prefix: 'billing:',
  *   }))
+ *
+ * TsFoundation
+ *   .scopes([billing, mailer])
+ *   .setTelemetry({ telemetry: otelTelemetry() })
  *
  * process.once('SIGTERM', async () => {
  *   await TsFoundation.dispose() // sends buffered Bulk batches, settles queued Throttle and Concurrency calls
@@ -78,6 +123,15 @@ export abstract class TsFoundation {
    * console logger, no telemetry, no transformer, a 60-second sweep and no store again.
    */
   static reset = (): TsFoundationScope => globalScope().reset()
+
+  /**
+   * @description A builder whose `setLogger`, `setTelemetry` and `setTransformers` set the global scope and each scope
+   * of `scopes` with the same value, a scope listed twice or the global scope listed once more being set once, and
+   * return the builder for the next call. One telemetry hook set so is shared, its events telling the scopes apart by
+   * name. An empty list is the global scope only; anything but an array of scopes throws `TypeFailure`. A setter's
+   * own check (transformers an array of functions) throws on the global scope, before any other scope is set.
+   */
+  static scopes = (scopes: readonly TsFoundationScope[]): TsFoundationScopes => scopesBuilder(scopesOf(scopes))
 
   /**
    * @description A new scope named `name`, configured with the same builder, for a library, a module or a test that

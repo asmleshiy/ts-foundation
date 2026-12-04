@@ -11,10 +11,11 @@ let sdk: NodeSdk | undefined
 
 /**
  * @description Starts the OpenTelemetry Node SDK unless `OTEL_SDK_DISABLED` is set, its exporters set by the `OTEL_*`
- * variables, the resource named by the project, and gives the library's decorators `otelTelemetry()`; once per
- * process. `otelTelemetry()` takes its meter on the call, so it comes after the SDK.
+ * variables, the resource named by the project, and gives the library's decorators `otelTelemetry()`, one hook for
+ * the global scope and every scope in `scopes`; once per process. `otelTelemetry()` takes its meter on the call, so it
+ * comes after the SDK.
  */
-const start = ({ settings, telemetry }: ProjectTelemetryStartArgs): void => {
+const start = ({ scopes = [], settings, telemetry }: ProjectTelemetryStartArgs): void => {
   const { disabled } = telemetry || {}
 
   if (disabled || sdk) return
@@ -34,7 +35,9 @@ const start = ({ settings, telemetry }: ProjectTelemetryStartArgs): void => {
     },
   })
 
-  TsFoundation.setTelemetry({ telemetry: otelTelemetry() })
+  TsFoundation
+    .scopes(scopes)
+    .setTelemetry({ telemetry: otelTelemetry() })
 }
 
 /**

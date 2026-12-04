@@ -3,9 +3,11 @@ import {
   DynamicModule,
   Type,
 } from '@nestjs/common'
+import type { TsFoundationScope } from '@ts-foundation/core/lifecycle'
 
 export type ProjectBootstrapArgs = {
   module: DynamicModule | Type
+  scopes?: readonly TsFoundationScope[]
 }
 
 export type ProjectConfig = {
@@ -21,6 +23,7 @@ export type ProjectTelemetryConfig = {
 }
 
 export type ProjectTelemetryStartArgs = {
+  scopes?: readonly TsFoundationScope[]
   settings: ProjectConfig
   telemetry: ProjectTelemetryConfig
 }
