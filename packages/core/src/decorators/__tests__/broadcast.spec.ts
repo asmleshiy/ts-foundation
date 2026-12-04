@@ -23,6 +23,7 @@ import {
   TypeFailure,
 } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
+import { Resolve } from '../../operators'
 import { BusUnsubscribe, MemoryBusStore } from '../../stores'
 import { sleep } from '../../utils'
 
@@ -302,6 +303,50 @@ describe('Method.Broadcast', () => {
 
   describe('edge cases', () => {
 
+    describe('when the bus is registered after the publish', () => {
+
+      it('should run the method, then publish once it is registered, in call order', async () => {
+        // Given:
+        const second: User = {
+          id: faker.string.uuid(),
+          name: faker.person.fullName(),
+        }
+        const publish = vi.spyOn(bus, 'publish')
+        const sut = publisherOf(channel)
+
+        body.mockResolvedValueOnce(user).mockResolvedValueOnce(second)
+        TsFoundation.setStore({ bus: undefined })
+
+        const results = Promise.all([sut(), sut()])
+
+        await sleep(SETTLE_MS)
+
+        // When:
+        TsFoundation.setStore({ bus })
+
+        // Then:
+        await expect(results).resolves.toEqual([user, second])
+        expect(body).toHaveBeenCalledTimes(2)
+        expect(publish.mock.calls.map(([{ message }]) => JSON.parse(message).data)).toEqual([user, second])
+      })
+
+      it('should NOT publish before it is registered', async () => {
+        // Given:
+        const publish = vi.spyOn(bus, 'publish')
+
+        TsFoundation.setStore({ bus: undefined })
+
+        // When:
+        void publisherOf(channel)().catch(Resolve.asVoid)
+        await sleep(SETTLE_MS)
+
+        // Then:
+        expect(body).toHaveBeenCalledOnce()
+        expect(publish).not.toHaveBeenCalled()
+      })
+
+    })
+
     describe('when the bus is registered after the listener', () => {
 
       it('should listen once it is registered', async () => {
@@ -541,18 +586,84 @@ describe('Method.Broadcast', () => {
 
     })
 
-    describe('when no bus store is registered', () => {
+    describe('when a call waiting for the bus store is canceled', () => {
 
-      it('should reject with TypeFailure without running the method', async () => {
+      it('should reject with OperationCanceledIssue once its signal aborts, publishing nothing', async () => {
         // Given:
+        const controller = new AbortController()
+        const publish = vi.spyOn(bus, 'publish')
+        const sut = Fn.Broadcast({ channel })(async (signal: AbortSignal): Promise<User> => body(signal))
+
         TsFoundation.setStore({ bus: undefined })
 
+        const result = sut(controller.signal)
+
+        await sleep(SETTLE_MS)
+
         // When:
-        const result = publisherOf(channel)()
+        controller.abort()
 
         // Then:
-        await expect(result).rejects.toBeInstanceOf(TypeFailure)
-        expect(body).not.toHaveBeenCalled()
+        await expect(result).rejects.toBeInstanceOf(OperationCanceledIssue)
+        TsFoundation.setStore({ bus })
+        await sleep(SETTLE_MS)
+        expect(publish).not.toHaveBeenCalled()
+      })
+
+      it('should reject with OperationCanceledIssue on TsFoundation.dispose(), publishing nothing', async () => {
+        // Given:
+        const publish = vi.spyOn(bus, 'publish')
+
+        TsFoundation.setStore({ bus: undefined })
+
+        const result = publisherOf(channel)()
+
+        await sleep(SETTLE_MS)
+
+        // When:
+        await TsFoundation.dispose()
+
+        // Then:
+        await expect(result).rejects.toBeInstanceOf(OperationCanceledIssue)
+        TsFoundation.setStore({ bus })
+        await sleep(SETTLE_MS)
+        expect(publish).not.toHaveBeenCalled()
+      })
+
+      it('should reject with OperationCanceledIssue on disposing its scope', async () => {
+        // Given:
+        const scope = TsFoundation.newScope({ name: faker.string.alpha(10) })
+        const sut = Fn.Broadcast({
+          channel,
+          scope,
+        })(async (): Promise<User> => body())
+
+        TsFoundation.setStore({ bus: undefined })
+
+        const result = sut()
+
+        await sleep(SETTLE_MS)
+
+        // When:
+        await TsFoundation.dispose(scope)
+
+        // Then:
+        await expect(result).rejects.toBeInstanceOf(OperationCanceledIssue)
+      })
+
+      it('should reject at once when its signal has already aborted', async () => {
+        // Given:
+        const controller = new AbortController()
+        const sut = Fn.Broadcast({ channel })(async (signal: AbortSignal): Promise<User> => body(signal))
+
+        TsFoundation.setStore({ bus: undefined })
+        controller.abort()
+
+        // When:
+        const result = sut(controller.signal)
+
+        // Then:
+        await expect(result).rejects.toBeInstanceOf(OperationCanceledIssue)
       })
 
     })

@@ -1,3 +1,4 @@
+import type { BeforeApplicationShutdown } from '@nestjs/common'
 import { Injectable } from '@nestjs/common'
 import {
   DiscoveryService,
@@ -19,6 +20,7 @@ import type {
   BootstrapHookArgs,
 } from '../types/bootstrap.types'
 import { bootstrapProjectOf } from '../utils/bootstrap-project'
+import { setBootstrapRunning } from '../utils/bootstrap-running'
 
 type Hook = {
   call: BootstrapHook
@@ -41,7 +43,7 @@ type HooksInArgs = {
 }
 
 @Injectable()
-export class BootstrapProvider implements BootstrapManager {
+export class BootstrapProvider implements BeforeApplicationShutdown, BootstrapManager {
 
   constructor (
     private readonly discovery: DiscoveryService,
@@ -68,9 +70,15 @@ export class BootstrapProvider implements BootstrapManager {
       project: bootstrapProjectOf(settings),
     }
 
+    setBootstrapRunning(true)
+
     for (const hook of this.hooksOf({ key: ON_RUNNING })) {
       await this.run({ args, hook })
     }
+  }
+
+  beforeApplicationShutdown (): void {
+    setBootstrapRunning(false)
   }
 
   @Method.Timeout({ timeout_ms: HOOK_TIMEOUT_MS })

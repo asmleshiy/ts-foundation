@@ -1,5 +1,6 @@
 import {
   isIssue,
+  OperationCanceledIssue,
   RuntimeFailure,
   StoreFailure,
   TypeFailure,
@@ -17,6 +18,7 @@ import { BusStore, BusUnsubscribe } from '../../stores'
 import { Combine } from '../../types'
 import { fromJson, toJson } from '../../utils'
 
+import { canceledBy } from './abort'
 import { BroadcastChannel, isChannel } from './channel'
 import {
   classNameOf,
@@ -71,6 +73,12 @@ type Listen = Combine<
   & { listener: Listener }
 >
 
+type BusWait = {
+  owner: object
+  scope: TsFoundationScope
+  signal: AbortSignal | undefined
+}
+
 type BusFailure = {
   cause: unknown
   channel: string
@@ -124,16 +132,38 @@ const reportBusFailure = ({ cause, channel, decorator, method, scope }: BusFailu
   sender: decorator,
 })
 
-const busOf = (name: string, scope: TsFoundationScope): BusStore => {
+/**
+ * @description The scope's bus store: at once when it has one, otherwise once one is set, waiters taking it in the
+ * order they came. Rejects with `OperationCanceledIssue` when `signal` aborts or `owner` or the scope is disposed
+ * first.
+ */
+const busOf = ({ owner, scope, signal }: BusWait): Promise<BusStore> => {
   const bus = storeOf('bus', scope)
 
-  if (!bus) {
-    throw new TypeFailure({
-      message: `${ DECORATOR }({ channel: '${ name }' }) needs a bus store: set one on the scope '${ scope.name }'`,
-    })
-  }
+  if (bus) return Promise.resolve(bus)
+  if (signal?.aborted) return Promise.reject(canceledBy(signal))
 
-  return bus
+  return new Promise<BusStore>((resolve, reject) => {
+    const stops: (() => void)[] = []
+    const stop = (): void => stops.splice(0).forEach(fn => fn())
+    const cancel = (issue: OperationCanceledIssue): void => {
+      stop()
+      reject(issue)
+    }
+
+    stops.push(whenStore('bus', store => {
+      stop()
+      resolve(store)
+    }, scope))
+    stops.push(registerDisposer(owner, () => cancel(new OperationCanceledIssue()), scope))
+
+    if (!signal) return
+
+    const abort = (): void => cancel(canceledBy(signal))
+
+    signal.addEventListener('abort', abort, { once: true })
+    stops.push(() => signal.removeEventListener('abort', abort))
+  })
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -168,7 +198,6 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
   const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   return (method, scope) => async call => {
-    const bus = busOf(name, foundationScope)
     const result = await method(call)
     const message = toJson<Envelope>({
       channel: name,
@@ -180,6 +209,12 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
     if (message === undefined) {
       throw new TypeFailure({ message: `${ DECORATOR }({ channel: '${ name }' }) publishes results JSON can encode` })
     }
+
+    const bus = await busOf({
+      owner: scope.unit(),
+      scope: foundationScope,
+      signal: call.context.signal,
+    })
 
     try {
       await bus.publish({
@@ -326,9 +361,14 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
  * nothing. The message is the JSON of `{ channel, data, sent_at }`: a result JSON cannot encode rejects with
  * `TypeFailure`, and a listener gets `data` as JSON gives it back (a `Date` as a string). The call waits for the
  * publish, so messages of one caller keep their order; a failing bus does not fail the call and is reported to
- * the logger set with `TsFoundation.setLogger` as a `StoreFailure`. No bus store registered rejects with
- * `TypeFailure` before the method runs. Async methods only. With a telemetry hook in its scope and a span active,
- * the envelope also carries the span's trace context as `trace_context`.
+ * the logger set with `TsFoundation.setLogger` as a `StoreFailure`. Async methods only. With a telemetry hook in its
+ * scope and a span active, the envelope also carries the span's trace context as `trace_context`.
+ *
+ * It publishes once a bus store is set on its scope, as `Method.BroadcastListener` subscribes: the method runs,
+ * then the call waits for the store, and calls waiting for it publish in the order they were made. A waiting call
+ * rejects with `OperationCanceledIssue`, its result unpublished, when its `AbortSignal` aborts or on
+ * `TsFoundation.dispose()` or `dispose(scope)`. A scope that never gets a bus store holds the call: stack
+ * `Method.Timeout` above `Broadcast` to bound it.
  *
  * @example
  *

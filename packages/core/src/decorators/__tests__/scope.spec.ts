@@ -475,10 +475,6 @@ describe('the scope option', () => {
             return value
           }
         }],
-        ['Broadcast', () => Fn.Broadcast({
-          channel: Broadcast.channel<string>('scope.load'),
-          scope,
-        })(load)],
       ])('should name the scope when %s rejects', async (_decorator, build) => {
         // When:
         const call = build()()
