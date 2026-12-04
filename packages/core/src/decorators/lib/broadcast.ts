@@ -1,4 +1,9 @@
-import { StoreFailure, TypeFailure } from '../../exceptions'
+import {
+  isIssue,
+  RuntimeFailure,
+  StoreFailure,
+  TypeFailure,
+} from '../../exceptions'
 import { registerDisposer } from '../../lifecycle/lib/registry'
 import {
   scopeOf,
@@ -7,12 +12,14 @@ import {
   whenStore,
 } from '../../lifecycle/lib/scope'
 import { TelemetryCarrier } from '../../lifecycle/lib/types'
+import { isCanceled, messageOf } from '../../operators/lib/caught'
 import { BusStore, BusUnsubscribe } from '../../stores'
 import { Combine } from '../../types'
 import { fromJson, toJson } from '../../utils'
 
 import { BroadcastChannel, isChannel } from './channel'
 import {
+  classNameOf,
   decorate,
   decorateFn,
   qualifiedName,
@@ -203,7 +210,7 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
 
 /**
  * @description Subscribes `method` to the listener's channel once a bus store is registered, until
- * `TsFoundation.dispose(owner)`.
+ * `TsFoundation.dispose(owner)`. A rejection is reported, then the handler resolves to the bus store.
  */
 const listen = ({ listener, method, owner, self }: Listen): void => {
   const { channel, group, scope } = listener
@@ -211,12 +218,23 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
   let stopped = false
   let unsubscribe: BusUnsubscribe | undefined
 
+  const sender = classNameOf(self) ?? 'unknown'
+  const fn = qualifiedName(self, method.name)
+
+  const handled = (result: 'error' | 'ok'): void => recordEvent(scope, {
+    channel: channel.name,
+    decorator: LISTENER,
+    function: fn,
+    name: 'broadcast.handled',
+    result,
+    scope: scope.name,
+  })
+
   const handler = async (message: string): Promise<void> => {
     const decoded = decode(message)
 
     if (!decoded) return
 
-    const fn = qualifiedName(self, method.name)
     const { telemetry } = scope
 
     const handle = async (): Promise<void> => {
@@ -228,21 +246,48 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
         scope: scope.name,
       })
 
-      await method.call(self, decoded.data)
+      try {
+        await method.call(self, decoded.data)
+        handled('ok')
+      }
+      catch (caught: unknown) {
+        if (!isCanceled(caught)) handled('error')
+
+        throw caught
+      }
     }
 
-    if (!telemetry) return handle()
-
-    await traced(telemetry, {
-      attributes: {},
-      function: fn,
-      message: {
-        carrier: decoded.trace_context,
-        channel: channel.name,
-      },
-      name: `process ${ channel.name }`,
-      scope: scope.name,
-    }, handle)
+    try {
+      await (telemetry
+        ? traced(telemetry, {
+          attributes: {},
+          function: fn,
+          message: {
+            carrier: decoded.trace_context,
+            channel: channel.name,
+          },
+          name: `process ${ channel.name }`,
+          scope: scope.name,
+        }, handle)
+        : handle())
+    }
+    catch (caught: unknown) {
+      report({
+        picked: undefined,
+        issue: isIssue(caught)
+          ? caught
+          : new RuntimeFailure({
+            cause: caught,
+            message: messageOf(caught),
+            method: method.name,
+            sender,
+          }),
+        level: 'error',
+        method: method.name,
+        scope,
+        sender,
+      })
+    }
   }
 
   const subscribe = (bus: BusStore): void => {
@@ -314,10 +359,12 @@ export function BroadcastFn<T> (args: BroadcastArgs<T>): FnDecorator<BroadcastMe
  * @description Calls the method with the data of every message published on `channel`, in this service or
  * another one. Without `group`, every listening process gets each message published while it listens, at most
  * once; with `group`, one process of the group gets it, at least once, and messages published while none runs
- * wait for the next one. A listener handles one message at a time; its rejection is neither reported nor
- * retried, so stack `Method.TryCatch` and `Method.Retry` under it. The method stays callable as before. With a
- * telemetry hook in its scope, each message is handled in a consumer span named `process <channel>`, continuing the
- * trace the message carries.
+ * wait for the next one. A listener handles one message at a time. Its rejection is reported to the logger set
+ * with `TsFoundation.setLogger` at `error`, as `Method.TryCatch` reports (once, nothing for a canceled issue or one
+ * a `TryCatch` under it reported), without the message's data, and is not retried: stack `Method.Retry` under it.
+ * The method stays callable as before. With a telemetry hook in its scope, each message is handled in a consumer
+ * span named `process <channel>`, continuing the trace the message carries, and records `broadcast.received` before
+ * the method runs and `broadcast.handled` once it settles, `ok` or `error` (nothing for a canceled issue).
  *
  * A static method listens from the class's definition; an instance method from each instance's creation: on its
  * own with standard decorators, and only in a class marked `@Class.Active()` with legacy ones

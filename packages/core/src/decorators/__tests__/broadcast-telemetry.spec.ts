@@ -14,6 +14,7 @@ import {
   BroadcastChannel,
   Fn,
 } from '..'
+import { OperationCanceledIssue } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
 import { MemoryBusStore } from '../../stores'
 import { sleep } from '../../utils'
@@ -37,10 +38,22 @@ describe('Method.Broadcast and Method.BroadcastListener with a telemetry hook', 
   let value: string
 
   const listen = (): void => {
-    Fn.BroadcastListener({ channel })(function welcome (message: string): void {
-      received(message, recording.telemetry.ids())
+    Fn.BroadcastListener({ channel })(async function welcome (message: string): Promise<void> {
+      await received(message, recording.telemetry.ids())
     })
   }
+
+  const listenerEvents = (): unknown[] => recording.events
+    .filter(({ decorator }) => decorator === 'Method.BroadcastListener')
+
+  const listenerEvent = (name: 'broadcast.handled' | 'broadcast.received', result?: 'error' | 'ok'): object => ({
+    channel: channel.name,
+    decorator: 'Method.BroadcastListener',
+    function: 'welcome',
+    name,
+    ...result === undefined ? {} : { result },
+    scope: 'global',
+  })
 
   const publisher = (): () => Promise<string> => Fn.Broadcast({ channel })(async function create (): Promise<string> {
     return value
@@ -114,6 +127,65 @@ describe('Method.Broadcast and Method.BroadcastListener with a telemetry hook', 
           name: `process ${ channel.name }`,
           scope: 'global',
         })
+      })
+
+      it('should record broadcast.received, then broadcast.handled with ok', async () => {
+        // Given:
+        listen()
+
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publisher()()
+
+        // Then:
+        await vi.waitFor(() => expect(listenerEvents()).toEqual([
+          listenerEvent('broadcast.received'),
+          listenerEvent('broadcast.handled', 'ok'),
+        ]))
+      })
+
+    })
+
+    describe('when a listener rejects', () => {
+
+      it('should record broadcast.handled with error and end the span with it', async () => {
+        // Given:
+        const error = new Error(faker.lorem.sentence())
+
+        received.mockRejectedValueOnce(error)
+        listen()
+
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publisher()()
+
+        // Then:
+        await vi.waitFor(() => expect(listenerEvents()).toEqual([
+          listenerEvent('broadcast.received'),
+          listenerEvent('broadcast.handled', 'error'),
+        ]))
+        expect(recording.outcomes).toContainEqual({
+          error,
+          status: 'error',
+        })
+      })
+
+      it('should NOT record broadcast.handled for a canceled issue', async () => {
+        // Given:
+        received.mockRejectedValueOnce(new OperationCanceledIssue())
+        listen()
+
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publisher()()
+
+        // Then:
+        await vi.waitFor(() => expect(received).toHaveBeenCalledOnce())
+        await sleep(SETTLE_MS)
+        expect(listenerEvents()).toEqual([listenerEvent('broadcast.received')])
       })
 
     })

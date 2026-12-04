@@ -15,7 +15,13 @@ import {
   Fn,
   Method,
 } from '..'
-import { StoreFailure, TypeFailure } from '../../exceptions'
+import {
+  NotFoundFailure,
+  OperationCanceledIssue,
+  RuntimeFailure,
+  StoreFailure,
+  TypeFailure,
+} from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
 import { BusUnsubscribe, MemoryBusStore } from '../../stores'
 import { sleep } from '../../utils'
@@ -353,25 +359,6 @@ describe('Method.Broadcast', () => {
 
     })
 
-    describe('when a listener rejects', () => {
-
-      it('should go on with the next message without reporting it', async () => {
-        // Given:
-        received.mockRejectedValueOnce(new Error(faker.lorem.sentence()))
-        listenFn()
-        await sleep(SETTLE_MS)
-
-        // When:
-        await publisherOf(channel)()
-        await publisherOf(channel)()
-
-        // Then:
-        await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(2))
-        expect(log).not.toHaveBeenCalled()
-      })
-
-    })
-
     describe('when a message is not an envelope', () => {
 
       it.each(['not json', '42', '[1]', 'null'])('should skip %j', async message => {
@@ -413,6 +400,114 @@ describe('Method.Broadcast', () => {
   })
 
   describe('error paths', () => {
+
+    describe('when a listener rejects', () => {
+
+      it('should report a RuntimeFailure without the data and go on with the next message', async () => {
+        // Given:
+        const error = new Error(faker.lorem.sentence())
+
+        received.mockRejectedValueOnce(error)
+        listenFn()
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publisherOf(channel)()
+        await publisherOf(channel)()
+
+        // Then:
+        await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(2))
+        expect(log).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          args: undefined,
+          cause: error,
+          level: 'error',
+          name: RuntimeFailure.name,
+          scope: 'global',
+          sender: 'unknown',
+        }))
+      })
+
+      it('should report an issue as thrown, named after the class and method', async () => {
+        // Given:
+        const issue = new NotFoundFailure()
+        const target = channel
+
+        received.mockRejectedValueOnce(issue)
+
+        class Mailer {
+
+          @Method.BroadcastListener({ channel: target })
+          static async welcome (message: User): Promise<void> {
+            await received(message)
+          }
+
+        }
+
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publisherOf(channel)()
+
+        // Then:
+        await vi.waitFor(() => expect(log).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          level: 'error',
+          method: 'welcome',
+          name: issue.name,
+          sender: 'Mailer',
+        })))
+        expect(Mailer.welcome).toBeTypeOf('function')
+      })
+
+      it('should NOT report again what a TryCatch under it reported', async () => {
+        // Given:
+        received.mockRejectedValueOnce(new Error(faker.lorem.sentence()))
+        Fn.BroadcastListener({ channel })(Fn.TryCatch({ logging: { warn: true } })(
+          async (message: User): Promise<unknown> => received(message),
+        ))
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publisherOf(channel)()
+
+        // Then:
+        await vi.waitFor(() => expect(received).toHaveBeenCalledOnce())
+        await sleep(SETTLE_MS)
+        expect(log).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: 'warn' }))
+      })
+
+      it('should report nothing when a TryCatch under it resolves', async () => {
+        // Given:
+        received.mockRejectedValueOnce(new Error(faker.lorem.sentence()))
+        Fn.BroadcastListener({ channel })(Fn.TryCatch({ resolve: () => undefined })(
+          async (message: User): Promise<unknown> => received(message),
+        ))
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publisherOf(channel)()
+
+        // Then:
+        await vi.waitFor(() => expect(received).toHaveBeenCalledOnce())
+        await sleep(SETTLE_MS)
+        expect(log).not.toHaveBeenCalled()
+      })
+
+      it('should report nothing for a canceled issue', async () => {
+        // Given:
+        received.mockRejectedValueOnce(new OperationCanceledIssue())
+        listenFn()
+        await sleep(SETTLE_MS)
+
+        // When:
+        await publisherOf(channel)()
+
+        // Then:
+        await vi.waitFor(() => expect(received).toHaveBeenCalledOnce())
+        await sleep(SETTLE_MS)
+        expect(log).not.toHaveBeenCalled()
+      })
+
+    })
 
     describe('when publishing fails', () => {
 

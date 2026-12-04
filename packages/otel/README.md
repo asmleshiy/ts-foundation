@@ -64,28 +64,29 @@ class SomeService {
 
 ### Metrics
 
-Every metric carries `ts_foundation.scope`, `ts_foundation.decorator` and `code.function.name`. Durations are in
-seconds.
+Every metric carries `ts_foundation.scope`, `ts_foundation.decorator` and `code.function.name`, and the
+`ts_foundation.broadcast.*` ones `messaging.destination.name`, the channel. Durations are in seconds.
 
-| Metric                                    | Kind      | Recorded by             | Extra attributes                |
-|-------------------------------------------|-----------|-------------------------|---------------------------------|
-| `ts_foundation.retry.attempts`            | counter   | `Retry`                 | `error.type`                    |
-| `ts_foundation.cache.requests`            | counter   | `Instance`, `HashTable` | `ts_foundation.cache.result`    |
-| `ts_foundation.throttle.wait.duration`    | histogram | `Throttle`              | —                               |
-| `ts_foundation.concurrency.wait.duration` | histogram | `Concurrency`           | —                               |
-| `ts_foundation.lock.wait.duration`        | histogram | `Single`                | —                               |
-| `ts_foundation.lock.skipped`              | counter   | `Single`                | —                               |
-| `ts_foundation.filter.skipped`            | counter   | `Filter`                | —                               |
-| `ts_foundation.bulk.batch.size`           | histogram | `Bulk`                  | `error.type` on a failed send   |
-| `ts_foundation.bulk.send.duration`        | histogram | `Bulk`                  | `error.type` on a failed send   |
-| `ts_foundation.timeouts`                  | counter   | `Timeout`               | —                               |
-| `ts_foundation.broadcast.published`       | counter   | `Broadcast`             | `messaging.destination.name`    |
-| `ts_foundation.broadcast.received`        | counter   | `BroadcastListener`     | `messaging.destination.name`    |
-| `ts_foundation.interval.runs`             | counter   | `Interval`              | `ts_foundation.interval.result` |
-| `ts_foundation.cron.runs`                 | counter   | `Cron`                  | `ts_foundation.cron.result`     |
+| Metric                                    | Kind      | Recorded by             | Extra attributes                 |
+|-------------------------------------------|-----------|-------------------------|----------------------------------|
+| `ts_foundation.retry.attempts`            | counter   | `Retry`                 | `error.type`                     |
+| `ts_foundation.cache.requests`            | counter   | `Instance`, `HashTable` | `ts_foundation.cache.result`     |
+| `ts_foundation.throttle.wait.duration`    | histogram | `Throttle`              | —                                |
+| `ts_foundation.concurrency.wait.duration` | histogram | `Concurrency`           | —                                |
+| `ts_foundation.lock.wait.duration`        | histogram | `Single`                | —                                |
+| `ts_foundation.lock.skipped`              | counter   | `Single`                | —                                |
+| `ts_foundation.filter.skipped`            | counter   | `Filter`                | —                                |
+| `ts_foundation.bulk.batch.size`           | histogram | `Bulk`                  | `error.type` on a failed send    |
+| `ts_foundation.bulk.send.duration`        | histogram | `Bulk`                  | `error.type` on a failed send    |
+| `ts_foundation.timeouts`                  | counter   | `Timeout`               | —                                |
+| `ts_foundation.broadcast.published`       | counter   | `Broadcast`             | —                                |
+| `ts_foundation.broadcast.received`        | counter   | `BroadcastListener`     | —                                |
+| `ts_foundation.broadcast.handled`         | counter   | `BroadcastListener`     | `ts_foundation.broadcast.result` |
+| `ts_foundation.interval.runs`             | counter   | `Interval`              | `ts_foundation.interval.result`  |
+| `ts_foundation.cron.runs`                 | counter   | `Cron`                  | `ts_foundation.cron.result`      |
 
 `ts_foundation.cache.result` is `hit`, `miss` or `shared`; `ts_foundation.interval.result` and
-`ts_foundation.cron.result` are `ok`, `error` or `skipped`.
+`ts_foundation.cron.result` are `ok`, `error` or `skipped`; `ts_foundation.broadcast.result` is `ok` or `error`.
 
 ## Seeing the data
 

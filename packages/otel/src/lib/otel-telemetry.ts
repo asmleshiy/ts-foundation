@@ -71,6 +71,7 @@ type Instruments = {
   concurrency_wait: Histogram
   cron_runs: Counter
   filter_skipped: Counter
+  handled: Counter
   interval_runs: Counter
   lock_skipped: Counter
   lock_wait: Histogram
@@ -102,6 +103,10 @@ const instrumentsOf = (meter: Meter): Instruments => ({
   filter_skipped: meter.createCounter('ts_foundation.filter.skipped', {
     description: 'Calls Filter skipped',
     unit: '{call}',
+  }),
+  handled: meter.createCounter('ts_foundation.broadcast.handled', {
+    description: 'Messages BroadcastListener settled on, by result',
+    unit: '{message}',
   }),
   interval_runs: meter.createCounter('ts_foundation.interval.runs', {
     description: 'Runs Interval made, by result',
@@ -228,6 +233,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
         instruments.concurrency_wait.record(secondsOf(event.wait_ms), attributes)
 
         return { 'ts_foundation.wait.duration': secondsOf(event.wait_ms) }
+      case 'broadcast.handled':
+        instruments.handled.add(1, attributes)
+
+        return {}
       case 'broadcast.published':
         instruments.published.add(1, attributes)
 
@@ -292,7 +301,7 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
 
   /**
    * @description The attributes an event's span event and measurements share: where it comes from, plus the
-   * cache result, the error type or the channel.
+   * result, the error type or the channel.
    */
   const attributesOf = (event: TelemetryEvent): Attributes => {
     const attributes: Attributes = {
@@ -306,7 +315,12 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
     if (event.name === 'interval.run') attributes['ts_foundation.interval.result'] = event.result
     if (event.name === 'retry') attributes['error.type'] = errorTypeOf(event.error)
     if (event.name === 'bulk.sent' && 'error' in event) attributes['error.type'] = errorTypeOf(event.error)
-    if (event.name === 'broadcast.published' || event.name === 'broadcast.received') {
+    if (event.name === 'broadcast.handled') attributes['ts_foundation.broadcast.result'] = event.result
+    if (
+      event.name === 'broadcast.handled'
+      || event.name === 'broadcast.published'
+      || event.name === 'broadcast.received'
+    ) {
       attributes['messaging.destination.name'] = event.channel
     }
 

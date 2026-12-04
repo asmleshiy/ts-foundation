@@ -213,6 +213,13 @@ describe(otelTelemetry.name, () => {
         ['admitted', 'admitted', { wait_ms: 500 }, 'ts_foundation.concurrency.wait.duration', {}, 0.5],
         ['broadcast.published', 'broadcast.published', { channel: 'users' }, 'ts_foundation.broadcast.published', { 'messaging.destination.name': 'users' }, 1],
         ['broadcast.received', 'broadcast.received', { channel: 'users' }, 'ts_foundation.broadcast.received', { 'messaging.destination.name': 'users' }, 1],
+        ['broadcast.handled', 'broadcast.handled', {
+          channel: 'users',
+          result: 'error',
+        }, 'ts_foundation.broadcast.handled', {
+          'messaging.destination.name': 'users',
+          'ts_foundation.broadcast.result': 'error',
+        }, 1],
         ['bulk.sent size', 'bulk.sent', {
           duration_ms: 200,
           size: 3,

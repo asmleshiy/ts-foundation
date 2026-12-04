@@ -254,8 +254,9 @@ type TelemetryEventBase = {
  * for its rate; `admitted` how long a `Concurrency` call waited for a slot; `locked` how long a shared `Single` waited
  * for its lease; `skipped` a `Single` call skipped while another runs; `filtered` a call `Filter` skipped; `bulk.sent`
  * a `Bulk` batch, its size, send time and error; `timeout` a `Timeout` deadline reached; `broadcast.published` and
- * `broadcast.received` a message on a channel; `interval.run` an `Interval` run and `cron.run` a `Cron` run, `ok`,
- * `error`, or `skipped` when another process holds the shared lock. Durations are in milliseconds.
+ * `broadcast.received` a message on a channel, `broadcast.handled` a listener settled on one, `ok` or `error`;
+ * `interval.run` an `Interval` run and `cron.run` a `Cron` run, `ok`, `error`, or `skipped` when another process
+ * holds the shared lock. Durations are in milliseconds.
  */
 export type TelemetryEvent = Combine<
   & TelemetryEventBase
@@ -263,6 +264,11 @@ export type TelemetryEvent = Combine<
     | {
       channel: string
       name: 'broadcast.published' | 'broadcast.received'
+    }
+    | {
+      channel: string
+      name: 'broadcast.handled'
+      result: 'error' | 'ok'
     }
     | {
       duration_ms: number

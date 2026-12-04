@@ -475,7 +475,7 @@ describe('the events of the decorators', () => {
       TsFoundation.setStore({ bus })
     })
 
-    it('should record a message published and one received', async () => {
+    it('should record a message published, one received and one handled', async () => {
       // Given:
       Fn.BroadcastListener({ channel })(function welcome (message: string): void {
         body(message)
@@ -504,6 +504,14 @@ describe('the events of the decorators', () => {
           decorator: 'Method.Broadcast',
           function: 'create',
           name: 'broadcast.published',
+          scope: 'global',
+        },
+        {
+          channel: channel.name,
+          decorator: 'Method.BroadcastListener',
+          function: 'welcome',
+          name: 'broadcast.handled',
+          result: 'ok',
           scope: 'global',
         },
       ]))
