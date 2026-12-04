@@ -22,6 +22,16 @@ const STOP_TIMEOUT_MS = 10_000 as const
 
 type AuthProcessesArgs = {
   database_url: string
+
+  /**
+   * Variables set over the ones every process gets.
+   */
+  env?: Record<string, string>
+
+  /**
+   * Starts the processes as `start` does, with `--import ./dist/instrumentation.js`.
+   */
+  instrumented?: boolean
   project: string
 }
 
@@ -151,18 +161,26 @@ export class AuthProcesses {
   }
 
   async #spawn (): Promise<AuthProcess> {
-    const { database_url, project } = this.#args
+    const {
+      database_url,
+      env,
+      instrumented,
+      project,
+    } = this.#args
     const port = await freePort()
-    const child = spawn(process.execPath, [join(AUTH_DIR, 'dist/main.js')], {
+    const imports = instrumented ? ['--import', join(AUTH_DIR, 'dist/instrumentation.js')] : []
+    const child = spawn(process.execPath, [...imports, join(AUTH_DIR, 'dist/main.js')], {
       cwd: this.#cwd,
       env: {
         DATABASE_CONFIG_JSON: JSON.stringify({ url: database_url }),
         DEBUG_LOG_LEVEL: 'error',
+        OTEL_SDK_DISABLED: 'true',
         PATH: process.env.PATH,
         PROJECT_ENV: 'dev',
         PROJECT_NAME: project,
         PROJECT_PORT: String(port),
         REDIS_CONFIG_JSON: process.env.REDIS_CONFIG_JSON,
+        ...env,
       },
       stdio: ['ignore', 'ignore', 'pipe'],
     })
