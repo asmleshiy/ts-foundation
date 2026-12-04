@@ -84,9 +84,14 @@ Every metric carries `ts_foundation.scope`, `ts_foundation.decorator` and `code.
 | `ts_foundation.broadcast.handled`         | counter   | `BroadcastListener`     | `ts_foundation.broadcast.result` |
 | `ts_foundation.interval.runs`             | counter   | `Interval`              | `ts_foundation.interval.result`  |
 | `ts_foundation.cron.runs`                 | counter   | `Cron`                  | `ts_foundation.cron.result`      |
+| `ts_foundation.issues.reported`           | counter   | `TryCatch` and others   | see below                        |
 
 `ts_foundation.cache.result` is `hit`, `miss` or `shared`; `ts_foundation.interval.result` and
 `ts_foundation.cron.result` are `ok`, `error` or `skipped`; `ts_foundation.broadcast.result` is `ok` or `error`.
+
+`ts_foundation.issues.reported` counts each issue reported, once, logged or not: by `TryCatch` with `logging`, a
+failed `Interval` or `Cron` run, a `BroadcastListener` rejection, or a failing bus. It carries `error.type`, the
+issue's class, `ts_foundation.issue.code` and `ts_foundation.log.level`, the level it is reported at.
 
 ## Seeing the data
 

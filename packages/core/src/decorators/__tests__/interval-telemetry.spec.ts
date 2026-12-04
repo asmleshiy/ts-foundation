@@ -10,7 +10,7 @@ import {
 } from 'vitest'
 
 import { Fn, Method } from '..'
-import { OperationCanceledIssue } from '../../exceptions'
+import { IssueCode, OperationCanceledIssue, RuntimeFailure } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
 import { MemoryLockStore } from '../../stores'
 
@@ -199,7 +199,7 @@ describe('Method.Interval with a telemetry hook', () => {
 
     describe('when a run fails', () => {
 
-      it('should end the span with the error, record it and still report it', async () => {
+      it('should end the span with the error, record it and report it, counted as issue.reported', async () => {
         // Given:
         body.mockRejectedValueOnce(error)
         poll()
@@ -212,7 +212,18 @@ describe('Method.Interval with a telemetry hook', () => {
           error,
           status: 'error',
         }])
-        expect(recording.events).toEqual([expect.objectContaining({ result: 'error' })])
+        expect(recording.events).toEqual([
+          expect.objectContaining({ result: 'error' }),
+          {
+            code: IssueCode.Runtime,
+            decorator: 'Method.Interval',
+            error: RuntimeFailure.name,
+            function: 'poll',
+            level: 'error',
+            name: 'issue.reported',
+            scope: 'global',
+          },
+        ])
         expect(log).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: error }))
       })
 

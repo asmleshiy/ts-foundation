@@ -10,7 +10,7 @@ import {
 } from 'vitest'
 
 import { Method } from '..'
-import { OperationCanceledIssue } from '../../exceptions'
+import { IssueCode, OperationCanceledIssue, RuntimeFailure } from '../../exceptions'
 import { Telemetry, TsFoundation } from '../../lifecycle'
 
 import {
@@ -45,7 +45,29 @@ describe('Method.TryCatch with a telemetry hook', () => {
       return this.fetch(key)
     }
 
+    @Method.TryCatch({ logging: true })
+    async logged (key: string): Promise<string> {
+      return this.fetch(key)
+    }
+
+    @Method.TryCatch({ resolve: () => undefined })
+    async quiet (key: string): Promise<string | undefined> {
+      return body(key)
+    }
+
   }
+
+  const eventsNamed = (name: string): unknown[] => recording.events.filter(event => event.name === name)
+
+  const reported = (fn: string): object => ({
+    code: IssueCode.Runtime,
+    decorator: 'Method.TryCatch',
+    error: RuntimeFailure.name,
+    function: fn,
+    level: 'error',
+    name: 'issue.reported',
+    scope: 'global',
+  })
 
   const failing = (part: Partial<Telemetry>): Telemetry => ({
     event: () => undefined,
@@ -89,7 +111,7 @@ describe('Method.TryCatch with a telemetry hook', () => {
 
         // Then:
         await expect(result).rejects.toMatchObject({ cause: error })
-        expect(recording.events).toEqual([{
+        expect(eventsNamed('exception')).toEqual([{
           decorator: 'Method.TryCatch',
           error: expect.objectContaining({ cause: error }),
           function: 'Target.fetch',
@@ -107,7 +129,36 @@ describe('Method.TryCatch with a telemetry hook', () => {
 
         // Then:
         await expect(result).rejects.toMatchObject({ cause: error })
-        expect(recording.events).toHaveLength(1)
+        expect(eventsNamed('exception')).toHaveLength(1)
+      })
+
+    })
+
+    describe('when an issue is reported', () => {
+
+      it('should record issue.reported with its code, class and level', async () => {
+        // Given:
+        const sut = new Target()
+
+        // When:
+        const result = sut.fetch(id)
+
+        // Then:
+        await expect(result).rejects.toMatchObject({ cause: error })
+        expect(eventsNamed('issue.reported')).toEqual([reported('Target.fetch')])
+      })
+
+      it('should record it once across nested TryCatch decorators that log', async () => {
+        // Given:
+        const sut = new Target()
+
+        // When:
+        const result = sut.logged(id)
+
+        // Then:
+        await expect(result).rejects.toMatchObject({ cause: error })
+        expect(eventsNamed('issue.reported')).toEqual([reported('Target.fetch')])
+        expect(log).toHaveBeenCalledOnce()
       })
 
     })
@@ -144,6 +195,41 @@ describe('Method.TryCatch with a telemetry hook', () => {
         // Then:
         await expect(result).rejects.toMatchObject({ cause: error })
         expect(log).toHaveBeenCalledExactlyOnceWith(expect.not.objectContaining({ trace_id: expect.anything() }))
+      })
+
+    })
+
+    describe('when no logger is set', () => {
+
+      it('should record issue.reported once, an outer TryCatch not again, logging nothing', async () => {
+        // Given:
+        TsFoundation.setLogger({ logger: null })
+
+        const sut = new Target()
+
+        // When:
+        const result = sut.logged(id)
+
+        // Then:
+        await expect(result).rejects.toMatchObject({ cause: error })
+        expect(eventsNamed('issue.reported')).toEqual([reported('Target.fetch')])
+        expect(log).not.toHaveBeenCalled()
+      })
+
+    })
+
+    describe('when the issue is resolved without logging', () => {
+
+      it('should NOT record issue.reported', async () => {
+        // Given:
+        const sut = new Target()
+
+        // When:
+        const result = await sut.quiet(id)
+
+        // Then:
+        expect(result).toBeUndefined()
+        expect(eventsNamed('issue.reported')).toEqual([])
       })
 
     })

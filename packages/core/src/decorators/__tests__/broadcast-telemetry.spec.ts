@@ -14,7 +14,11 @@ import {
   BroadcastChannel,
   Fn,
 } from '..'
-import { OperationCanceledIssue } from '../../exceptions'
+import {
+  IssueCode,
+  OperationCanceledIssue,
+  RuntimeFailure,
+} from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
 import { MemoryBusStore } from '../../stores'
 import { sleep } from '../../utils'
@@ -149,7 +153,7 @@ describe('Method.Broadcast and Method.BroadcastListener with a telemetry hook', 
 
     describe('when a listener rejects', () => {
 
-      it('should record broadcast.handled with error and end the span with it', async () => {
+      it('should record broadcast.handled with error, end the span with it and count the report', async () => {
         // Given:
         const error = new Error(faker.lorem.sentence())
 
@@ -165,6 +169,15 @@ describe('Method.Broadcast and Method.BroadcastListener with a telemetry hook', 
         await vi.waitFor(() => expect(listenerEvents()).toEqual([
           listenerEvent('broadcast.received'),
           listenerEvent('broadcast.handled', 'error'),
+          {
+            code: IssueCode.Runtime,
+            decorator: 'Method.BroadcastListener',
+            error: RuntimeFailure.name,
+            function: 'welcome',
+            level: 'error',
+            name: 'issue.reported',
+            scope: 'global',
+          },
         ]))
         expect(recording.outcomes).toContainEqual({
           error,

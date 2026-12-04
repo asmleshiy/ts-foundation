@@ -15,7 +15,7 @@ import {
   Fn,
   Method,
 } from '..'
-import { OperationTimedOutIssue } from '../../exceptions'
+import { OperationTimedOutIssue, StoreFailure } from '../../exceptions'
 import { TsFoundation } from '../../lifecycle'
 import {
   MemoryBusStore,
@@ -537,7 +537,7 @@ describe('the events of the decorators', () => {
       expect(recording.events).toEqual([])
     })
 
-    it('should record nothing when publishing fails', async () => {
+    it('should record no broadcast.published when publishing fails, only the reported StoreFailure', async () => {
       // Given:
       vi.spyOn(bus, 'publish').mockRejectedValue(error)
 
@@ -550,7 +550,15 @@ describe('the events of the decorators', () => {
 
       // Then:
       expect(result).toBe(value)
-      expect(recording.events).toEqual([])
+      expect(recording.events).toEqual([{
+        code: new StoreFailure().code,
+        decorator: 'Method.Broadcast',
+        error: StoreFailure.name,
+        function: 'create',
+        level: 'error',
+        name: 'issue.reported',
+        scope: 'global',
+      }])
     })
 
   })

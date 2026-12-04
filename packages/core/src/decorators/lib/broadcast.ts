@@ -83,6 +83,7 @@ type BusFailure = {
   cause: unknown
   channel: string
   decorator: string
+  function: string
   method: string
   scope: TsFoundationScope
 }
@@ -118,7 +119,16 @@ const checkListener = (args: BroadcastListenerArgs<unknown> | undefined): Listen
   }
 }
 
-const reportBusFailure = ({ cause, channel, decorator, method, scope }: BusFailure): void => report({
+const reportBusFailure = ({
+  cause,
+  channel,
+  decorator,
+  function: fn,
+  method,
+  scope,
+}: BusFailure): void => report({
+  decorator,
+  function: fn,
   picked: undefined,
   issue: new StoreFailure({
     cause,
@@ -234,6 +244,7 @@ const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
         cause,
         channel: name,
         decorator: DECORATOR,
+        function: scope.functionOf(call.self),
         method: scope.name,
         scope: foundationScope,
       })
@@ -308,6 +319,8 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
     }
     catch (caught: unknown) {
       report({
+        decorator: LISTENER,
+        function: fn,
         picked: undefined,
         issue: isIssue(caught)
           ? caught
@@ -341,6 +354,7 @@ const listen = ({ listener, method, owner, self }: Listen): void => {
           cause,
           channel: channel.name,
           decorator: LISTENER,
+          function: fn,
           method: method.name,
           scope,
         }),

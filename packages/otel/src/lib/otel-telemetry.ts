@@ -73,6 +73,7 @@ type Instruments = {
   filter_skipped: Counter
   handled: Counter
   interval_runs: Counter
+  issues_reported: Counter
   lock_skipped: Counter
   lock_wait: Histogram
   published: Counter
@@ -111,6 +112,10 @@ const instrumentsOf = (meter: Meter): Instruments => ({
   interval_runs: meter.createCounter('ts_foundation.interval.runs', {
     description: 'Runs Interval made, by result',
     unit: '{run}',
+  }),
+  issues_reported: meter.createCounter('ts_foundation.issues.reported', {
+    description: 'Issues reported, once each, logged or not',
+    unit: '{issue}',
   }),
   lock_skipped: meter.createCounter('ts_foundation.lock.skipped', {
     description: 'Calls Single skipped while another run held the lock',
@@ -271,6 +276,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
         instruments.interval_runs.add(1, attributes)
 
         return {}
+      case 'issue.reported':
+        instruments.issues_reported.add(1, attributes)
+
+        return {}
       case 'locked':
         instruments.lock_wait.record(secondsOf(event.wait_ms), attributes)
 
@@ -313,6 +322,11 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
     if (event.name === 'cache') attributes['ts_foundation.cache.result'] = event.result
     if (event.name === 'cron.run') attributes['ts_foundation.cron.result'] = event.result
     if (event.name === 'interval.run') attributes['ts_foundation.interval.result'] = event.result
+    if (event.name === 'issue.reported') {
+      attributes['error.type'] = event.error
+      attributes['ts_foundation.issue.code'] = event.code
+      attributes['ts_foundation.log.level'] = event.level
+    }
     if (event.name === 'retry') attributes['error.type'] = errorTypeOf(event.error)
     if (event.name === 'bulk.sent' && 'error' in event) attributes['error.type'] = errorTypeOf(event.error)
     if (event.name === 'broadcast.handled') attributes['ts_foundation.broadcast.result'] = event.result

@@ -224,6 +224,8 @@ const listen = (scope: TsFoundationScope, registry: Registry): void => {
           else unsubscribe = stop
         },
         (cause: unknown) => report({
+          decorator: DECORATOR,
+          function: DECORATOR,
           picked: undefined,
           issue: busFailure(cause, channel),
           level: 'error',

@@ -190,6 +190,8 @@ export const schedule = ({
     }
     catch (caught: unknown) {
       report({
+        decorator,
+        function: fn,
         picked: undefined,
         issue: isIssue(caught)
           ? caught

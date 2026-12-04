@@ -55,6 +55,8 @@ type UncheckedArgs = {
 }
 
 type Report = {
+  decorator: string
+  function: string
   issue: Issue
   level: LogLevel
   method: string
@@ -91,15 +93,35 @@ const mergeArgs = (picked: object | undefined, args: object | undefined): object
 }
 
 /**
- * @description Reports an issue to the scope's logger at `level`, once, never for a canceled operation; a failing
- * logger is ignored.
+ * @description Reports an issue at `level`, once, never for a canceled operation: marks it reported, records an
+ * `issue.reported` event, then logs it when the scope has a logger; a failing logger is ignored.
  */
-export const report = ({ issue, level, method, picked, scope, sender }: Report): void => {
-  const { logger } = scope
-
-  if (!logger || isCanceled(issue) || issue.reported) return
+export const report = ({
+  decorator,
+  function: fn,
+  issue,
+  level,
+  method,
+  picked,
+  scope,
+  sender,
+}: Report): void => {
+  if (isCanceled(issue) || issue.reported) return
 
   markReported(issue)
+  recordEvent(scope, {
+    code: issue.code,
+    decorator,
+    error: issue.name,
+    function: fn,
+    level,
+    name: 'issue.reported',
+    scope: scope.name,
+  })
+
+  const { logger } = scope
+
+  if (!logger) return
 
   const failure = isFailure(issue) ? issue : undefined
 
@@ -272,6 +294,8 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
 
     if (level) {
       report({
+        decorator: DECORATOR,
+        function: fn,
         issue,
         level,
         method,

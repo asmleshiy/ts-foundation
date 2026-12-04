@@ -181,7 +181,7 @@ describe(otelTelemetry.name, () => {
 
     describe('when TryCatch logs under a traced method', () => {
 
-      it('should log the ids of the span', async () => {
+      it('should log the ids of the span and record the exception and the report on it', async () => {
         // Given:
         body.mockRejectedValue(new Error(faker.lorem.sentence()))
 
@@ -202,7 +202,10 @@ describe(otelTelemetry.name, () => {
           span_id: spanContext?.spanId,
           trace_id: spanContext?.traceId,
         }))
-        expect(harness.spans()[0]?.events).toEqual([expect.objectContaining({ name: 'exception' })])
+        expect(harness.spans()[0]?.events).toEqual([
+          expect.objectContaining({ name: 'exception' }),
+          expect.objectContaining({ name: 'issue.reported' }),
+        ])
       })
 
     })
@@ -236,6 +239,15 @@ describe(otelTelemetry.name, () => {
         ['cache', 'cache', { result: 'hit' }, 'ts_foundation.cache.requests', { 'ts_foundation.cache.result': 'hit' }, 1],
         ['cron.run', 'cron.run', { result: 'error' }, 'ts_foundation.cron.runs', { 'ts_foundation.cron.result': 'error' }, 1],
         ['filtered', 'filtered', {}, 'ts_foundation.filter.skipped', {}, 1],
+        ['issue.reported', 'issue.reported', {
+          code: '2.7',
+          error: 'RuntimeFailure',
+          level: 'error',
+        }, 'ts_foundation.issues.reported', {
+          'error.type': 'RuntimeFailure',
+          'ts_foundation.issue.code': '2.7',
+          'ts_foundation.log.level': 'error',
+        }, 1],
         ['interval.run', 'interval.run', { result: 'skipped' }, 'ts_foundation.interval.runs', { 'ts_foundation.interval.result': 'skipped' }, 1],
         ['locked', 'locked', { wait_ms: 250 }, 'ts_foundation.lock.wait.duration', {}, 0.25],
         ['retry', 'retry', {

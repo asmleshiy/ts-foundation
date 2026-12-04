@@ -1,4 +1,4 @@
-import { IssueTransformer } from '../../exceptions'
+import { IssueReasonCode, IssueTransformer } from '../../exceptions'
 import {
   BusStore,
   CacheStore,
@@ -256,7 +256,9 @@ type TelemetryEventBase = {
  * a `Bulk` batch, its size, send time and error; `timeout` a `Timeout` deadline reached; `broadcast.published` and
  * `broadcast.received` a message on a channel, `broadcast.handled` a listener settled on one, `ok` or `error`;
  * `interval.run` an `Interval` run and `cron.run` a `Cron` run, `ok`, `error`, or `skipped` when another process
- * holds the shared lock. Durations are in milliseconds.
+ * holds the shared lock; `issue.reported` an issue reported, once, logged or not (`TryCatch` with `logging`, a failed
+ * `Interval` or `Cron` run, a `BroadcastListener` rejection, a bus failure), its `code`, class name and `level`.
+ * Durations are in milliseconds.
  */
 export type TelemetryEvent = Combine<
   & TelemetryEventBase
@@ -279,6 +281,12 @@ export type TelemetryEvent = Combine<
     | {
       error: unknown
       name: 'exception'
+    }
+    | {
+      code: IssueReasonCode
+      error: string
+      level: LogLevel
+      name: 'issue.reported'
     }
     | {
       name: 'cache'
