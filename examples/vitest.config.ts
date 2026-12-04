@@ -14,6 +14,10 @@ const config = defineConfig({
   resolve: {
     alias: [
       {
+        find: /^@examples\/project\/instrumentation$/,
+        replacement: pathOf('libs/project/src/instrumentation.ts'),
+      },
+      {
         find: /^@examples\/(.+)$/,
         replacement: pathOf('libs/$1/src/index.ts'),
       },
@@ -38,6 +42,10 @@ const config = defineConfig({
         replacement: pathOf('../packages/openapi/src/index.ts'),
       },
       {
+        find: /^@ts-foundation\/otel$/,
+        replacement: pathOf('../packages/otel/src/index.ts'),
+      },
+      {
         find: /^@ts-foundation\/redis$/,
         replacement: pathOf('../packages/redis/src/index.ts'),
       },
@@ -56,6 +64,7 @@ const config = defineConfig({
     ],
   },
   test: {
+    env: { OTEL_SDK_DISABLED: 'true' },
     globalSetup: pathOf('vitest.global-setup.ts'),
     include: [
       'apps/*/test/**/*.spec.ts',

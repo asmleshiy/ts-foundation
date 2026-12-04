@@ -4,6 +4,14 @@ import { FastifyServerOptions } from 'fastify'
 
 export const PROJECT_CONFIG = Symbol('project-config')
 
+export const PROJECT_TELEMETRY_CONFIG = Symbol('project-telemetry-config')
+
+/**
+ * @description The global key of the driver instrumentations, so the `--import` entry and the app's bundle share one
+ * set whichever copy of this module each loads.
+ */
+export const PROJECT_INSTRUMENTATIONS = Symbol.for('@examples/project.instrumentations')
+
 /**
  * @description The address the app listens on: every interface, as a container needs.
  */

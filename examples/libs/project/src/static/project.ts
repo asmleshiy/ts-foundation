@@ -19,12 +19,19 @@ import {
   PROJECT_CONFIG,
   PROJECT_FASTIFY_OPTIONS,
   PROJECT_HOST,
+  PROJECT_TELEMETRY_CONFIG,
 } from '../const/project.const'
 import { ProjectCliModule } from '../modules/project-cli.module'
 import { ProjectModule } from '../modules/project.module'
-import type { ProjectBootstrapArgs, ProjectConfig } from '../types/project.types'
+import type {
+  ProjectBootstrapArgs,
+  ProjectConfig,
+  ProjectTelemetryConfig,
+} from '../types/project.types'
 import { configReportOf } from '../utils/config-report'
 import { foundationLoggerOf } from '../utils/foundation-logger'
+
+import { ProjectTelemetry } from './project-telemetry'
 
 type CreatedApp<T extends INestApplicationContext> = {
   app: T
@@ -51,8 +58,8 @@ const checkConfigs = (): void => {
 
 /**
  * @description Hands the library's logs to the app's debug service, has `Method.TryCatch` turn an HTTP client's errors
- * into the library's HTTP failures, and runs the app's `Bootstrap.OnCreate` hooks; an app whose hooks fail is closed
- * before the failure is thrown.
+ * into the library's HTTP failures, starts the telemetry when an OTLP endpoint is set, and runs the app's
+ * `Bootstrap.OnCreate` hooks; an app whose hooks fail is closed before the failure is thrown.
  */
 const created = async <T extends INestApplicationContext> (app: T): Promise<CreatedApp<T> | never> => {
   const debugService = app.get<DebugService>(DEBUG_SERVICE)
@@ -61,9 +68,14 @@ const created = async <T extends INestApplicationContext> (app: T): Promise<Crea
     .setLogger({ logger: foundationLoggerOf({ service: debugService }) })
     .setTransformers({ transformers: [Http.issueOf] })
 
-  const settings = app
-    .get<ConfService>(CONF_SERVICE)
-    .get<ProjectConfig>(PROJECT_CONFIG)
+  const confService = app.get<ConfService>(CONF_SERVICE)
+  const settings = confService.get<ProjectConfig>(PROJECT_CONFIG)
+
+  ProjectTelemetry.start({
+    settings,
+    telemetry: confService.get<ProjectTelemetryConfig>(PROJECT_TELEMETRY_CONFIG),
+  })
+
   const manager = app.get<BootstrapManager>(BOOTSTRAP_MANAGER)
 
   try {

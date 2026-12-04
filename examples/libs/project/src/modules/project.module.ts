@@ -11,6 +11,7 @@ import { RedisModule } from '@packages/redis'
 import { Method } from '@ts-foundation/core/decorators'
 import { TsFoundation } from '@ts-foundation/core/lifecycle'
 
+import { projectTelemetryConfig } from '../configs/project-telemetry.config'
 import { projectConfig } from '../configs/project.config'
 import { API_ERROR, API_ERROR_RESPONSES } from '../const/docs.const'
 import { PROJECT_VERSION_HEADER } from '../const/project.const'
@@ -19,13 +20,14 @@ import { ResponseInterceptor } from '../interceptors/response.interceptor'
 import { SchemaPipe } from '../pipes/schema.pipe'
 import { ProjectStoresProvider } from '../providers/project-stores.provider'
 import { ProjectProvider } from '../providers/project.provider'
+import { ProjectTelemetry } from '../static/project-telemetry'
 import type { ProjectBootstrapArgs } from '../types/project.types'
 import { apiEnvelopeOf } from '../utils/api-envelope'
 import { toDatabaseFailure } from '../utils/database-failure'
 
 /**
  * @description Disposes the library's state on shutdown, before any module closes its connections in
- * `onApplicationShutdown`, so what it settles can still reach the stores.
+ * `onApplicationShutdown`, so what it settles can still reach the stores; then flushes and stops the telemetry.
  */
 @Module({})
 export class ProjectModule implements BeforeApplicationShutdown {
@@ -35,7 +37,7 @@ export class ProjectModule implements BeforeApplicationShutdown {
     return {
       module: ProjectModule,
       imports: [
-        ConfModule.forRoot({ configs: [projectConfig] }),
+        ConfModule.forRoot({ configs: [projectConfig, projectTelemetryConfig] }),
         BootstrapModule.forRoot(),
         DatabaseModule.forRoot({ failure: toDatabaseFailure }),
         DebugModule.forRoot(),
@@ -70,6 +72,7 @@ export class ProjectModule implements BeforeApplicationShutdown {
 
   async beforeApplicationShutdown (): Promise<void> {
     await TsFoundation.dispose()
+    await ProjectTelemetry.shutdown()
   }
 
 }

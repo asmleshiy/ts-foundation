@@ -8,6 +8,7 @@ const config = defineConfig({
   deps: { alwaysBundle: [/^@examples\//, /^@packages\//, /^@ts-foundation\//] },
   dts: false,
   entry: {
+    instrumentation: 'src/instrumentation.ts',
     main: 'src/main.ts',
     'main.cli': 'src/main.cli.ts',
   },
