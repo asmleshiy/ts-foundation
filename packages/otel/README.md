@@ -159,6 +159,10 @@ They query Prometheus with the names renamed as above, and the attributes as lab
 resource: `service_name`, from `service.name`, which Prometheus's OTLP receiver adds when `service.name` is in
 `otlp.promote_resource_attributes`; and `instance`, from `service.instance.id`, on the shared runs panel.
 
+Their rates and increases run over `$__rate_interval`, and each panel's min interval is `2m`: twice the SDK's default
+metric export interval of 60 seconds, so every window holds two samples. With a shorter `OTEL_METRIC_EXPORT_INTERVAL`,
+lower it in the panels' query options, or set the data source's scrape interval to the export interval.
+
 To add them:
 
 - **Import:** Dashboards → New → Import in Grafana, upload a file, and pick the Prometheus data source.

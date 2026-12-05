@@ -138,6 +138,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {
@@ -198,6 +199,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {
@@ -258,6 +260,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {
@@ -329,6 +332,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {

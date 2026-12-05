@@ -138,6 +138,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {
@@ -145,7 +146,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (code_function_name, ts_foundation_interval_result) (increase(ts_foundation_interval_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__interval]))",
+          "expr": "sum by (code_function_name, ts_foundation_interval_result) (increase(ts_foundation_interval_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{code_function_name}} {{ts_foundation_interval_result}}",
           "range": true
@@ -198,6 +199,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {
@@ -205,7 +207,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (code_function_name, ts_foundation_cron_result) (increase(ts_foundation_cron_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__interval]))",
+          "expr": "sum by (code_function_name, ts_foundation_cron_result) (increase(ts_foundation_cron_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "{{code_function_name}} {{ts_foundation_cron_result}}",
           "range": true
@@ -258,6 +260,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {
@@ -265,7 +268,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (instance, ts_foundation_interval_result) (increase(ts_foundation_interval_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", ts_foundation_interval_result=~\"ok|skipped\"}[$__interval]))",
+          "expr": "sum by (instance, ts_foundation_interval_result) (increase(ts_foundation_interval_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", ts_foundation_interval_result=~\"ok|skipped\"}[$__rate_interval]))",
           "refId": "A",
           "legendFormat": "interval {{instance}} {{ts_foundation_interval_result}}",
           "range": true
@@ -276,7 +279,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (instance, ts_foundation_cron_result) (increase(ts_foundation_cron_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", ts_foundation_cron_result=~\"ok|skipped\"}[$__interval]))",
+          "expr": "sum by (instance, ts_foundation_cron_result) (increase(ts_foundation_cron_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", ts_foundation_cron_result=~\"ok|skipped\"}[$__rate_interval]))",
           "refId": "B",
           "legendFormat": "cron {{instance}} {{ts_foundation_cron_result}}",
           "range": true
@@ -386,6 +389,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {
@@ -446,6 +450,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
+      "interval": "2m",
       "targets": [
         {
           "datasource": {
