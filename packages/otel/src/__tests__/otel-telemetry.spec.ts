@@ -30,6 +30,9 @@ import { Harness, harnessOf } from './harness'
 
 type Origin = Pick<TelemetryEvent, 'decorator' | 'function' | 'scope'>
 
+const SECONDS = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10, 30, 60] as const
+const ENTRIES = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1_000] as const
+
 describe(otelTelemetry.name, () => {
 
   let sut: Telemetry
@@ -275,6 +278,30 @@ describe(otelTelemetry.name, () => {
           },
           value: measured,
         }])
+      })
+
+      it.each<[string, TelemetryEvent['name'], object, string, readonly number[]]>([
+        ['admitted', 'admitted', { wait_ms: 500 }, 'ts_foundation.concurrency.wait.duration', SECONDS],
+        ['bulk.sent duration', 'bulk.sent', {
+          duration_ms: 200,
+          size: 3,
+        }, 'ts_foundation.bulk.send.duration', SECONDS],
+        ['bulk.sent size', 'bulk.sent', {
+          duration_ms: 200,
+          size: 3,
+        }, 'ts_foundation.bulk.batch.size', ENTRIES],
+        ['locked', 'locked', { wait_ms: 250 }, 'ts_foundation.lock.wait.duration', SECONDS],
+        ['throttled', 'throttled', { wait_ms: 1_500 }, 'ts_foundation.throttle.wait.duration', SECONDS],
+      ])('should bucket %s on boundaries sized for its unit', async (_case, name, fields, metric, boundaries) => {
+        // When:
+        sut.event({
+          ...origin,
+          ...fields,
+          name,
+        } as TelemetryEvent)
+
+        // Then:
+        await expect(harness.boundaries(metric)).resolves.toEqual(boundaries)
       })
 
       it.each<[TelemetryEvent['name'], object, object]>([

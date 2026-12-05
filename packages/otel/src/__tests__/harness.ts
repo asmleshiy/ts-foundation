@@ -4,6 +4,7 @@ import {
   DataPoint,
   Histogram,
   MeterProvider,
+  MetricData,
   MetricReader,
 } from '@opentelemetry/sdk-metrics'
 import {
@@ -22,6 +23,7 @@ export type Measurement = {
 }
 
 export type Harness = {
+  boundaries: (name: string) => Promise<number[] | undefined>
   measured: (name: string) => Promise<Measurement[]>
   shutdown: () => Promise<void>
   spans: () => ReadableSpan[]
@@ -44,9 +46,13 @@ class CollectingReader extends MetricReader {
 const valueOf = ({ value }: DataPoint<number | Histogram>): number | undefined =>
   typeof value === 'number' ? value : value.sum
 
+const boundariesOf = ({ value }: DataPoint<number | Histogram>): number[] | undefined =>
+  typeof value === 'number' ? undefined : value.buckets.boundaries
+
 /**
  * @description `otelTelemetry` over an SDK tracer and meter of its own and the W3C propagator: finished spans are
- * kept in memory and metrics collected on demand, a measurement per data point (a histogram's sum).
+ * kept in memory and metrics collected on demand, a measurement per data point (a histogram's sum), and a
+ * histogram's bucket boundaries.
  */
 export const harnessOf = (): Harness => {
   const exporter = new InMemorySpanExporter()
@@ -54,19 +60,25 @@ export const harnessOf = (): Harness => {
   const reader = new CollectingReader()
   const meterProvider = new MeterProvider({ readers: [reader] })
   const tracer = tracerProvider.getTracer('test')
+  const pointsOf = async (name: string): Promise<Array<DataPoint<number | Histogram>>> => {
+    const { resourceMetrics } = await reader.collect()
+    const metric: MetricData | undefined = resourceMetrics.scopeMetrics
+      .flatMap(scope => scope.metrics)
+      .find(({ descriptor }) => descriptor.name === name)
+
+    return (metric?.dataPoints ?? []) as Array<DataPoint<number | Histogram>>
+  }
 
   return {
-    measured: async name => {
-      const { resourceMetrics } = await reader.collect()
-      const metric = resourceMetrics.scopeMetrics
-        .flatMap(scope => scope.metrics)
-        .find(({ descriptor }) => descriptor.name === name)
+    boundaries: async name => {
+      const [point] = await pointsOf(name)
 
-      return (metric?.dataPoints ?? []).map(point => ({
-        attributes: point.attributes,
-        value: valueOf(point as DataPoint<number | Histogram>),
-      }))
+      return point && boundariesOf(point)
     },
+    measured: async name => (await pointsOf(name)).map(point => ({
+      attributes: point.attributes,
+      value: valueOf(point),
+    })),
     shutdown: async () => {
       await tracerProvider.shutdown()
       await meterProvider.shutdown()

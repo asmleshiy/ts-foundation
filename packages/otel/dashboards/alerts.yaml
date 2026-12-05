@@ -1,0 +1,189 @@
+# Grafana alert rules on the ts_foundation.* metrics, for file provisioning (provisioning/alerting/).
+# Opt-in: nothing loads them unless this file is provisioned. Replace `datasourceUid: prometheus` with the uid of
+# your Prometheus data source; thresholds and windows sit in each rule's query and threshold, edited in place.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: ts-foundation
+    folder: ts-foundation
+    interval: 1m
+    rules:
+      - uid: ts-foundation-listener-errors
+        title: BroadcastListener error ratio over 5%
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              editorMode: code
+              instant: true
+              expr: >-
+                sum by (service_name, messaging_destination_name, code_function_name)
+                (rate(ts_foundation_broadcast_handled_total{ts_foundation_broadcast_result="error"}[5m]))
+                / sum by (service_name, messaging_destination_name, code_function_name)
+                (rate(ts_foundation_broadcast_handled_total[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.05
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.code_function_name }} fails on {{ $labels.messaging_destination_name }}'
+          description: >-
+            More than 5% of the messages {{ $labels.code_function_name }} settled on in {{ $labels.service_name }}
+            ended in an error over the last 10 minutes.
+
+      - uid: ts-foundation-scheduled-no-ok
+        title: Scheduled function without an ok run
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 7200
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              editorMode: code
+              instant: true
+              # Ran in the last 2h, no ok run in the last 1h, counted across every instance of the service:
+              # set 1h to twice the longest period of the service's Interval and Cron methods, 2h to twice that.
+              expr: >-
+                (
+                  (sum by (service_name, code_function_name) (increase(ts_foundation_interval_runs_total[2h])) > 0)
+                  unless
+                  (sum by (service_name, code_function_name)
+                  (increase(ts_foundation_interval_runs_total{ts_foundation_interval_result="ok"}[1h])) > 0)
+                )
+                or
+                (
+                  (sum by (service_name, code_function_name) (increase(ts_foundation_cron_runs_total[2h])) > 0)
+                  unless
+                  (sum by (service_name, code_function_name)
+                  (increase(ts_foundation_cron_runs_total{ts_foundation_cron_result="ok"}[1h])) > 0)
+                )
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.code_function_name }} has no ok run'
+          description: >-
+            {{ $labels.code_function_name }} in {{ $labels.service_name }} ran in the last 2 hours without an ok run
+            in the last hour: its runs fail, or it stopped running.
+
+      - uid: ts-foundation-error-issues-spike
+        title: Spike of error-level issues
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              editorMode: code
+              instant: true
+              # Over three times the rate a week earlier, or over 0.1/s when there was none a week earlier.
+              expr: >-
+                (
+                  sum by (service_name) (rate(ts_foundation_issues_reported_total{ts_foundation_log_level="error"}[10m]))
+                  > 3 * sum by (service_name)
+                  (rate(ts_foundation_issues_reported_total{ts_foundation_log_level="error"}[10m] offset 1w))
+                )
+                or
+                (
+                  sum by (service_name) (rate(ts_foundation_issues_reported_total{ts_foundation_log_level="error"}[10m]))
+                  > 0.1
+                  unless
+                  sum by (service_name)
+                  (rate(ts_foundation_issues_reported_total{ts_foundation_log_level="error"}[10m] offset 1w))
+                )
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Error-level issues spike in {{ $labels.service_name }}'
+          description: >-
+            {{ $labels.service_name }} reports error-level issues at {{ humanize $values.A.Value }}/s, over three times
+            the rate a week earlier.
+
+      - uid: ts-foundation-throttle-wait
+        title: Throttle wait p95 over 1 second
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              editorMode: code
+              instant: true
+              expr: >-
+                histogram_quantile(0.95, sum by (le, service_name, code_function_name)
+                (rate(ts_foundation_throttle_wait_duration_seconds_bucket[5m])))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 1
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.code_function_name }} waits on its Throttle rate'
+          description: >-
+            95% of the {{ $labels.code_function_name }} calls in {{ $labels.service_name }} waited up to
+            {{ humanizeDuration $values.A.Value }} for their rate over the last 10 minutes: the rate is near its limit,
+            and calls near their timeout_ms fail.

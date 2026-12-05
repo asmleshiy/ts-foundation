@@ -1,0 +1,527 @@
+{
+  "uid": "ts-foundation-cache-and-limits",
+  "title": "ts-foundation / Cache and limits",
+  "description": "How Instance and HashTable answer, and how long Throttle, Concurrency and Single wait.",
+  "tags": [
+    "ts-foundation"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "ts-foundation",
+      "tags": [
+        "ts-foundation"
+      ],
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "refresh": 1
+      },
+      {
+        "name": "service_name",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"ts_foundation_(cache|throttle|concurrency|lock|filter)_.+\"}, service_name)",
+          "refId": "service_name-variable"
+        },
+        "definition": "label_values({__name__=~\"ts_foundation_(cache|throttle|concurrency|lock|filter)_.+\"}, service_name)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "scope",
+        "label": "Scope",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"ts_foundation_(cache|throttle|concurrency|lock|filter)_.+\", service_name=~\"$service_name\"}, ts_foundation_scope)",
+          "refId": "scope-variable"
+        },
+        "definition": "label_values({__name__=~\"ts_foundation_(cache|throttle|concurrency|lock|filter)_.+\", service_name=~\"$service_name\"}, ts_foundation_scope)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "function",
+        "label": "Function",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"ts_foundation_(cache|throttle|concurrency|lock|filter)_.+\", service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\"}, code_function_name)",
+          "refId": "function-variable"
+        },
+        "definition": "label_values({__name__=~\"ts_foundation_(cache|throttle|concurrency|lock|filter)_.+\", service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\"}, code_function_name)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Cache hit ratio",
+      "description": "Calls answered from the cache, of all answered, per function.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (code_function_name) (rate(ts_foundation_cache_requests_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", ts_foundation_cache_result=\"hit\"}[$__rate_interval])) / sum by (code_function_name) (rate(ts_foundation_cache_requests_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{code_function_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1
+    },
+    {
+      "type": "timeseries",
+      "title": "Cache requests by result",
+      "description": "Calls per second answered from the cache (hit), by running the method (miss) or by joining a run in flight (shared).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (ts_foundation_cache_result) (rate(ts_foundation_cache_requests_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{ts_foundation_cache_result}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Throttle wait",
+      "description": "Time a Throttle call waited for its rate, p50 and p95.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, code_function_name) (rate(ts_foundation_throttle_wait_duration_seconds_bucket{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval])))",
+          "refId": "A",
+          "legendFormat": "p50 {{code_function_name}}",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le, code_function_name) (rate(ts_foundation_throttle_wait_duration_seconds_bucket{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval])))",
+          "refId": "B",
+          "legendFormat": "p95 {{code_function_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 3
+    },
+    {
+      "type": "timeseries",
+      "title": "Concurrency wait",
+      "description": "Time a Concurrency call waited for a slot, p50 and p95.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, code_function_name) (rate(ts_foundation_concurrency_wait_duration_seconds_bucket{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval])))",
+          "refId": "A",
+          "legendFormat": "p50 {{code_function_name}}",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le, code_function_name) (rate(ts_foundation_concurrency_wait_duration_seconds_bucket{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval])))",
+          "refId": "B",
+          "legendFormat": "p95 {{code_function_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "id": 4
+    },
+    {
+      "type": "timeseries",
+      "title": "Lock wait",
+      "description": "Time a shared Single waited for its lease, p50 and p95.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le, code_function_name) (rate(ts_foundation_lock_wait_duration_seconds_bucket{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval])))",
+          "refId": "A",
+          "legendFormat": "p50 {{code_function_name}}",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "histogram_quantile(0.95, sum by (le, code_function_name) (rate(ts_foundation_lock_wait_duration_seconds_bucket{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval])))",
+          "refId": "B",
+          "legendFormat": "p95 {{code_function_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
+      "title": "Filter skips",
+      "description": "Calls Filter skipped, per second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (code_function_name) (rate(ts_foundation_filter_skipped_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{code_function_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 6
+    }
+  ]
+}

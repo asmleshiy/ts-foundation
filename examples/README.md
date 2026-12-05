@@ -54,6 +54,9 @@ The viewer (`grafana/otel-lgtm`) is Grafana at http://localhost:3030:
   durations in `_seconds`, so `ts_foundation.cache.requests` is `ts_foundation_cache_requests_total`. The library's
   metrics are listed in [`packages/otel/README.md`](../packages/otel/README.md).
 - **Logs:** Explore → Loki; a record carries the `trace_id` and `span_id` of the span it was written in.
+- **Dashboards:** Dashboards → `ts-foundation`, the dashboards of `@ts-foundation/otel` on the library's metrics,
+  provisioned from [`packages/otel/dashboards`](../packages/otel/dashboards) with its alert rules (Alerting → Alert
+  rules → `ts-foundation`).
 
 ## Tests
 

@@ -67,6 +67,11 @@ class SomeService {
 Every metric carries `ts_foundation.scope`, `ts_foundation.decorator` and `code.function.name`, and the
 `ts_foundation.broadcast.*` ones `messaging.destination.name`, the channel. Durations are in seconds.
 
+The histograms advise their bucket boundaries: `0.005`, `0.01`, `0.025`, `0.05`, `0.075`, `0.1`, `0.25`, `0.5`,
+`0.75`, `1`, `2.5`, `5`, `7.5`, `10`, `30` and `60` seconds for the durations, and `1`, `2`, `5`, `10`, `25`, `50`,
+`100`, `250`, `500` and `1000` entries for `ts_foundation.bulk.batch.size`, instead of the SDK's defaults sized for
+milliseconds. A view of the application's own replaces them.
+
 | Metric                                    | Kind      | Recorded by             | Extra attributes                 |
 |-------------------------------------------|-----------|-------------------------|----------------------------------|
 | `ts_foundation.retry.attempts`            | counter   | `Retry`                 | `error.type`                     |
@@ -126,3 +131,55 @@ To look at the data locally, run a backend that takes OTLP:
 Prometheus renames metrics on the way in: dots become underscores, counters end in `_total` and durations in
 `_seconds`, so `ts_foundation.retry.attempts` is queried as `ts_foundation_retry_attempts_total` and
 `ts_foundation.throttle.wait.duration` as `ts_foundation_throttle_wait_duration_seconds_bucket`.
+
+## Dashboards
+
+The package ships Grafana dashboards on its metrics, and alert rules, in `dashboards/`
+(`node_modules/@ts-foundation/otel/dashboards` once installed):
+
+| File                    | Shows                                                                              |
+|-------------------------|------------------------------------------------------------------------------------|
+| `overview.json`         | issues by type, level and code; timeouts; retries; tiles for the others            |
+| `broadcast.json`        | published, received, handled per channel; listener error ratio; in flight; fan-out |
+| `scheduled-runs.json`   | `Interval` and `Cron` runs by result; who takes a shared run; `Single` locks       |
+| `cache-and-limits.json` | cache hit ratio; `Throttle`, `Concurrency` and `Single` waits; `Filter` skips      |
+| `bulk.json`             | batches sent and failed; batch size and send duration                              |
+| `alerts.yaml`           | alert rules for Grafana's file provisioning, opt-in                                |
+
+Each dashboard filters by data source, service, scope and function (and channel on `broadcast.json`), links to the
+others, and keeps a fixed `uid`, so importing a newer version replaces it.
+
+They query Prometheus with the names renamed as above, and the attributes as labels, dots made underscores
+(`ts_foundation_scope`, `code_function_name`, `messaging_destination_name`, `error_type`). Two labels come from the
+resource: `service_name`, from `service.name`, which Prometheus's OTLP receiver adds when `service.name` is in
+`otlp.promote_resource_attributes`; and `instance`, from `service.instance.id`, on the shared runs panel.
+
+To add them:
+
+- **Import:** Dashboards → New → Import in Grafana, upload a file, and pick the Prometheus data source.
+- **File provisioning:** a dashboard provider pointing at the folder, in Grafana's `provisioning/dashboards/`:
+
+  ```yaml
+  apiVersion: 1
+  providers:
+    - name: ts-foundation
+      folder: ts-foundation
+      type: file
+      options:
+        path: /path/to/node_modules/@ts-foundation/otel/dashboards
+  ```
+
+`alerts.yaml` loads only when provisioned, in Grafana's `provisioning/alerting/`. Its rules name the data source as
+`datasourceUid: prometheus`: replace it with the uid of yours. Thresholds and windows sit in each rule, edited in
+place:
+
+| Rule                                  | Fires when                                                         |
+|---------------------------------------|--------------------------------------------------------------------|
+| BroadcastListener error ratio over 5% | over 5% of a listener's messages end in an error, for 10 minutes   |
+| Scheduled function without an ok run  | it ran in the last 2 hours, with no `ok` run in the last hour      |
+| Spike of error-level issues           | `error` issues at triple the rate of a week earlier, for 5 minutes |
+| Throttle wait p95 over 1 second       | a function's `Throttle` wait p95 over 1 second, for 10 minutes     |
+
+The scheduled rule counts runs across every instance of a service, so a shared run another instance took is not
+missing; set its windows to twice the longest period of the service's `Interval` and `Cron` methods. A message whose
+handling is canceled is never counted as handled, so it stays in the in-flight panel until the process restarts.

@@ -18,3 +18,7 @@ services:
       - 3030:3000
       - 4317:4317
       - 4318:4318
+    volumes:
+      - ../packages/otel/dashboards:/otel-lgtm/ts-foundation-dashboards:ro
+      - ./compose/grafana-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ts-foundation.yaml:ro
+      - ../packages/otel/dashboards/alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/ts-foundation.yaml:ro

@@ -84,8 +84,15 @@ type Instruments = {
   timeouts: Counter
 }
 
+// The SDK's default boundaries (0, 5, 10, 25 … 10 000) suit milliseconds; the durations here are in seconds.
+const SECONDS_BUCKETS = [0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10, 30, 60] as const
+const ENTRIES_BUCKETS = [1, 2, 5, 10, 25, 50, 100, 250, 500, 1_000] as const
+
+const seconds = { advice: { explicitBucketBoundaries: [...SECONDS_BUCKETS] } }
+
 const instrumentsOf = (meter: Meter): Instruments => ({
   batch_size: meter.createHistogram('ts_foundation.bulk.batch.size', {
+    advice: { explicitBucketBoundaries: [...ENTRIES_BUCKETS] },
     description: 'Entries in a batch Bulk sent',
     unit: '{entry}',
   }),
@@ -94,6 +101,7 @@ const instrumentsOf = (meter: Meter): Instruments => ({
     unit: '{request}',
   }),
   concurrency_wait: meter.createHistogram('ts_foundation.concurrency.wait.duration', {
+    ...seconds,
     description: 'Time a Concurrency call waited for a slot',
     unit: 's',
   }),
@@ -122,6 +130,7 @@ const instrumentsOf = (meter: Meter): Instruments => ({
     unit: '{call}',
   }),
   lock_wait: meter.createHistogram('ts_foundation.lock.wait.duration', {
+    ...seconds,
     description: 'Time a shared Single waited for its lease',
     unit: 's',
   }),
@@ -138,10 +147,12 @@ const instrumentsOf = (meter: Meter): Instruments => ({
     unit: '{attempt}',
   }),
   send_duration: meter.createHistogram('ts_foundation.bulk.send.duration', {
+    ...seconds,
     description: 'Time Bulk took to send a batch',
     unit: 's',
   }),
   throttle_wait: meter.createHistogram('ts_foundation.throttle.wait.duration', {
+    ...seconds,
     description: 'Time a Throttle call waited for its rate',
     unit: 's',
   }),
