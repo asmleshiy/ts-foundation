@@ -55,8 +55,13 @@ class SomeService {
   `code.function.name`, `ts_foundation.scope` and the attributes its `attributes` option picks from the arguments.
 - A call that throws records the exception and sets the span's status to error, with `error.type`; a canceled call
   adds a `canceled` event and leaves the status unset.
+- An `Interval` or `Cron` run is a span of its own, `interval <Class.method>` or `cron <Class.method>`, and so is a
+  `Bulk` send, `bulk <Class.method>`: each starts a new trace, a timer firing it rather than a call. A `Bulk` send's
+  span holds its `bulk.sent` event and the spans the method opens, not the long-ended span of the call that queued
+  the batch's first entry.
 - The other decorators open no span: they add events to the active span, whichever opened it (`Trace`, the
-  application or an auto-instrumentation).
+  application or an auto-instrumentation). An event recorded once that span has ended is dropped; its measurement
+  is still taken.
 - `Broadcast` puts the active trace context in the message; `BroadcastListener` handles it in a consumer span named
   `process <channel>`, continuing the publisher's trace.
 - With a span active, `TryCatch` adds `trace_id` and `span_id` to its log record, so a logged error leads to its

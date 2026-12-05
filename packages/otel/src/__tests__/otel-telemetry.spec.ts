@@ -1,6 +1,8 @@
 import { faker } from '@faker-js/faker'
 import {
   context,
+  diag,
+  DiagLogLevel,
   SpanStatusCode,
   trace,
 } from '@opentelemetry/api'
@@ -421,6 +423,53 @@ describe(otelTelemetry.name, () => {
 
         // Then:
         expect(result).toBeUndefined()
+      })
+
+    })
+
+    describe('when the active span has ended', () => {
+
+      const inEnded = (run: () => void): void => {
+        const span = harness.tracer.startSpan(origin.function)
+
+        span.end()
+        context.with(trace.setSpan(context.active(), span), run)
+      }
+
+      it('should add no event to it and still measure the event', async () => {
+        // When:
+        inEnded(() => sut.event({
+          ...origin,
+          name: 'skipped',
+        }))
+
+        // Then:
+        expect(harness.spans().map(({ events }) => events)).toEqual([[]])
+        await expect(harness.measured('ts_foundation.lock.skipped')).resolves.toEqual([expect.objectContaining({ value: 1 })])
+      })
+
+      it('should not make the SDK warn of an ended span', () => {
+        // Given:
+        const warn = vi.fn()
+
+        diag.setLogger({
+          debug: vi.fn(),
+          error: vi.fn(),
+          info: vi.fn(),
+          verbose: vi.fn(),
+          warn,
+        }, DiagLogLevel.WARN)
+
+        // When:
+        inEnded(() => sut.event({
+          ...origin,
+          error: new Error(faker.lorem.sentence()),
+          name: 'exception',
+        }))
+        diag.disable()
+
+        // Then:
+        expect(warn).not.toHaveBeenCalled()
       })
 
     })

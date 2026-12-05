@@ -161,6 +161,10 @@ const buildBulk = <T = never> (args?: Checkbox<BulkArgs<T>> | SharedBulkArgs<T>)
  * instance of the latest call in the process. Leftovers wait for the next send of any process.
  * `TsFoundation.dispose()` stops the timers and waits for a send in flight; queued entries stay.
  *
+ * With a telemetry hook in its scope, each send is a span of its own, `bulk <Class.method>`, starting a new trace
+ * rather than joining the call that queued the batch's first entry, long ended by then: it holds the `bulk.sent`
+ * event and the spans the method opens, and ends with an error when the send fails.
+ *
  * @example
  *
  * ```ts

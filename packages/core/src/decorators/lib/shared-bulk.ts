@@ -14,7 +14,7 @@ import {
   DEFAULT_LEASE_MS,
   toStoreFailure,
 } from './shared-lock'
-import { recordEvent } from './telemetry'
+import { recordEvent, traced } from './telemetry'
 
 const DECORATOR = 'Method.Bulk'
 const ALL_ENTRIES = ''
@@ -37,7 +37,8 @@ type Send = {
 }
 
 /**
- * @description Calls the method with one batch, on a later microtask, and records it as `bulk.sent`.
+ * @description Calls the method with one batch, on a later microtask, and records it as `bulk.sent`; with a
+ * telemetry hook in the scope, inside a span of its own, `bulk <Class.method>`, starting a new trace.
  */
 export const sendEntries = ({
   entries,
@@ -46,37 +47,54 @@ export const sendEntries = ({
   scope,
   self,
 }: Send): Promise<void> => {
+  const fn = scope.functionOf(self)
+
   let started = 0
 
   const sent = (error?: unknown): void => recordEvent(foundationScope, {
     decorator: DECORATOR,
     duration_ms: Date.now() - started,
     ...error === undefined ? {} : { error },
-    function: scope.functionOf(self),
+    function: fn,
     name: 'bulk.sent',
     scope: foundationScope.name,
     size: entries.length,
   })
 
-  return Promise
-    .resolve()
-    .then(() => {
-      started = Date.now()
+  const send = async (): Promise<void> => {
+    started = Date.now()
 
-      return method({
+    try {
+      await method({
         context: {},
         params: [entries],
         self,
       })
-    })
-    .then(
-      () => sent(),
-      (e: unknown) => {
-        sent(e)
+    }
+    catch (e: unknown) {
+      sent(e)
 
-        throw e
-      },
-    )
+      throw e
+    }
+
+    sent()
+  }
+
+  return Promise
+    .resolve()
+    .then(async () => {
+      const { telemetry } = foundationScope
+
+      await (telemetry
+        ? traced(telemetry, {
+          attributes: {},
+          function: fn,
+          name: `bulk ${ fn }`,
+          root: true,
+          scope: foundationScope.name,
+        }, send)
+        : send())
+    })
 }
 
 /**

@@ -188,7 +188,8 @@ const exceptionOf = (error: unknown): Exception => {
 /**
  * @description The telemetry hook on OpenTelemetry, for `TsFoundation.setTelemetry({ telemetry })` or a scope's.
  * `Method.Trace` calls become spans of `tracer`, active for the code they call; the other decorators' events become
- * events of the active span and measurements of `meter`'s instruments (`ts_foundation.*`, durations in seconds).
+ * events of the active span, unless it has ended, and measurements of `meter`'s instruments (`ts_foundation.*`,
+ * durations in seconds).
  * An error ending a span is recorded as its exception, once per error across the hook, and sets its status to error
  * with `error.type`; a canceled call adds a `canceled` event and leaves the status unset. `propagator` writes the
  * active trace context into a `Broadcast` envelope and reads it back for the `BroadcastListener` consumer span,
@@ -395,7 +396,8 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
 
   return {
     event: event => {
-      const span = trace.getActiveSpan()
+      const active = trace.getActiveSpan()
+      const span = active?.isRecording() ? active : undefined
 
       if (event.name === 'exception') {
         recordException(span, event.error)
