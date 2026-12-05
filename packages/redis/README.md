@@ -94,3 +94,34 @@ or one holding `{` or `}`, throws `TypeFailure`; so does a `shared` name holding
 | `max_length`           | `10_000`      | the messages a channel's stream is trimmed to, about                       |
 | `poll_ms`              | `1_000`       | how often a subscription reads its stream when nothing wakes it            |
 | `claim_ttl_ms`         | `30_000`      | how long a group message stays idle before another subscription takes it   |
+
+### Inspecting the stores
+
+The stores write plain Redis strings, sorted sets and streams, so a generic Redis viewer, such as RedisInsight or
+Another Redis Desktop Manager, shows their state on a single node and on a Cluster. Read-only commands answer the
+usual questions:
+
+| Store | Redis type                      | Value                                            | Read with          |
+|-------|---------------------------------|--------------------------------------------------|--------------------|
+| cache | string; `generation` an integer | JSON `{"value": …}`: the result, or its `encode` | `GET`, `PTTL`      |
+| lock  | string                          | the holder's token, a random UUID                | `GET`, `PTTL`      |
+| rate  | sorted set                      | a member per call, scored by its start in ms     | `ZCOUNT`           |
+| queue | stream, group `ts-foundation`   | JSON `{"value": { entry }}` in the field `v`     | `XLEN`, `XPENDING` |
+| bus   | stream per channel              | each envelope, JSON, in the field `v`            | `XINFO GROUPS`     |
+
+- **Cache:** a shared result always has a `ttl_ms`, so `PTTL` is the time it has left. The `generation` key counts
+  the clears of the name (`Method.forget`): a result computed before a clear is not written after it.
+- **Lock:** a key that exists is a held lease; `PTTL` is the time left, renewed while the run goes on. The token does
+  not say which process holds it.
+- **Rate:** scores are on the Redis server's clock (`TIME`); `ZCOUNT <key> <now - per_ms> +inf` counts the calls in
+  the window, those held against the limit.
+- **Queue:** an entry's envelope also holds its `group` with `by`. `XPENDING <key> ts-foundation` gives the items
+  claimed and not yet acknowledged, the oldest first; `XLEN` all items still in the stream.
+- **Bus:** a consumer group per listener `group`. `XINFO GROUPS <namespace>:{<channel>}:stream` gives, per group, its
+  consumers, pending messages and `lag`, the messages not yet read. `XINFO CONSUMERS` lists the consumers of a group,
+  one per subscription, named by a random UUID: a `BroadcastListener` with `concurrency` shows that many per process. A
+  consumer is deleted when it stops with nothing pending.
+
+A viewer's tree splits keys on `:`, so the keys of one `shared` name sit together under `<prefix>{<name>}`, and the
+bus under its namespace. `SCAN` over a large keyspace is slow: match on the prefix or the namespace. Cached values
+hold whatever the method returned, secrets included, so access to the viewer is access to them.
