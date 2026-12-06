@@ -29,6 +29,7 @@ import type {
   ProjectConfig,
   ProjectTelemetryConfig,
 } from '../types/project.types'
+import { reportCliFailure } from '../utils/cli-failure'
 import { configReportOf } from '../utils/config-report'
 import { foundationLoggerOf } from '../utils/foundation-logger'
 
@@ -160,23 +161,39 @@ const bootstrap = async ({ module, scopes }: ProjectBootstrapArgs): Promise<INes
 }
 
 /**
+ * @description nest-commander's handler of a failed command, which by default writes it to stderr and leaves the exit
+ * code at 0: the failure goes on to `cli`, which reports it.
+ */
+const rethrow = (error: Error): never => {
+  throw error
+}
+
+/**
  * @description Runs the app's CLI: `ProjectCliModule` around `module`, which holds the commands, created without the
  * HTTP server, the configs checked and the create hooks run as for the served app, then the command the arguments
- * name; the context is closed after, whether the command resolves or throws. `scopes` as for `bootstrap`.
+ * name. A command that fails is reported through the debug service and sets the exit code to 1; the context is closed
+ * after, whether the command resolves or fails. `scopes` as for `bootstrap`.
  */
 const cli = async ({ module, scopes = [] }: ProjectBootstrapArgs): Promise<void | never> => {
   const project = ProjectCliModule.forRoot({ module })
 
   checkConfigs()
 
-  const context = await CommandFactory.createWithoutRunning(project, { bufferLogs: true })
-  const { app } = await created({
-    app: context,
-    scopes,
+  const app = await CommandFactory.createWithoutRunning(project, {
+    bufferLogs: true,
+    serviceErrorHandler: rethrow,
   })
+  const { debugService } = await created({ app, scopes })
 
   try {
     await CommandFactory.runApplication(app)
+  }
+  catch (e: unknown) {
+    reportCliFailure({
+      command: process.argv[2],
+      error: e,
+      service: debugService,
+    })
   }
   finally {
     await app.close()

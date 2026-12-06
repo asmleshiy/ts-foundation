@@ -4,7 +4,11 @@ import { Project } from '@examples/project'
 import { faker } from '@faker-js/faker'
 import { Logger } from '@nestjs/common'
 import { AuthRole, PermissionFailure } from '@packages/auth'
-import { NotFoundFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
+import {
+  IssueCode,
+  NotFoundFailure,
+  ValidationFailure,
+} from '@ts-foundation/core/exceptions'
 import { Client } from 'pg'
 import type { Mock } from 'vitest'
 import {
@@ -26,6 +30,7 @@ import { UserCreateCommand } from '../src/users/commands/user-create.command'
 import { verifyPassword } from '../src/users/utils/password'
 
 const stdinText = vi.hoisted(() => vi.fn())
+const pinoError = vi.hoisted(() => vi.fn())
 
 vi.mock('node:stream/consumers', async original => ({
   ...await original<typeof import('node:stream/consumers')>(),
@@ -36,7 +41,7 @@ vi.mock('pino', async original => ({
   ...await original<typeof import('pino')>(),
   pino: () => ({
     debug: vi.fn(),
-    error: vi.fn(),
+    error: pinoError,
     flush: vi.fn(),
     info: vi.fn(),
     warn: vi.fn(),
@@ -84,6 +89,7 @@ const userOf = (role: AuthRole, disabled = false): UserIssued => ({
 describe('the CLI of auth', () => {
 
   let database: Client
+  let exitCode: typeof process.exitCode
 
   beforeAll(async () => {
     Logger.overrideLogger(false)
@@ -92,6 +98,16 @@ describe('the CLI of auth', () => {
     vi.stubEnv('DATABASE_CONFIG_JSON', JSON.stringify({ url: authDatabaseUrl() }))
     database = new Client({ connectionString: authDatabaseUrl() })
     await database.connect()
+  })
+
+  beforeEach(() => {
+    exitCode = process.exitCode
+  })
+
+  afterEach(() => {
+    // the spec runs in vitest's own process, which would exit with the code a failed command sets
+    process.exitCode = exitCode
+    pinoError.mockReset()
   })
 
   afterAll(async () => {
@@ -158,6 +174,35 @@ describe('the CLI of auth', () => {
         role: AuthRole.Admin,
         user_id: user.id,
       })
+    })
+
+  })
+
+  describe('when a command fails', () => {
+
+    it('should report the failure at error and set the exit code to 1', async () => {
+      // Given:
+      const owner = faker.internet.email()
+
+      // When:
+      await cli([
+        'key:create',
+        '--role',
+        AuthRole.Viewer,
+        '--name',
+        faker.lorem.word(),
+        '--owner',
+        owner,
+      ])
+
+      // Then:
+      expect(process.exitCode).toBe(1)
+      expect(pinoError).toHaveBeenCalledWith(expect.objectContaining({
+        args: expect.objectContaining({ command: 'key:create' }),
+        code: IssueCode.NotFound,
+        message: `No enabled user ${ owner.toLowerCase() }`,
+        sender: 'Project.cli',
+      }))
     })
 
   })
