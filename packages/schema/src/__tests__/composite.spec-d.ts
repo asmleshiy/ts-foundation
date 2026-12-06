@@ -95,6 +95,24 @@ describe('the mapped classes', () => {
     }>()
   })
 
+  it('should keep the keys of a Pick or Omit written inline in Merge', () => {
+    expectTypeOf(new (Schema.Merge({
+      of: [
+        Schema.Pick({
+          keys: ['id'],
+          of: User,
+        }),
+        Schema.Omit({
+          keys: ['name'],
+          of: Contact,
+        }),
+      ],
+    }))()).toEqualTypeOf<{
+      email: string
+      id: string
+    }>()
+  })
+
   it('should take only data fields as keys', () => {
     Schema.Omit({
       // @ts-expect-error greet is a method

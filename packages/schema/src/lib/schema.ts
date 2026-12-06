@@ -281,11 +281,11 @@ type SchemaApi = {
   }
   json: (args: ClassArgs<unknown>) => JsonSchema
   Merge: <const C extends readonly SchemaClass<object>[]> (args: MergeArgs<C>) => MappedClass<Merged<C>>
-  Omit: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Omit<FieldsOf<T>, K>>
+  Omit: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Omit<FieldsOf<T>, K>>
   openapi: (args: OpenApiArgs) => OpenApiComponents
   parse: <T> (args: ParseArgs<T>) => T
   Partial: <T> (args: ClassArgs<T>) => MappedClass<Partial<FieldsOf<T>>>
-  Pick: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Pick<FieldsOf<T>, K>>
+  Pick: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Pick<FieldsOf<T>, K>>
   safeParse: <T> (args: ParseArgs<T>) => SchemaResult<T>
   serializer: <O extends FieldSource> (args: SourceArgs<O>) => SchemaSerializer<FieldValue<O>>
 }
@@ -612,7 +612,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
 
     return mapped(`Merge<${ sources.map(({ name }) => name).join(', ') }>`, fields)
   },
-  Omit: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>): MappedClass<Omit<FieldsOf<T>, K>> =>
+  Omit: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>): MappedClass<Omit<FieldsOf<T>, K>> =>
     keyed('Schema.Omit', args as KeysArgs<unknown, never>, false),
   parse: <T> (args: ParseArgs<T>): T => {
     const result = safeParse(args)
@@ -637,7 +637,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       },
     }]))
   },
-  Pick: <T, K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>): MappedClass<Pick<FieldsOf<T>, K>> =>
+  Pick: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>): MappedClass<Pick<FieldsOf<T>, K>> =>
     keyed('Schema.Pick', args as KeysArgs<unknown, never>, true),
   safeParse,
   serializer: <O extends FieldSource> ({ of }: SourceArgs<O>): SchemaSerializer<FieldValue<O>> =>
