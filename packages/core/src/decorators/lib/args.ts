@@ -7,6 +7,7 @@ import { scopeOf } from '../../lifecycle/lib/scope'
 import { messageOf } from '../../operators/lib/caught'
 
 import {
+  Call,
   decorate,
   decorateFn,
   Wrap,
@@ -68,7 +69,7 @@ const buildArgs = <O extends readonly ArgEntry[]> (args: ArgsArgs<O>): Wrap => {
 
   const labelOf = (index: number): string => names?.[index] ?? `[${ index }]`
 
-  return (method, scope) => call => {
+  const paramsOf = (call: Call, name: string): unknown[] | never => {
     const params = [...call.params]
     const issues: ValidationIssue[] = []
 
@@ -107,10 +108,29 @@ const buildArgs = <O extends readonly ArgEntry[]> (args: ArgsArgs<O>): Wrap => {
     if (issues.length) {
       throw new exception({
         args: { issues },
-        message: `${ scope.name } takes invalid arguments: ${ issues.map(({ message, path }) => `${ path }: ${ message }`).join('; ') }`,
-        method: scope.name,
+        message: `${ name } takes invalid arguments: ${ issues.map(({ message, path }) => `${ path }: ${ message }`).join('; ') }`,
+        method: name,
         sender: DECORATOR,
       })
+    }
+
+    return params
+  }
+
+  /**
+   * @description A failure of the arguments is thrown for a sync method and rejected for an async one, as the
+   * method's own body would fail.
+   */
+  return (method, scope) => call => {
+    let params: unknown[]
+
+    try {
+      params = paramsOf(call, scope.name)
+    }
+    catch (failure: unknown) {
+      if (scope.async) return Promise.reject(failure)
+
+      throw failure
     }
 
     return method({
@@ -124,11 +144,12 @@ const buildArgs = <O extends readonly ArgEntry[]> (args: ArgsArgs<O>): Wrap => {
  * @description Maps the method's arguments before it runs, one entry of `of` per position: a Standard Schema
  * validates the argument and gives the value it outputs; a function `(value, args) => mapped` gives its result, so an
  * argument can be converted or supplied from anywhere, a request context included; `undefined` leaves the argument as
- * given, as are the arguments past `of`. Every issue of every argument goes into one failure, thrown before the method
- * runs: `ValidationFailure`, or the class `exception` names, each issue's `path` starting with the argument's name
- * from `names` or its position (`[0]`); a function that throws gives an issue with its message. A schema validating
- * asynchronously throws `TypeFailure`. Each entry must give the type of its parameter, else the decorator does not
- * compile.
+ * given, as are the arguments past `of`. Every issue of every argument goes into one failure, before the method runs:
+ * `ValidationFailure`, or the class `exception` names, each issue's `path` starting with the argument's name from
+ * `names` or its position (`[0]`); a function that throws gives an issue with its message. A schema validating
+ * asynchronously fails with `TypeFailure`. A method declared `async` gets its failure as a rejected promise, as its
+ * own body would fail; any other method throws it. Each entry must give the type of its parameter, else the decorator
+ * does not compile.
  *
  * Above caching and locking decorators, `Args` lets them see the mapped arguments; under `BroadcastListener`,
  * `Interval` or `Cron`, it maps what each message or run brings.

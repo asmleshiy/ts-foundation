@@ -140,16 +140,16 @@ describe('Method.Args', () => {
 
     describe('when arguments are invalid', () => {
 
-      it('should throw one ValidationFailure for all of them, by name, without calling the method', async () => {
+      it('should fail with one ValidationFailure for all of them, by name, without calling the method', async () => {
         // Given:
         const sut = new Target()
 
         // When:
-        const call = (): unknown => Reflect.apply(sut.create, sut, [{}, 'many'])
+        const result = Reflect.apply(sut.create, sut, [{}, 'many'])
 
         // Then:
-        expect(call).toThrow(ValidationFailure)
-        expect(call).toThrow(expect.objectContaining({
+        await expect(result).rejects.toBeInstanceOf(ValidationFailure)
+        await expect(result).rejects.toMatchObject({
           args: {
             issues: [
               {
@@ -167,7 +167,7 @@ describe('Method.Args', () => {
           message: 'create takes invalid arguments: body.name: name is missing; count: not a number',
           method: 'create',
           sender: 'Method.Args',
-        }))
+        })
         expect(body).not.toHaveBeenCalled()
       })
 
@@ -216,22 +216,22 @@ describe('Method.Args', () => {
         }))
       })
 
-      it('should throw the class exception names', async () => {
+      it('should fail with the class exception names', async () => {
         // Given:
         const sut = new Target()
 
         // When:
-        const call = (): unknown => Reflect.apply(sut.strict, sut, [{}])
+        const result = Reflect.apply(sut.strict, sut, [{}])
 
         // Then:
-        expect(call).toThrow(UserValidationFailure)
-        expect(call).toThrow(expect.objectContaining({
+        await expect(result).rejects.toBeInstanceOf(UserValidationFailure)
+        await expect(result).rejects.toMatchObject({
           issues: [{
             code: 'invalid_type',
             message: 'name is missing',
             path: '[0].name',
           }],
-        }))
+        })
       })
 
       it('should throw a failure of any class built from the failure args', () => {
@@ -247,6 +247,115 @@ describe('Method.Args', () => {
         // Then:
         expect(call).toThrow(ConflictFailure)
         expect(call).toThrow(expect.objectContaining({ args: { issues: [expect.objectContaining({ path: '[0]' })] } }))
+      })
+
+    })
+
+    describe('when the method is async', () => {
+
+      class Stacked {
+
+        @Method.Args({ of: [toNumber] })
+        @Method.Trace()
+        async above (count: number): Promise<unknown> {
+          return body(count)
+        }
+
+        @Method.Trace()
+        @Method.Args({ of: [toNumber] })
+        async below (count: number): Promise<unknown> {
+          return body(count)
+        }
+
+      }
+
+      it('should reject rather than throw, so a caller\'s catch gets the failure', async () => {
+        // Given:
+        const sut = new Target()
+
+        // When:
+        const result = Reflect.apply(sut.create, sut, [{}, 'many'])
+
+        // Then:
+        expect(result).toBeInstanceOf(Promise)
+        await expect(result).rejects.toBeInstanceOf(ValidationFailure)
+      })
+
+      it.each<[string, keyof Stacked]>([
+        ['above', 'above'],
+        ['under', 'below'],
+      ])('should reject when Args sits %s another decorator', async (_case, method) => {
+        // Given:
+        const sut = new Stacked()
+
+        // When:
+        const result = Reflect.apply(sut[method], sut, ['x'])
+
+        // Then:
+        expect(result).toBeInstanceOf(Promise)
+        await expect(result).rejects.toBeInstanceOf(ValidationFailure)
+        expect(body).not.toHaveBeenCalled()
+      })
+
+      it('should reject for an async function wrapped by Fn.Args', async () => {
+        // Given:
+        const sut = Fn.Args({ of: [toNumber] })(async (count: number) => body(count))
+
+        // When:
+        const result = sut(Number.NaN)
+
+        // Then:
+        await expect(result).rejects.toBeInstanceOf(ValidationFailure)
+      })
+
+      it('should reject through Fn.compose, the async mark kept by the wrapper below', async () => {
+        // Given:
+        const sut = Fn.compose(
+          Fn.Args({ of: [toNumber] }),
+          Fn.Trace(),
+          async (count: number) => body(count),
+        )
+
+        // When:
+        const result = sut(Number.NaN)
+
+        // Then:
+        expect(result).toBeInstanceOf(Promise)
+        await expect(result).rejects.toBeInstanceOf(ValidationFailure)
+      })
+
+      it('should reject TypeFailure for a schema that validates asynchronously', async () => {
+        // Given:
+        const later: StandardSchemaLike<string> = {
+          '~standard': {
+            validate: async given => ({ value: String(given) }),
+            vendor: 'test',
+            version: 1,
+          },
+        }
+        const sut = Fn.Args({ of: [later] })(async (input: string) => body(input))
+
+        // When:
+        const result = sut(value)
+
+        // Then:
+        await expect(result).rejects.toBeInstanceOf(TypeFailure)
+        expect(body).not.toHaveBeenCalled()
+      })
+
+    })
+
+    describe('when a function returns a promise without being declared async', () => {
+
+      it('should throw, the function taken for a sync one', () => {
+        // Given:
+        const sut = Fn.Args({ of: [toNumber] })((count: number) => Promise.resolve(body(count)))
+
+        // When:
+        const call = (): unknown => sut(Number.NaN)
+
+        // Then:
+        expect(call).toThrow(ValidationFailure)
       })
 
     })

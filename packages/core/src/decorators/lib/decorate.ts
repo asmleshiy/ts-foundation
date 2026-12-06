@@ -23,9 +23,11 @@ export type Invoke = (call: Call) => unknown
  * call shares. For a decorated method, the instance (the class for a static method, a shared object for a call
  * without `this`) and one object per method; for a wrapped function, the wrapper for both. `name` is the
  * method's or the function's name; `functionOf(self)` the class and method name of a call (`Class.method`), the
- * function's name for a wrapped function.
+ * function's name for a wrapped function. `async` tells whether the method or function is declared `async`, or is a
+ * library wrapper of one; a function returning a promise without `async` is not.
  */
 export type Scope = {
+  async: boolean
   functionOf: (self: unknown) => string
   name: string
   ownerOf: (self: unknown) => object
@@ -55,7 +57,10 @@ type StandardContext = {
 
 const INVOKE: unique symbol = Symbol.for('@ts-foundation/core/invoke')
 
+const ASYNC: unique symbol = Symbol.for('@ts-foundation/core/async')
+
 type Wrapper = Method & {
+  [ASYNC]?: boolean
   [INVOKE]?: Invoke
 }
 
@@ -72,10 +77,17 @@ const invokerOf = (method: Method): Invoke => (method as Wrapper)[INVOKE]
   ?? (call => method.apply(call.self, paramsWithSignal(call.params, call.context.signal)))
 
 /**
- * @description The function a wrapped `invoke` is called through: a call made to it builds the context from
- * its arguments.
+ * @description Whether `method` is declared `async`, or is a library wrapper of such a method, whatever decorators
+ * sit between.
  */
-const wrapperOf = (invoke: Invoke, name: string): Method => {
+const isAsync = (method: Method): boolean => (method as Wrapper)[ASYNC]
+  ?? Object.prototype.toString.call(method) === '[object AsyncFunction]'
+
+/**
+ * @description The function a wrapped `invoke` is called through: a call made to it builds the context from
+ * its arguments. It carries `async`, for the decorators stacked above it.
+ */
+const wrapperOf = (invoke: Invoke, name: string, async: boolean): Method => {
   const wrapper = function (this: unknown, ...params: unknown[]): unknown {
     return invoke({
       context: contextOf(params),
@@ -85,6 +97,7 @@ const wrapperOf = (invoke: Invoke, name: string): Method => {
   }
 
   Object.defineProperty(wrapper, INVOKE, { value: invoke })
+  Object.defineProperty(wrapper, ASYNC, { value: async })
 
   return Object.defineProperty(wrapper, 'name', { value: name })
 }
@@ -110,11 +123,12 @@ export const qualifiedName = (self: unknown, name: string): string => {
   return className ? `${ className }.${ name }` : name
 }
 
-const methodScope = (name: string): Scope => {
+const methodScope = (name: string, async: boolean): Scope => {
   const detached = {}
   const unit = {}
 
   return {
+    async,
     functionOf: self => qualifiedName(self, name),
     name,
     ownerOf: self => ownerOf(self, detached),
@@ -124,8 +138,9 @@ const methodScope = (name: string): Scope => {
 
 const wrapMethod = (wrap: Wrap, method: Method, key: string | symbol): Method => {
   const name = nameOf(key)
+  const async = isAsync(method)
 
-  return wrapperOf(wrap(invokerOf(method), methodScope(name)), name)
+  return wrapperOf(wrap(invokerOf(method), methodScope(name, async)), name, async)
 }
 
 /**
@@ -154,13 +169,15 @@ export const decorateFn = <D> (wrap: Wrap): D => {
   const wrapFn = (fn: Method): Method => {
     const holder: WrapperHolder = {}
     const owner = (): object => holder.wrapper ?? holder
+    const async = isAsync(fn)
 
     holder.wrapper = wrapperOf(wrap(invokerOf(fn), {
+      async,
       functionOf: () => fn.name,
       name: fn.name,
       ownerOf: owner,
       unit: owner,
-    }), fn.name)
+    }), fn.name, async)
 
     return holder.wrapper
   }

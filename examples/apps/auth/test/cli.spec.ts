@@ -237,12 +237,10 @@ describe(KeyCreateCommand, () => {
         ['a role of none', { role: faker.lorem.word() }],
       ])('should reject %s with ValidationFailure, before any lookup', async (_name, broken) => {
         // When:
-        const result = Promise
-          .resolve()
-          .then(() => Reflect.apply(sut.run, sut, [[], {
-            ...optionsOf(userOf(AuthRole.Owner), AuthRole.Viewer),
-            ...broken,
-          }]))
+        const result = Reflect.apply(sut.run, sut, [[], {
+          ...optionsOf(userOf(AuthRole.Owner), AuthRole.Viewer),
+          ...broken,
+        }])
 
         // Then:
         await expect(result).rejects.toBeInstanceOf(ValidationFailure)
@@ -380,12 +378,10 @@ describe(UserCreateCommand, () => {
         }],
       ])('should reject %s with ValidationFailure', async (_name, passwordOptionsOf) => {
         // When:
-        const result = Promise
-          .resolve()
-          .then(() => Reflect.apply(sut.run, sut, [[], {
-            ...optionsOf(),
-            ...passwordOptionsOf(),
-          }]))
+        const result = Reflect.apply(sut.run, sut, [[], {
+          ...optionsOf(),
+          ...passwordOptionsOf(),
+        }])
 
         // Then:
         await expect(result).rejects.toBeInstanceOf(ValidationFailure)
@@ -398,13 +394,11 @@ describe(UserCreateCommand, () => {
 
       it('should reject an email of another form with ValidationFailure', async () => {
         // When:
-        const result = Promise
-          .resolve()
-          .then(() => sut.run([], {
-            ...optionsOf(),
-            email: faker.lorem.word(),
-            password,
-          }))
+        const result = sut.run([], {
+          ...optionsOf(),
+          email: faker.lorem.word(),
+          password,
+        })
 
         // Then:
         await expect(result).rejects.toBeInstanceOf(ValidationFailure)
