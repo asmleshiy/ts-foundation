@@ -1,8 +1,9 @@
 import { Project } from '@examples/project'
 import { faker } from '@faker-js/faker'
 import { INestApplication, Logger } from '@nestjs/common'
-import { AuthRole } from '@packages/auth'
-import { API_KEY_ERRORS, API_KEY_HEADER } from '@packages/auth/api-key'
+import { AUTH_ERRORS, AuthRole } from '@packages/auth'
+import { API_KEY_HEADER } from '@packages/auth/api-key'
+import { SESSION_HEADER } from '@packages/auth/session'
 import { RedisQueueStore } from '@ts-foundation/redis'
 import request from 'supertest'
 import {
@@ -17,6 +18,8 @@ import {
 import type { ApiKeyIssued, ApiKeysService } from '../src/api-keys'
 import { API_KEYS_SERVICE } from '../src/api-keys'
 import { AppModule } from '../src/app/app.module'
+import type { UserIssued, UsersService } from '../src/users'
+import { USERS_SERVICE } from '../src/users'
 
 vi.mock('pino', async original => ({
   ...await original<typeof import('pino')>(),
@@ -53,6 +56,8 @@ describe('the API keys of auth', () => {
   let sut: INestApplication
 
   let url: string
+  let ownerUser: UserIssued
+  let ownerPassword: string
   let owner: ApiKeyIssued
 
   /**
@@ -92,11 +97,21 @@ describe('the API keys of auth', () => {
 
     sut = await Project.bootstrap({ module: AppModule })
     url = await sut.getUrl()
+    ownerPassword = faker.internet.password({ length: 16 })
+    ownerUser = await sut
+      .get<UsersService>(USERS_SERVICE)
+      .issue({
+        email: faker.internet.email(),
+        name: faker.person.fullName(),
+        password: ownerPassword,
+        role: AuthRole.Owner,
+      })
     owner = await sut
       .get<ApiKeysService>(API_KEYS_SERVICE)
       .issue({
         name: faker.lorem.word(),
         role: AuthRole.Owner,
+        user_id: ownerUser.id,
       })
   })
 
@@ -120,12 +135,12 @@ describe('the API keys of auth', () => {
         expect(response.status).toBe(201)
         expect(response.body.data).toEqual({
           created_at: expect.any(String),
-          created_by: owner.id,
           id: expect.any(String),
           key: expect.stringMatching(/^ak_/),
           key_prefix: response.body.data.key.slice(0, 10),
           name: 'ci',
           role: AuthRole.Admin,
+          user_id: ownerUser.id,
         })
       })
 
@@ -142,6 +157,35 @@ describe('the API keys of auth', () => {
           id: created.id,
           role: AuthRole.Viewer,
         })
+      })
+
+    })
+
+    describe('when a session creates a key', () => {
+
+      it('should make the session\'s user its owner', async () => {
+        // Given:
+        const { body: { data: { access_token } } } = await request(url)
+          .post('/auth/login')
+          .set('x-forwarded-for', faker.internet.ipv4())
+          .send({
+            email: ownerUser.email,
+            password: ownerPassword,
+          })
+
+        // When:
+        const response = await request(url)
+          .post('/api-keys')
+          .set('x-forwarded-for', faker.internet.ipv4())
+          .set(SESSION_HEADER, `Bearer ${ access_token }`)
+          .send({
+            name: faker.lorem.word(),
+            role: AuthRole.Viewer,
+          })
+
+        // Then:
+        expect(response.status).toBe(201)
+        expect(response.body.data.user_id).toBe(ownerUser.id)
       })
 
     })
@@ -276,8 +320,8 @@ describe('the API keys of auth', () => {
       // Then:
       const { responses } = response.body.paths['/api-keys/me'].get
 
-      expect(responses['401'].description).toBe(API_KEY_ERRORS[401])
-      expect(responses['429'].description).toBe(API_KEY_ERRORS[429])
+      expect(responses['401'].description).toBe(AUTH_ERRORS[401])
+      expect(responses['429'].description).toBe(AUTH_ERRORS[429])
     })
 
   })

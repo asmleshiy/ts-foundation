@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./api-key": "./src/features/api-key/index.ts"
+    "./api-key": "./src/features/api-key/index.ts",
+    "./session": "./src/features/session/index.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.0",

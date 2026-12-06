@@ -26,6 +26,16 @@ export class ApiKeysRepository extends DatabaseRepository<typeof apiKeys> {
   }
 
   /**
+   * @description Revokes every key of a user, as `revoke` does each.
+   */
+  async revokeOwnedBy (user_id: string): Promise<ApiKeyRow[] | never> {
+    return this.update({
+      values: { revoked_at: sql`coalesce(${ apiKeys.revoked_at }, now())` },
+      where: { user_id },
+    })
+  }
+
+  /**
    * @description One update for every use: `last_used_at` moves to the latest `used_at` of a key, never back.
    */
   async touch (uses: ApiKeyTouchArgs[]): Promise<void | never> {

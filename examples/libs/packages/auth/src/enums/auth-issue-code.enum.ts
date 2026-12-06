@@ -8,6 +8,7 @@ import { ObjectValues } from '@ts-foundation/core/types'
 export const AuthIssueCode = defineIssueCodes({
   ApiKey: '10.1',
   Permission: '10.2',
+  Session: '10.3',
 })
 
 export type AuthIssueCode = ObjectValues<typeof AuthIssueCode>

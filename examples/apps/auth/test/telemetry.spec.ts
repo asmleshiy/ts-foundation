@@ -1,6 +1,6 @@
 import { faker } from '@faker-js/faker'
 import { AuthRole } from '@packages/auth'
-import { API_KEY_HEADER, apiKeyHashOf } from '@packages/auth/api-key'
+import { API_KEY_HEADER } from '@packages/auth/api-key'
 import { Pool } from 'pg'
 import request from 'supertest'
 import {
@@ -17,6 +17,7 @@ import {
   buildAuth,
   createAuthDatabase,
 } from './helpers/auth-processes'
+import { insertKey, insertUser } from './helpers/auth-rows'
 import type { ReceivedSpan } from './helpers/otlp-receiver'
 import { OtlpReceiver } from './helpers/otlp-receiver'
 
@@ -59,17 +60,6 @@ describe('auth telemetry', () => {
     return spans.filter(({ trace_id }) => trace_id === traceId)
   }
 
-  const insertKey = async (role: AuthRole): Promise<string> => {
-    const key = `ak_${ faker.string.alphanumeric(43) }`
-
-    await database.query(
-      'insert into api_keys (name, role, key_hash, key_prefix) values ($1, $2, $3, $4)',
-      [faker.lorem.word(), role, apiKeyHashOf(key), key.slice(0, 10)],
-    )
-
-    return key
-  }
-
   beforeAll(async () => {
     const name = `auth_telemetry_${ faker.string.alphanumeric(8).toLowerCase() }`
 
@@ -92,7 +82,11 @@ describe('auth telemetry', () => {
     })
     ;[url] = await sut.start(1) as [string]
 
-    const key = await insertKey(AuthRole.Viewer)
+    const owner = await insertUser(database, AuthRole.Viewer)
+    const { key } = await insertKey(database, {
+      role: AuthRole.Viewer,
+      user_id: owner.id,
+    })
     const response = await request(url)
       .get(ROUTE)
       .set('x-forwarded-for', faker.internet.ipv4())

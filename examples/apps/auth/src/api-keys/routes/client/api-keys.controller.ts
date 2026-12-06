@@ -7,8 +7,7 @@ import {
   Post,
 } from '@nestjs/common'
 import type { AuthCaller } from '@packages/auth'
-import { Auth, AuthRole } from '@packages/auth'
-import { API_KEY_ERRORS } from '@packages/auth/api-key'
+import { Auth, AUTH_ERRORS, AuthRole } from '@packages/auth'
 import { Docs } from '@packages/docs'
 
 import { ApiKeyParamsDto } from '../../dto/api-key-params.dto'
@@ -27,7 +26,7 @@ export class ApiKeysController {
 
   @Docs.Route({
     errors: {
-      ...API_KEY_ERRORS,
+      ...AUTH_ERRORS,
       403: 'The caller is no admin, or the role is not below its own',
     },
     response: CreatedApiKeyResponseDto,
@@ -43,7 +42,7 @@ export class ApiKeysController {
 
   @Docs.Route({
     errors: {
-      ...API_KEY_ERRORS,
+      ...AUTH_ERRORS,
       403: 'The caller is no admin',
     },
     response: [ApiKeyResponseDto],
@@ -56,7 +55,7 @@ export class ApiKeysController {
 
   @Auth.Role(AuthRole.Viewer)
   @Docs.Route({
-    errors: API_KEY_ERRORS,
+    errors: AUTH_ERRORS,
     response: ApiKeyResponseDto,
     summary: 'The calling key',
   })
@@ -69,7 +68,7 @@ export class ApiKeysController {
 
   @Docs.Route({
     errors: {
-      ...API_KEY_ERRORS,
+      ...AUTH_ERRORS,
       403: 'The caller is no admin, or the key\'s role is not below its own',
       404: 'No API key has this id',
     },

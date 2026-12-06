@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { AuthModule } from '@packages/auth'
 import { ApiKeyStrategyProvider } from '@packages/auth/api-key'
+import { SessionStrategyProvider } from '@packages/auth/session'
 
 import { AuthClientModule } from '../auth-client'
 
@@ -10,7 +11,10 @@ import { AuthClientModule } from '../auth-client'
       imports: [
         AuthClientModule.forRoot(),
       ],
-      strategy: ApiKeyStrategyProvider,
+      strategies: [
+        ApiKeyStrategyProvider,
+        SessionStrategyProvider,
+      ],
     }),
   ],
 })

@@ -1,9 +1,6 @@
-import { createHash } from 'node:crypto'
+import { tokenHashOf } from '../../../utils/token-hash'
 
 /**
- * @description The SHA-256 of a key, hex: keys are random and long, so a fast hash suffices. Both the app holding the
- * keys and one asking it key their caches by it, never by the secret.
+ * @description The SHA-256 of a key, hex: `tokenHashOf` under the name the key code reads.
  */
-export const apiKeyHashOf = (key: string): string => createHash('sha256')
-  .update(key)
-  .digest('hex')
+export const apiKeyHashOf = tokenHashOf

@@ -9,9 +9,19 @@ import {
   Logger,
   Module,
 } from '@nestjs/common'
-import type { AuthCaller } from '@packages/auth'
-import { Auth, AuthRole } from '@packages/auth'
+import type { AuthCaller, AuthPrincipal } from '@packages/auth'
+import {
+  Auth,
+  AuthCallerKind,
+  AuthRole,
+} from '@packages/auth'
 import { API_KEY_HEADER } from '@packages/auth/api-key'
+import {
+  SESSION_ACCESS_PREFIX,
+  SESSION_HEADER,
+  SESSION_REFRESH_PREFIX,
+  sessionTokenOf,
+} from '@packages/auth/session'
 import { IssueCode } from '@ts-foundation/core/exceptions'
 import type { FastifyInstance } from 'fastify'
 import Fastify from 'fastify'
@@ -51,8 +61,8 @@ type StubReply = {
 }
 
 type StubCall = {
+  credential: string
   ip: string
-  key: string
 }
 
 /**
@@ -77,7 +87,7 @@ class GuardedController {
 })
 class GuardedAppModule {}
 
-describe('the key verification of api', () => {
+describe('the caller verification of api', () => {
 
   let sut: INestApplication
 
@@ -85,26 +95,30 @@ describe('the key verification of api', () => {
   let url: string
 
   const calls: StubCall[] = []
-  const callers = new Map<string, AuthCaller>()
+  const principals = new Map<string, AuthPrincipal>()
   const replies = new Map<string, StubReply[]>()
 
   /**
-   * A key the stub answers with `replies` in turn, the last one for every call after.
+   * A credential with `prefix` the stub answers with `replies` in turn, the last one for every call after.
    */
-  const keyOf = (...answers: StubReply[]): string => {
-    const key = `ak_${ faker.string.alphanumeric(43) }`
+  const credentialOf = (prefix: string, answers: StubReply[]): string => {
+    const credential = `${ prefix }${ faker.string.alphanumeric(43) }`
 
-    replies.set(key, answers)
-    callers.set(key, {
+    replies.set(credential, answers)
+    principals.set(credential, {
       id: faker.string.uuid(),
       name: faker.lorem.word(),
       role: AuthRole.Viewer,
     })
 
-    return key
+    return credential
   }
 
-  const callsOf = (key: string): StubCall[] => calls.filter(call => call.key === key)
+  const keyOf = (...answers: StubReply[]): string => credentialOf('ak_', answers)
+
+  const tokenOf = (...answers: StubReply[]): string => credentialOf(SESSION_ACCESS_PREFIX, answers)
+
+  const callsOf = (credential: string): StubCall[] => calls.filter(call => call.credential === credential)
 
   const get = (key: string | undefined, ip = faker.internet.ipv4()): request.Test => {
     const call = request(url)
@@ -114,16 +128,21 @@ describe('the key verification of api', () => {
     return key === undefined ? call : call.set(API_KEY_HEADER, key)
   }
 
+  const getAsBearer = (token: string): request.Test => request(url)
+    .get('/guarded')
+    .set('x-forwarded-for', faker.internet.ipv4())
+    .set(SESSION_HEADER, `Bearer ${ token }`)
+
   beforeAll(async () => {
     stub = Fastify({ forceCloseConnections: true })
-    stub.get('/api-keys/me', async (req, reply) => {
-      const key = String(req.headers[API_KEY_HEADER])
-      const queue = replies.get(key) ?? [{ status: 401 }]
+    stub.get('/auth/me', async (req, reply) => {
+      const credential = String(req.headers[API_KEY_HEADER] ?? sessionTokenOf(req.headers[SESSION_HEADER]))
+      const queue = replies.get(credential) ?? [{ status: 401 }]
       const { delay_ms, drop, status } = (queue.length > 1 ? queue.shift() : queue[0]) as StubReply
 
       calls.push({
+        credential,
         ip: String(req.headers['x-forwarded-for']),
-        key,
       })
 
       if (delay_ms) await sleep(delay_ms)
@@ -137,7 +156,7 @@ describe('the key verification of api', () => {
 
       return reply
         .status(status)
-        .send(status === 200 ? { data: callers.get(key) } : { status })
+        .send(status === 200 ? { data: principals.get(credential) } : { status })
     })
 
     Logger.overrideLogger(false)
@@ -176,7 +195,10 @@ describe('the key verification of api', () => {
 
         // Then:
         expect(response.status).toBe(200)
-        expect(response.body.data).toEqual(callers.get(key))
+        expect(response.body.data).toEqual({
+          ...principals.get(key),
+          kind: AuthCallerKind.ApiKey,
+        })
       })
 
       it('should forward the client\'s IP to auth', async () => {
@@ -189,9 +211,28 @@ describe('the key verification of api', () => {
 
         // Then:
         expect(callsOf(key)).toEqual([{
+          credential: key,
           ip,
-          key,
         }])
+      })
+
+    })
+
+    describe('when auth knows the access token', () => {
+
+      it('should let the request through as the session\'s caller', async () => {
+        // Given:
+        const token = tokenOf({ status: 200 })
+
+        // When:
+        const response = await getAsBearer(token)
+
+        // Then:
+        expect(response.status).toBe(200)
+        expect(response.body.data).toEqual({
+          ...principals.get(token),
+          kind: AuthCallerKind.Session,
+        })
       })
 
     })
@@ -212,6 +253,26 @@ describe('the key verification of api', () => {
         // Then:
         expect([first.status, second.status]).toEqual([status, status])
         expect(callsOf(key)).toHaveLength(1)
+      })
+
+    })
+
+    describe('when one access token is verified again', () => {
+
+      it.each<[string, StubReply, number]>([
+        ['a known token', { status: 200 }, 200],
+        ['an unknown token', { status: 401 }, 401],
+      ])('should ask auth once for %s', async (_name, answer, status) => {
+        // Given:
+        const token = tokenOf(answer)
+
+        // When:
+        const first = await getAsBearer(token)
+        const second = await getAsBearer(token)
+
+        // Then:
+        expect([first.status, second.status]).toEqual([status, status])
+        expect(callsOf(token)).toHaveLength(1)
       })
 
     })
@@ -244,6 +305,22 @@ describe('the key verification of api', () => {
 
         // When:
         const response = await get(undefined)
+
+        // Then:
+        expect(response.status).toBe(401)
+        expect(calls).toHaveLength(asked)
+      })
+
+    })
+
+    describe('when the bearer is a refresh token', () => {
+
+      it('should answer 401 without asking auth', async () => {
+        // Given:
+        const asked = calls.length
+
+        // When:
+        const response = await getAsBearer(`${ SESSION_REFRESH_PREFIX }${ faker.string.alphanumeric(43) }`)
 
         // Then:
         expect(response.status).toBe(401)

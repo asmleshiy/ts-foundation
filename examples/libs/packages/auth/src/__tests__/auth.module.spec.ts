@@ -23,9 +23,10 @@ import {
   it,
 } from 'vitest'
 
-import type { AuthCaller } from '..'
+import type { AuthCaller, AuthPrincipal } from '..'
 import {
   Auth,
+  AuthCallerKind,
   AuthModule,
   AuthRole,
   isRoleAbove,
@@ -37,6 +38,14 @@ import {
   ApiKeyStrategyProvider,
 } from '../features/api-key'
 import type { ApiKeyVerifyService } from '../features/api-key'
+import {
+  SESSION_ACCESS_PREFIX,
+  SESSION_HEADER,
+  SESSION_REFRESH_PREFIX,
+  SESSION_VERIFY_SERVICE,
+  SessionStrategyProvider,
+} from '../features/session'
+import type { SessionVerifyService } from '../features/session'
 
 /**
  * The verifications a client IP gets a minute, as `ApiKeyStrategyProvider` sets them.
@@ -107,20 +116,26 @@ class AdminController {
 
 }
 
-const callerOf = (role: AuthRole): AuthCaller => ({
+const principalOf = (role: AuthRole): AuthPrincipal => ({
   id: faker.string.uuid(),
   name: faker.lorem.word(),
   role,
 })
 
-const callers = new Map<string, AuthCaller>()
+const principals = new Map<string, AuthPrincipal>()
 
 @Module({
-  exports: [API_KEY_VERIFY_SERVICE],
-  providers: [{
-    provide: API_KEY_VERIFY_SERVICE,
-    useValue: { verify: async ({ key }) => callers.get(key) } satisfies ApiKeyVerifyService,
-  }],
+  exports: [API_KEY_VERIFY_SERVICE, SESSION_VERIFY_SERVICE],
+  providers: [
+    {
+      provide: API_KEY_VERIFY_SERVICE,
+      useValue: { verify: async ({ key }) => principals.get(key) } satisfies ApiKeyVerifyService,
+    },
+    {
+      provide: SESSION_VERIFY_SERVICE,
+      useValue: { verify: async ({ token }) => principals.get(token) } satisfies SessionVerifyService,
+    },
+  ],
 })
 class VerifyServiceModule {}
 
@@ -131,6 +146,7 @@ describe(AuthModule, () => {
   let url: string
   let editorKey: string
   let viewerKey: string
+  let editorToken: string
 
   const get = (path: string, key?: string): request.Test => {
     const call = request(url)
@@ -140,12 +156,19 @@ describe(AuthModule, () => {
     return key === undefined ? call : call.set(API_KEY_HEADER, key)
   }
 
+  const getAsBearer = (path: string, token: string): request.Test => request(url)
+    .get(path)
+    .set('x-forwarded-for', faker.internet.ipv4())
+    .set(SESSION_HEADER, `Bearer ${ token }`)
+
   beforeAll(async () => {
     TsFoundation.setStore({ rate: new MemoryRateStore() })
     editorKey = faker.string.alphanumeric(32)
     viewerKey = faker.string.alphanumeric(32)
-    callers.set(editorKey, callerOf(AuthRole.Editor))
-    callers.set(viewerKey, callerOf(AuthRole.Viewer))
+    editorToken = `${ SESSION_ACCESS_PREFIX }${ faker.string.alphanumeric(43) }`
+    principals.set(editorKey, principalOf(AuthRole.Editor))
+    principals.set(viewerKey, principalOf(AuthRole.Viewer))
+    principals.set(editorToken, principalOf(AuthRole.Editor))
 
     const moduleRef = await Test
       .createTestingModule({
@@ -153,7 +176,7 @@ describe(AuthModule, () => {
         imports: [
           AuthModule.forRoot({
             imports: [VerifyServiceModule],
-            strategy: ApiKeyStrategyProvider,
+            strategies: [ApiKeyStrategyProvider, SessionStrategyProvider],
           }),
         ],
         providers: [{
@@ -185,13 +208,28 @@ describe(AuthModule, () => {
 
     describe('when the caller holds the role of the route', () => {
 
-      it('should hand the caller to the route', async () => {
+      it('should hand a key\'s caller to the route as an API key', async () => {
         // When:
         const response = await get('/probe/editor', editorKey)
 
         // Then:
         expect(response.status).toBe(200)
-        expect(response.body).toEqual(callers.get(editorKey))
+        expect(response.body).toEqual({
+          ...principals.get(editorKey),
+          kind: AuthCallerKind.ApiKey,
+        })
+      })
+
+      it('should hand a bearer\'s caller to the route as a session', async () => {
+        // When:
+        const response = await getAsBearer('/probe/editor', editorToken)
+
+        // Then:
+        expect(response.status).toBe(200)
+        expect(response.body).toEqual({
+          ...principals.get(editorToken),
+          kind: AuthCallerKind.Session,
+        })
       })
 
     })
@@ -207,6 +245,18 @@ describe(AuthModule, () => {
   })
 
   describe('edge cases', () => {
+
+    describe('when a request carries both a key and a bearer', () => {
+
+      it('should ask the first strategy of the list, the key\'s', async () => {
+        // When: the key is a viewer's, the bearer an editor's
+        const response = await getAsBearer('/probe/editor', editorToken).set(API_KEY_HEADER, viewerKey)
+
+        // Then:
+        expect(response.status).toBe(403)
+      })
+
+    })
 
     describe('when one client IP asks for more verifications than the limit', () => {
 
@@ -252,11 +302,28 @@ describe(AuthModule, () => {
     describe('when a route names a role', () => {
 
       it.each<[string, () => string | undefined, number]>([
-        ['no key', () => undefined, 401],
+        ['no credential', () => undefined, 401],
         ['an unknown key', () => faker.string.alphanumeric(32), 401],
         ['a key of a lower role', () => viewerKey, 403],
       ])('should refuse %s', async (_name, keyOf, status) => {
         await expect(get('/probe/editor', keyOf())).resolves.toHaveProperty('status', status)
+      })
+
+      it.each<[string, () => string]>([
+        ['an unknown access token', () => `${ SESSION_ACCESS_PREFIX }${ faker.string.alphanumeric(43) }`],
+        ['a refresh token', () => `${ SESSION_REFRESH_PREFIX }${ faker.string.alphanumeric(43) }`],
+      ])('should refuse a bearer of %s with 401', async (_name, tokenOf) => {
+        await expect(getAsBearer('/probe/editor', tokenOf())).resolves.toHaveProperty('status', 401)
+      })
+
+      it('should refuse a credential of another scheme with 401', async () => {
+        // When:
+        const response = await request(url)
+          .get('/probe/editor')
+          .set(SESSION_HEADER, `Basic ${ faker.string.alphanumeric(16) }`)
+
+        // Then:
+        expect(response.status).toBe(401)
       })
 
       it('should refuse the role of a controller to a lower caller', async () => {

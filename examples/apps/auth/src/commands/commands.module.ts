@@ -1,21 +1,18 @@
 import { Module } from '@nestjs/common'
 
-import { ApiKeysModule } from '../api-keys'
+import { ApiKeysCommandsModule } from '../api-keys'
 import { AppModule } from '../app/app.module'
-
-import { KeyCreateCommand } from './key-create.command'
+import { UsersCommandsModule } from '../users'
 
 /**
- * @description The commands of the app's CLI, on the app's own modules; `ApiKeysModule` is imported again, the same
- * instance, so its `API_KEYS_SERVICE` reaches the commands.
+ * @description The root of the app's CLI: the app's own modules, and the commands each feature keeps in its
+ * `*CommandsModule`, which only the CLI imports.
  */
 @Module({
   imports: [
     AppModule,
-    ApiKeysModule.forRoot(),
-  ],
-  providers: [
-    KeyCreateCommand,
+    ApiKeysCommandsModule.forRoot(),
+    UsersCommandsModule.forRoot(),
   ],
 })
 export class CommandsModule {}

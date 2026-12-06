@@ -27,6 +27,23 @@ export class ApiKeyFailure<T extends object = object> extends UnauthorizedFailur
 }
 
 /**
+ * @description A request whose session token is missing, unknown, expired or revoked.
+ */
+export class SessionFailure<T extends object = object> extends UnauthorizedFailure<T> {
+
+  readonly name: string = 'SessionFailure'
+
+  constructor (args?: Checkbox<FailureInstanceConstructorArgs<T>>) {
+    super(issueArgs({
+      code: AuthIssueCode.Session,
+      http_status: HttpStatus.Unauthorized,
+      message: 'Session rejected',
+    }, args))
+  }
+
+}
+
+/**
  * @description A caller whose role does not allow what it asked for.
  */
 export class PermissionFailure<T extends object = object> extends ForbiddenFailure<T> {

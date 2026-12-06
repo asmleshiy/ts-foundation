@@ -1,24 +1,26 @@
 import type { CanActivate, ExecutionContext } from '@nestjs/common'
 import { Inject, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
+import { UnauthorizedFailure } from '@ts-foundation/core/exceptions'
 
-import { AUTH_ROLE_METADATA, AUTH_STRATEGY } from '../const/auth.const'
+import { AUTH_ROLE_METADATA, AUTH_STRATEGIES } from '../const/auth.const'
 import type { AuthRole } from '../enums/auth-role.enum'
 import { PermissionFailure } from '../failures/auth.failures'
 import type { AuthStrategy } from '../interfaces/auth.interfaces'
-import type { AuthRequest } from '../types/auth.types'
+import type { AuthCaller, AuthRequest } from '../types/auth.types'
 import { isRoleAtLeast } from '../utils/auth-role'
 
 /**
- * @description Lets a route without `Auth.Role` through; on one with it, asks the strategy for the caller, rejects
- * a lower role with `PermissionFailure` and puts the caller on the request.
+ * @description Lets a route without `Auth.Role` through; on one with it, asks the first strategy matching the request
+ * for the caller (`UnauthorizedFailure` when none matches), rejects a lower role with `PermissionFailure` and puts the
+ * caller on the request.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
 
   constructor (
-    @Inject(AUTH_STRATEGY)
-    private readonly strategy: AuthStrategy,
+    @Inject(AUTH_STRATEGIES)
+    private readonly strategies: AuthStrategy[],
     private readonly reflector: Reflector,
   ) {}
 
@@ -33,7 +35,7 @@ export class AuthGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<AuthRequest>()
-    const caller = await this.strategy.authenticate(request)
+    const caller = await this.authenticate(request)
 
     if (!isRoleAtLeast(caller.role, role)) {
       throw new PermissionFailure({ message: `The route needs the role ${ role } or above` })
@@ -42,6 +44,14 @@ export class AuthGuard implements CanActivate {
     request.auth_caller = caller
 
     return true
+  }
+
+  private async authenticate (request: AuthRequest): Promise<AuthCaller | never> {
+    const strategy = this.strategies.find(each => each.matches(request))
+
+    if (!strategy) throw new UnauthorizedFailure({ message: 'The request carries no credential' })
+
+    return strategy.authenticate(request)
   }
 
 }

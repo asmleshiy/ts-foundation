@@ -11,6 +11,7 @@ import {
   ApiKeyFailure,
   AuthIssueCode,
   PermissionFailure,
+  SessionFailure,
 } from '..'
 
 describe('auth failures', () => {
@@ -29,6 +30,13 @@ describe('auth failures', () => {
       code: AuthIssueCode.Permission,
       http_status: HttpStatus.Forbidden,
       message: 'Permission denied',
+    },
+    {
+      Class: SessionFailure,
+      Parent: UnauthorizedFailure,
+      code: AuthIssueCode.Session,
+      http_status: HttpStatus.Unauthorized,
+      message: 'Session rejected',
     },
   ])('should build $Class.name with its code, status and message', ({ Class, Parent, code, http_status, message }) => {
     const sut = new Class()
@@ -58,7 +66,7 @@ describe('auth failures', () => {
   })
 
   it('should keep its codes out of the library\'s scopes', () => {
-    expect(Object.values(AuthIssueCode)).toEqual(['10.1', '10.2'])
+    expect(Object.values(AuthIssueCode)).toEqual(['10.1', '10.2', '10.3'])
   })
 
 })

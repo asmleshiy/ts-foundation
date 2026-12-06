@@ -1,8 +1,8 @@
-import { Field } from '@ts-foundation/schema'
+import { Schema } from '@ts-foundation/schema'
 
-export class ApiKeyParamsDto {
+import { ApiKeyFieldsDto } from './api-key-fields.dto'
 
-  @Field.Uuid({ description: 'The key\'s id' })
-  id: string
-
-}
+export class ApiKeyParamsDto extends Schema.Pick({
+  keys: ['id'],
+  of: ApiKeyFieldsDto,
+}) {}

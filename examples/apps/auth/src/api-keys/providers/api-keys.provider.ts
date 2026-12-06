@@ -1,7 +1,12 @@
 import { SERVER_ISSUES_LOGGING } from '@examples/project'
 import { Injectable } from '@nestjs/common'
-import type { AuthCaller } from '@packages/auth'
-import { AuthRole, isRoleAbove, PermissionFailure } from '@packages/auth'
+import type { AuthCaller, AuthPrincipal } from '@packages/auth'
+import {
+  AuthCallerKind,
+  AuthRole,
+  isRoleAbove,
+  PermissionFailure,
+} from '@packages/auth'
 import type { ApiKeyVerifyArgs, ApiKeyVerifyService } from '@packages/auth/api-key'
 import { apiKeyHashOf } from '@packages/auth/api-key'
 import { Method } from '@ts-foundation/core/decorators'
@@ -27,13 +32,13 @@ import { newApiKeySecret } from '../utils/api-key-secret'
 
 const apiKeyOf = (row: ApiKeyRow): ApiKeyResponseDto => Object.assign(new ApiKeyResponseDto(), {
   created_at: row.created_at,
-  created_by: row.created_by ?? undefined,
   id: row.id,
   key_prefix: row.key_prefix,
   last_used_at: row.last_used_at ?? undefined,
   name: row.name,
   revoked_at: row.revoked_at ?? undefined,
   role: row.role,
+  user_id: row.user_id,
 })
 
 /**
@@ -42,12 +47,13 @@ const apiKeyOf = (row: ApiKeyRow): ApiKeyResponseDto => Object.assign(new ApiKey
 const checkManages = (caller: AuthCaller, role: AuthRole): void | never => {
   if (caller.role === AuthRole.Owner || isRoleAbove(caller.role, role)) return
 
-  throw new PermissionFailure({ message: `A ${ caller.role } key manages only keys of a lower role` })
+  throw new PermissionFailure({ message: `A ${ caller.role } caller manages only keys of a lower role` })
 }
 
 /**
- * @description Creates, lists and revokes API keys, and verifies a secret for the guard: a verification is cached in
- * the shared cache, dropped on revocation, and each use of a key is written to `last_used_at` in batches.
+ * @description Creates, lists and revokes API keys, each owned by a user, and verifies a secret for the guard: a
+ * verification is cached in the shared cache, dropped on revocation, and each use of a key is written to
+ * `last_used_at` in batches.
  */
 @Injectable()
 export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
@@ -69,11 +75,11 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
   async create ({ caller, name, role }: ApiKeyCreateArgs): Promise<CreatedApiKeyResponseDto | never> {
     checkManages(caller, role)
 
-    const { key, row } = await this.insertKey({
-      created_by: caller.id,
-      name,
-      role,
-    })
+    const user_id = caller.kind === AuthCallerKind.Session ? caller.id : await this.ownerOf(caller.id)
+
+    if (!user_id) throw new NotFoundFailure({ message: 'The calling key is gone' })
+
+    const { key, row } = await this.insertKey({ name, role, user_id })
 
     return Object.assign(new CreatedApiKeyResponseDto(), apiKeyOf(row), { key })
   }
@@ -83,14 +89,15 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
       args: ({ name, role }: ApiKeyIssueArgs) => ({ name, role }),
     },
   })
-  async issue ({ name, role }: ApiKeyIssueArgs): Promise<ApiKeyIssued | never> {
-    const { key, row } = await this.insertKey({ name, role })
+  async issue ({ name, role, user_id }: ApiKeyIssueArgs): Promise<ApiKeyIssued | never> {
+    const { key, row } = await this.insertKey({ name, role, user_id })
 
     return {
       id: row.id,
       key,
       name: row.name,
       role: row.role,
+      user_id: row.user_id,
     }
   }
 
@@ -113,6 +120,13 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
     if (!row) throw new NotFoundFailure({ message: 'The calling key is gone' })
 
     return apiKeyOf(row)
+  }
+
+  @Method.TryCatch({ logging: SERVER_ISSUES_LOGGING })
+  async ownerOf (id: string): Promise<string | undefined | never> {
+    const row = await this.repository.findOne({ where: { id } })
+
+    return row?.user_id
   }
 
   /**
@@ -144,6 +158,21 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
     return apiKeyOf(row)
   }
 
+  @Method.TryCatch({
+    logging: {
+      ...SERVER_ISSUES_LOGGING,
+      args: (user_id: string) => ({ user_id }),
+    },
+  })
+  async revokeOwnedBy (user_id: string): Promise<void | never> {
+    const rows = await this.repository.revokeOwnedBy(user_id)
+
+    await Promise.all(rows.map(({ key_hash }) => Method.forget({
+      id: key_hash,
+      shared: API_KEYS_CALLER_SHARED,
+    })))
+  }
+
   /**
    * @description The caller of a secret, `undefined` for an unknown or revoked key, the client IP left unused: this is
    * the app holding the keys. A known key's use is noted for `last_used_at` without waiting for it, a lost use not
@@ -155,7 +184,7 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
       args: ({ ip }: ApiKeyVerifyArgs) => ({ ip }),
     },
   })
-  async verify ({ key }: ApiKeyVerifyArgs): Promise<AuthCaller | undefined> {
+  async verify ({ key }: ApiKeyVerifyArgs): Promise<AuthPrincipal | undefined> {
     const { caller } = await this.findCaller(apiKeyHashOf(key))
 
     if (caller) {
@@ -167,15 +196,15 @@ export class ApiKeysProvider implements ApiKeysService, ApiKeyVerifyService {
     return caller
   }
 
-  private async insertKey ({ created_by, name, role }: ApiKeyInsertArgs): Promise<ApiKeyInserted | never> {
+  private async insertKey ({ name, role, user_id }: ApiKeyInsertArgs): Promise<ApiKeyInserted | never> {
     const key = newApiKeySecret()
     const row = await this.repository.insert({
       values: {
-        created_by,
         key_hash: apiKeyHashOf(key),
         key_prefix: key.slice(0, 10),
         name,
         role,
+        user_id,
       },
     })
 

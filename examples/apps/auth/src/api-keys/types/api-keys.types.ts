@@ -1,4 +1,4 @@
-import type { AuthCaller, AuthRole } from '@packages/auth'
+import type { AuthCaller, AuthPrincipal, AuthRole } from '@packages/auth'
 
 import type { ApiKeyRow } from '../entities/api-key/api-key.types'
 
@@ -9,9 +9,9 @@ export type ApiKeyCreateArgs = {
 }
 
 export type ApiKeyInsertArgs = {
-  created_by?: string
   name: string
   role: AuthRole
+  user_id: string
 }
 
 /**
@@ -25,6 +25,7 @@ export type ApiKeyInserted = {
 export type ApiKeyIssueArgs = {
   name: string
   role: AuthRole
+  user_id: string
 }
 
 /**
@@ -35,6 +36,7 @@ export type ApiKeyIssued = {
   key: string
   name: string
   role: AuthRole
+  user_id: string
 }
 
 export type ApiKeyRevokeArgs = {
@@ -46,5 +48,5 @@ export type ApiKeyRevokeArgs = {
  * @description A cached verification: no caller for an unknown or revoked key.
  */
 export type ApiKeyLookup = {
-  caller?: AuthCaller
+  caller?: AuthPrincipal
 }

@@ -4,8 +4,8 @@ Two NestJS apps built on the library's source, as a service would use it:
 
 | App    | What it does                                                                      |
 |--------|-----------------------------------------------------------------------------------|
-| `auth` | Creates, lists and revokes API keys, and verifies a key for other apps; a key CLI |
-| `api`  | A service whose routes take an API key, verified by `auth`                        |
+| `auth` | Users and their API keys; verifies a key for other apps; a user and key CLI       |
+| `api`  | A service whose routes take an API key or a session, verified by `auth`           |
 
 What every app shares (config, logging, the library's stores, docs, health, telemetry) is set up once in
 `libs/project`; the feature packages are in `libs/packages`.
@@ -28,11 +28,26 @@ What every app shares (config, logging, the library's stores, docs, health, tele
    pnpm --filter @examples/api dev
    ```
 
-5. Create a key with `auth`'s CLI, on the last build:
+5. Create the first owner, then a key it owns, with `auth`'s CLI, on the last build; the password comes from the
+   standard input, out of the shell's history:
 
    ```sh
-   pnpm --filter @examples/auth cli key:create --name local --role owner
+   echo 'a-long-local-password' | pnpm --filter @examples/auth cli user:create \
+     --email owner@example.com --name Owner --role owner --password-stdin
+   pnpm --filter @examples/auth cli key:create --name local --role owner --owner owner@example.com
    ```
+
+Log in as that user for a session, then call a guarded route with its access token; `auth` accepts either an
+`x-api-key` or a bearer token on every guarded route:
+
+```sh
+curl -s -X POST http://localhost:3001/auth/login -H 'content-type: application/json' \
+  -d '{"email":"owner@example.com","password":"a-long-local-password"}'
+curl -s http://localhost:3001/auth/me -H 'authorization: Bearer st_…'
+```
+
+An access token lasts 15 minutes; `POST /auth/refresh` with `{"refresh_token":"rt_…"}` rotates both tokens, and
+`POST /auth/logout` ends the session.
 
 Outside production, an app serves its API reference at `/docs`.
 

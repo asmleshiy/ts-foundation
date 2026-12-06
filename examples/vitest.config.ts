@@ -26,6 +26,10 @@ const config = defineConfig({
         replacement: pathOf('libs/packages/auth/src/features/api-key/index.ts'),
       },
       {
+        find: /^@packages\/auth\/session$/,
+        replacement: pathOf('libs/packages/auth/src/features/session/index.ts'),
+      },
+      {
         find: /^@packages\/(.+)$/,
         replacement: pathOf('libs/packages/$1/src/index.ts'),
       },

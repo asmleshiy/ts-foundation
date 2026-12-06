@@ -1,8 +1,9 @@
 import { SERVER_ISSUES_LOGGING } from '@examples/project'
 import { HttpService } from '@nestjs/axios'
 import { Injectable } from '@nestjs/common'
-import type { AuthCaller } from '@packages/auth'
+import type { AuthPrincipal } from '@packages/auth'
 import { API_KEY_HEADER } from '@packages/auth/api-key'
+import { SESSION_HEADER, SESSION_SCHEME } from '@packages/auth/session'
 import { Method } from '@ts-foundation/core/decorators'
 import {
   ConnectionFailure,
@@ -15,11 +16,15 @@ import {
 import { Http } from '@ts-foundation/core/operators'
 
 import type { AuthClientService } from '../interfaces/auth-client.interfaces'
-import type { AuthClientMeArgs } from '../types/auth-client.types'
+import type { AuthClientCredential, AuthClientMeArgs } from '../types/auth-client.types'
 
 type CallerBody = {
-  data: AuthCaller
+  data: AuthPrincipal
 }
+
+const headersOf = (credential: AuthClientCredential): Record<string, string> => 'key' in credential
+  ? { [API_KEY_HEADER]: credential.key }
+  : { [SESSION_HEADER]: `${ SESSION_SCHEME } ${ credential.token }` }
 
 /**
  * @description `Http.fromError`, except for a 429: `auth` limits the client whose IP it was given, not this app, so
@@ -64,11 +69,11 @@ export class AuthClientProvider implements AuthClientService {
     ],
   })
   @Method.Timeout({ timeout_ms: 2_000 })
-  async me ({ ip, key, signal }: AuthClientMeArgs): Promise<AuthCaller | never> {
+  async me ({ credential, ip, signal }: AuthClientMeArgs): Promise<AuthPrincipal | never> {
     const { data } = await this.httpService.axiosRef
-      .get<CallerBody>('/api-keys/me', {
+      .get<CallerBody>('/auth/me', {
         headers: {
-          [API_KEY_HEADER]: key,
+          ...headersOf(credential),
           'x-forwarded-for': ip,
         },
         signal,
