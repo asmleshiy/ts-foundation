@@ -22,8 +22,8 @@ import {
 } from './check'
 import { defineFields, fieldsOf } from './registry'
 import {
-  checkElement,
   documentElement,
+  elementCheckOf,
   encodeElement,
   isInput,
   put,
@@ -353,6 +353,7 @@ const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>)
  * @description The `decode` (checking a value through the field) and `encode` of one field.
  */
 const serializerOf = (spec: Spec): SchemaSerializer<unknown> => {
+  const check = elementCheckOf(spec)
   const context = {
     by_property: {},
     input: {},
@@ -361,7 +362,7 @@ const serializerOf = (spec: Spec): SchemaSerializer<unknown> => {
 
   return {
     decode: (value: unknown): unknown => {
-      const checked = checkElement(spec, value, '', context)
+      const checked = check(value, '', context)
 
       if (!('issues' in checked)) return checked.value
 
@@ -411,6 +412,7 @@ const segmentsOf = (path: string): PropertyKey[] => [...path.matchAll(PATH_SEGME
  * @description A Standard Schema checking a value through one field, as `Schema.standard` gives it.
  */
 const standardOf = <T> (spec: Spec): StandardSchema<T> => {
+  const check = elementCheckOf(spec)
   const context = {
     by_property: {},
     input: {},
@@ -425,7 +427,7 @@ const standardOf = <T> (spec: Spec): StandardSchema<T> => {
         output: json,
       },
       validate: (value: unknown) => {
-        const checked = checkElement(spec, value, '', context)
+        const checked = check(value, '', context)
 
         if (!('issues' in checked)) return { value: checked.value as T }
 

@@ -4,11 +4,12 @@ import { isStandardSchema } from '@ts-foundation/core/utils'
 import { fieldsOf, SPEC } from './registry'
 import {
   Checked,
-  checkField,
   Context,
   documentElement,
   EncodeContext,
   encodeElement,
+  FieldStep,
+  fieldStepOf,
   indexPathOf,
   inputKeyOf,
   isInput,
@@ -18,7 +19,6 @@ import {
   PLAIN_ENCODE,
   put,
   Refs,
-  SKIPPED,
   Spec,
 } from './spec'
 import {
@@ -33,22 +33,75 @@ const keyPathOf = (parent: string, key: PropertyKey): string =>
   typeof key === 'number' ? indexPathOf(parent, key) : pathOf(parent, String(key))
 
 /**
- * @description `value` keyed by the property names of `fields`: each field's value as given, read under its input key;
- * a key no field reads is left out.
+ * @description A class compiled for checking: the instances' prototype, one step per field in order, each field's
+ * property and input key, and the input keys it reads, for `strict`.
  */
-const byProperty = (fields: ReadonlyMap<string, Spec>, value: SchemaInput): SchemaInput => {
-  const input: Record<string, unknown> = {}
+type ClassCheck = {
+  keys: readonly (readonly [key: string, name: string])[]
+  prototype: object
+  read: ReadonlySet<string>
+  steps: readonly FieldStep[]
+}
 
-  fields.forEach(({ options }, key) => {
-    const name = inputKeyOf({
-      key,
-      options,
-    })
+const compiled = new WeakMap<SchemaClass<unknown>, ClassCheck>()
 
-    if (Object.hasOwn(value, name)) input[key] = value[name]
-  })
+/**
+ * @description The compiled check of a class, built on its first check and kept for the process: every caller, a
+ * nested `Field.Object` included, reaches it.
+ */
+const classCheckOf = (of: SchemaClass<unknown>): ClassCheck => {
+  const cached = compiled.get(of)
 
-  return Object.freeze(input)
+  if (cached) return cached
+
+  const fields = [...fieldsOf(of)]
+  const keys = fields.map(([key, { options }]) => [key, inputKeyOf({
+    key,
+    options,
+  })] as const)
+  const check: ClassCheck = {
+    keys,
+    prototype: of.prototype as object,
+    read: new Set(keys.map(([, name]) => name)),
+    steps: fields.map(([key, spec]) => fieldStepOf(key, spec)),
+  }
+
+  compiled.set(of, check)
+
+  return check
+}
+
+/**
+ * @description Where a class's fields are checked; `by_property`, the input keyed by property names that `when` and
+ * `check` read, is built on first read: each field's value as given, read under its input key, a key no field reads
+ * left out.
+ */
+class ClassContext implements Context {
+
+  #by_property: SchemaInput | undefined
+
+  constructor (
+    readonly input: SchemaInput,
+    readonly strict: boolean,
+    private readonly keys: ClassCheck['keys'],
+  ) {}
+
+  get by_property (): SchemaInput {
+    this.#by_property ??= this.named()
+
+    return this.#by_property
+  }
+
+  private named (): SchemaInput {
+    const named: Record<string, unknown> = {}
+
+    for (const [key, name] of this.keys) {
+      if (Object.hasOwn(this.input, name)) named[key] = this.input[name]
+    }
+
+    return Object.freeze(named)
+  }
+
 }
 
 /**
@@ -58,39 +111,25 @@ const byProperty = (fields: ReadonlyMap<string, Spec>, value: SchemaInput): Sche
 export const checkClass = (of: SchemaClass<unknown>, value: unknown, parent: string, strict: boolean): Checked => {
   if (!isInput(value)) return issue('invalid_type', `Invalid input: expected object, received ${ kindOf(value) }`, parent)
 
-  const fields = fieldsOf(of)
-  const instance: Record<string, unknown> = Object.create(of.prototype as object)
+  const { keys, prototype, read, steps } = classCheckOf(of)
+  const instance: Record<string, unknown> = Object.create(prototype)
   const issues: SchemaIssue[] = []
-  let named: SchemaInput | undefined
-  const context: Context = {
-    get by_property (): SchemaInput {
-      named ??= byProperty(fields, value)
+  const context = new ClassContext(value, strict, keys)
 
-      return named
-    },
-    input: value,
-    strict,
+  for (const step of steps) {
+    step(value, instance, issues, context, parent)
   }
 
-  fields.forEach((spec, key) => {
-    const checked = checkField(spec, key, context, parent)
-
-    if (checked === SKIPPED) return
-    if ('issues' in checked) issues.push(...checked.issues)
-    else instance[key] = checked.value
-  })
-
   if (strict) {
-    const read = new Set([...fields].map(([key, { options }]) => inputKeyOf({ key, options })))
-
-    Object
-      .keys(value)
-      .filter(key => !read.has(key))
-      .forEach(key => issues.push({
-        code: 'unrecognized_keys',
-        message: `Unrecognized key: "${ key }"`,
-        path: pathOf(parent, key),
-      }))
+    for (const key of Object.keys(value)) {
+      if (!read.has(key)) {
+        issues.push({
+          code: 'unrecognized_keys',
+          message: `Unrecognized key: "${ key }"`,
+          path: pathOf(parent, key),
+        })
+      }
+    }
   }
 
   return issues.length ? { issues } : { value: instance }

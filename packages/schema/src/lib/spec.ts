@@ -69,8 +69,6 @@ export type Spec = {
   validate: (value: unknown, path: string, context: Context) => Checked
 }
 
-export const SKIPPED: unique symbol = Symbol('skipped')
-
 type InputKeyArgs = {
   key: string
   options: FieldOptions<unknown>
@@ -108,51 +106,91 @@ const valueOf = <T> (option: T | (() => T)): T => typeof option === 'function' ?
 
 const thrownMessage = (caught: unknown): string => caught instanceof Error ? caught.message : String(caught)
 
-const checkValue = (spec: Spec, given: unknown, path: string, context: Context): Checked => {
-  const { after, before, check, coerce = true, nullable } = spec.options
+/**
+ * @description A check of one value through a field, compiled once: `nullable`, `before`, `coerce`, the field's own
+ * `validate`, `check` and `after`, then `fallback` and `message`, each stage present only when the field sets it.
+ */
+export type ElementCheck = (given: unknown, path: string, context: Context) => Checked
 
-  if (given === null && nullable) return { value: null }
+const settleOf = (spec: Spec): ((checked: Checked) => Checked) | undefined => {
+  const { fallback, message } = spec.options
 
-  let value = given
+  if (fallback !== undefined) return checked => 'issues' in checked ? { value: valueOf(fallback) } : checked
+  if (message === undefined) return undefined
 
-  try {
-    if (before) value = before(value)
-  }
-  catch (caught: unknown) {
-    return issue('custom', thrownMessage(caught), path)
-  }
+  return checked => 'issues' in checked
+    ? {
+      issues: checked.issues.map(found => ({
+        ...found,
+        message,
+      })),
+    }
+    : checked
+}
 
-  if (coerce && spec.coerce && typeof value === 'string') value = spec.coerce(value)
+const validateOf = (spec: Spec): ElementCheck => {
+  const { coerce = true } = spec.options
+  const { coerce: convert, validate } = spec
 
-  const checked = spec.validate(value, path, context)
+  if (!coerce || !convert) return validate
 
-  if ('issues' in checked) return checked
+  return (given, path, context) => validate(typeof given === 'string' ? convert(given) : given, path, context)
+}
 
-  try {
-    const verdict = check?.(checked.value, context.by_property) ?? true
+const checkedOf = (spec: Spec, inner: ElementCheck): ElementCheck => {
+  const { after, check } = spec.options
 
-    if (verdict !== true) return issue('custom', typeof verdict === 'string' ? verdict : 'Invalid value', path)
+  if (!check && !after) return inner
 
-    return { value: after ? after(checked.value) : checked.value }
-  }
-  catch (caught: unknown) {
-    return issue('custom', thrownMessage(caught), path)
+  return (given, path, context) => {
+    const checked = inner(given, path, context)
+
+    if ('issues' in checked) return checked
+
+    try {
+      const verdict = check?.(checked.value, context.by_property) ?? true
+
+      if (verdict !== true) return issue('custom', typeof verdict === 'string' ? verdict : 'Invalid value', path)
+
+      return { value: after ? after(checked.value) : checked.value }
+    }
+    catch (caught: unknown) {
+      return issue('custom', thrownMessage(caught), path)
+    }
   }
 }
 
-const settle = (spec: Spec, checked: Checked): Checked => {
-  const { fallback, message } = spec.options
+const beforeOf = (spec: Spec, inner: ElementCheck): ElementCheck => {
+  const { before } = spec.options
 
-  if (!('issues' in checked)) return checked
-  if (fallback !== undefined) return { value: valueOf(fallback) }
-  if (message === undefined) return checked
+  if (!before) return inner
 
-  return {
-    issues: checked.issues.map(found => ({
-      ...found,
-      message,
-    })),
+  return (given, path, context) => {
+    let value: unknown
+
+    try {
+      value = before(given)
+    }
+    catch (caught: unknown) {
+      return issue('custom', thrownMessage(caught), path)
+    }
+
+    return inner(value, path, context)
   }
+}
+
+/**
+ * @description The compiled check of a value held by a field or by another field (an element, a record value, a JSON
+ * payload), with `fallback` and `message` applied. Built once, when the field holding it is declared or its class
+ * first checked.
+ */
+export const elementCheckOf = (spec: Spec): ElementCheck => {
+  const { nullable } = spec.options
+  const piped = beforeOf(spec, checkedOf(spec, validateOf(spec)))
+  const nulled: ElementCheck = nullable ? (given, path, context) => given === null ? { value: null } : piped(given, path, context) : piped
+  const settle = settleOf(spec)
+
+  return settle ? (given, path, context) => settle(nulled(given, path, context)) : nulled
 }
 
 /**
@@ -207,35 +245,58 @@ export const put = (target: Record<string, unknown>, key: string, value: unknown
 }
 
 /**
- * @description A value held by another field (an element, a record value, a JSON payload) through the field's
- * pipeline, with `fallback` and `message` applied.
+ * @description One field of a class, compiled once: it writes the field's value into `instance` or pushes its issues,
+ * and leaves the field out when `when` is false or an optional key is missing. A missing key takes `default`, else is
+ * `Required`, with `fallback` and `message` applied. Its issues are under its input key, the name its sender wrote.
  */
-export const checkElement = (spec: Spec, given: unknown, path: string, context: Context): Checked =>
-  settle(spec, checkValue(spec, given, path, context))
+export type FieldStep = (
+  input: SchemaInput,
+  instance: Record<string, unknown>,
+  issues: SchemaIssue[],
+  context: Context,
+  parent: string,
+) => void
 
-/**
- * @description One field of an input: `SKIPPED` when `when` is false or an optional key is missing; otherwise the
- * field's value through the pipeline, with `message` replacing the issues' messages and `fallback` replacing an
- * invalid value. Its issues are under its input key, the name its sender wrote.
- */
-export const checkField = (spec: Spec, key: string, context: Context, parent: string): Checked | typeof SKIPPED => {
+export const fieldStepOf = (key: string, spec: Spec): FieldStep => {
   const { default: missing, optional, when } = spec.options
-
-  if (when && !when(context.by_property)) return SKIPPED
-
   const name = inputKeyOf({
     key,
     options: spec.options,
   })
-  const path = pathOf(parent, name)
-  const given = context.input[name]
+  const check = elementCheckOf(spec)
+  const settle = settleOf(spec)
 
-  if (given === undefined) {
-    if (missing !== undefined) return { value: valueOf(missing) }
-    if (optional) return SKIPPED
+  return (input, instance, issues, context, parent) => {
+    if (when && !when(context.by_property)) return
+
+    const given = input[name]
+
+    if (given === undefined && missing !== undefined) {
+      instance[key] = valueOf(missing)
+
+      return
+    }
+
+    if (given === undefined && optional) return
+
+    const path = pathOf(parent, name)
+    let checked: Checked
+
+    if (given === undefined) {
+      const required = issue('required', 'Required', path)
+
+      checked = settle ? settle(required) : required
+    }
+    else checked = check(given, path, context)
+
+    if (!('issues' in checked)) {
+      instance[key] = checked.value
+
+      return
+    }
+
+    for (const found of checked.issues) {
+      issues.push(found)
+    }
   }
-
-  return settle(spec, given === undefined
-    ? issue('required', 'Required', path)
-    : checkValue(spec, given, path, context))
 }

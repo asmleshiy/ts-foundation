@@ -27,8 +27,8 @@ import {
 import { fieldDecorator } from './registry'
 import {
   Checked,
-  checkElement,
   documentElement,
+  elementCheckOf,
   encodeElement,
   indexPathOf,
   isInput,
@@ -289,6 +289,7 @@ const uniqueKeyOf = (value: unknown): unknown =>
 const arrayField = <O extends FieldSource> (args: ArrayOptions<O>): FieldDecorator<FieldValue<O>[]> => {
   const { max, min, of, unique } = args || {}
   const element = specOf('Field.Array', of)
+  const checkItem = elementCheckOf(element)
 
   return fieldDecorator('Field.Array', {
     json: refs => defined({
@@ -311,7 +312,7 @@ const arrayField = <O extends FieldSource> (args: ArrayOptions<O>): FieldDecorat
       const items: unknown[] = []
 
       value.forEach((item: unknown, index) => {
-        const checked = checkElement(element, item, indexPathOf(path, index), context)
+        const checked = checkItem(item, indexPathOf(path, index), context)
 
         if ('issues' in checked) issues.push(...checked.issues)
         else items.push(checked.value)
@@ -331,6 +332,8 @@ const recordField = <O extends FieldSource, K extends string = string> (args: Re
   const { key, max, min, of } = args || {}
   const element = specOf('Field.Record', of)
   const keySpec = key === undefined ? undefined : specOf('Field.Record', key)
+  const checkItem = elementCheckOf(element)
+  const checkKey = keySpec ? elementCheckOf(keySpec) : undefined
 
   return fieldDecorator('Field.Record', {
     json: refs => defined({
@@ -365,7 +368,7 @@ const recordField = <O extends FieldSource, K extends string = string> (args: Re
 
       entries.forEach(([name, item]) => {
         const at = pathOf(path, name)
-        const checkedKey = keySpec ? checkElement(keySpec, name, at, context) : { value: name }
+        const checkedKey = checkKey ? checkKey(name, at, context) : { value: name }
 
         if ('issues' in checkedKey) {
           issues.push(...checkedKey.issues)
@@ -373,7 +376,7 @@ const recordField = <O extends FieldSource, K extends string = string> (args: Re
           return
         }
 
-        const checked = checkElement(element, item, at, context)
+        const checked = checkItem(item, at, context)
 
         if ('issues' in checked) issues.push(...checked.issues)
         else {
@@ -389,6 +392,7 @@ const recordField = <O extends FieldSource, K extends string = string> (args: Re
 const jsonField = <O extends FieldSource> (args: JsonOptions<O>): FieldDecorator<FieldValue<O>> => {
   const { of } = args || {}
   const element = specOf('Field.Json', of)
+  const checkPayload = elementCheckOf(element)
 
   return fieldDecorator('Field.Json', {
     json: refs => ({
@@ -399,7 +403,7 @@ const jsonField = <O extends FieldSource> (args: JsonOptions<O>): FieldDecorator
     encode: (value, context) => JSON.stringify(encodeElement(element, value, context)),
     options: args,
     validate: (value, path, context): Checked => {
-      if (typeof value !== 'string') return checkElement(element, value, path, context)
+      if (typeof value !== 'string') return checkPayload(value, path, context)
 
       let payload: unknown
 
@@ -410,7 +414,7 @@ const jsonField = <O extends FieldSource> (args: JsonOptions<O>): FieldDecorator
         return issue('invalid_format', 'Invalid JSON', path)
       }
 
-      return checkElement(element, payload, path, context)
+      return checkPayload(payload, path, context)
     },
   })
 }
