@@ -1,6 +1,6 @@
 {
   "name": "@ts-foundation/redis",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Redis adapters for the @ts-foundation/core stores: cache, lock, rate, queue and bus, cluster-safe",
   "license": "MIT",
   "author": "asmleshiy",
