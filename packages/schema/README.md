@@ -139,15 +139,27 @@ that throws becomes an issue with the thrown message.
 
 ## Parsing
 
-| Function                                   | Returns                                                                |
-|--------------------------------------------|------------------------------------------------------------------------|
-| `Schema.parse({ of, value, strict? })`     | an instance of `of`, or throws `ValidationFailure` listing every issue |
-| `Schema.safeParse({ of, value, strict? })` | `{ success: true, value }` or `{ success: false, issues }`             |
+| Function                                           | Returns                                                                |
+|----------------------------------------------------|------------------------------------------------------------------------|
+| `Schema.parse({ of, value, strict?, exception? })` | an instance of `of`, or throws `ValidationFailure` listing every issue |
+| `Schema.safeParse({ of, value, strict? })`         | `{ success: true, value }` or `{ success: false, issues }`             |
 
 - The instance is made from the class's prototype; its constructor does not run.
 - Keys the class does not declare are left out; `strict: true` reports them (`unrecognized_keys`), nested classes
   included.
 - `of` may also be a Standard Schema, validated synchronously.
+- `exception` is the failure class `Schema.parse` throws instead of `ValidationFailure`, built from the same args as
+  `Method.Args` gives its `exception`: the issues in `args.issues`, `message`, `method` and `sender`.
+
+```ts
+class UserInputFailure extends ValidationFailure {}
+
+const user = Schema.parse({
+  exception: UserInputFailure,
+  of: User,
+  value: body,
+})
+```
 
 Every issue has a `code` (`required`, `invalid_type`, `too_small`, `too_big`, `invalid_format`, `not_multiple_of`,
 `invalid_value`, `not_unique`, `unrecognized_keys`, `custom`), a `message` and a `path` naming the field as its sender

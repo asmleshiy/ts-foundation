@@ -21,6 +21,7 @@ export type {
   OpenApiArgs,
   OpenApiComponents,
   ParseArgs,
+  ParseOrThrowArgs,
   SchemaSerializer,
   SourceArgs,
 } from './lib/schema'

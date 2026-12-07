@@ -1,3 +1,4 @@
+import { FailureClass } from '@ts-foundation/core/decorators'
 import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import {
   CamelCase,
@@ -191,6 +192,23 @@ export type ParseArgs<T> = {
 }
 
 /**
+ * @description `Schema.parse` args: those of `Schema.safeParse`, and the failure class thrown on invalid input.
+ */
+export type ParseOrThrowArgs<T> = Combine<
+  & ParseArgs<T>
+  & {
+
+    /**
+     * @description The failure class thrown on invalid input, built from the library's failure args: the issues in
+     * `args.issues`, the message `<Class> is invalid`, `method` `'parse'` and `sender` `'Schema'`.
+     *
+     * @default ValidationFailure
+     */
+    exception?: FailureClass
+  }
+>
+
+/**
  * @description The data fields of `T`, its methods left out: what a class made by `Schema` holds.
  */
 export type FieldsOf<T> = {
@@ -284,7 +302,7 @@ type SchemaApi = {
   Merge: <const C extends readonly SchemaClass<object>[]> (args: MergeArgs<C>) => MappedClass<Merged<C>>
   Omit: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Omit<FieldsOf<T>, K>>
   openapi: (args: OpenApiArgs) => OpenApiComponents
-  parse: <T> (args: ParseArgs<T>) => T
+  parse: <T> (args: ParseOrThrowArgs<T>) => T | never
   Partial: <T> (args: ClassArgs<T>) => MappedClass<Partial<FieldsOf<T>>>
   Pick: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Pick<FieldsOf<T>, K>>
   safeParse: <T> (args: ParseArgs<T>) => SchemaResult<T>
@@ -495,10 +513,11 @@ function encode ({
 }
 
 /**
- * @description `parse` turns `value` into an instance of the class `of`, or throws `ValidationFailure` with
- * every issue in `args.issues`; `safeParse` returns the instance or the issues instead of throwing. The instance is
- * made from the class's prototype, without running its constructor; keys the class does not declare are left out, or
- * reported with `strict: true`, nested classes included. `of` may also be a Standard Schema, validated synchronously.
+ * @description `parse` turns `value` into an instance of the class `of`, or throws `ValidationFailure`, or the class
+ * given as `exception`, with every issue in `args.issues`; `safeParse` returns the instance or the issues instead of
+ * throwing. The instance is made from the class's prototype, without running its constructor; keys the class does not
+ * declare are left out, or reported with `strict: true`, nested classes included. `of` may also be a Standard Schema,
+ * validated synchronously.
  *
  * `encode` turns an instance back into plain JSON, ready to send or store: a `Date` into an ISO string, a `Json` field
  * into text, nested classes, arrays and records into plain objects, each field under its `alias`; a field holding
@@ -614,12 +633,18 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
   },
   Omit: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>): MappedClass<Omit<FieldsOf<T>, K>> =>
     keyed('Schema.Omit', args as KeysArgs<unknown, never>, false),
-  parse: <T> (args: ParseArgs<T>): T => {
+  parse: <T> (args: ParseOrThrowArgs<T>): T | never => {
+    const { exception = ValidationFailure } = args || {}
+
+    if (typeof exception !== 'function') {
+      throw new TypeFailure({ message: 'Schema.parse takes a failure class as exception' })
+    }
+
     const result = safeParse(args)
 
     if (result.success) return result.value
 
-    throw new ValidationFailure({
+    throw new exception({
       args: { issues: result.issues },
       message: `${ isStandard(args.of) ? 'The value' : args.of.name } is invalid`,
       method: 'parse',

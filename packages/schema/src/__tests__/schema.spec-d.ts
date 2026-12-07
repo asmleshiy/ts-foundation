@@ -1,6 +1,9 @@
+import { ValidationFailure } from '@ts-foundation/core/exceptions'
 import { describe, expectTypeOf, it } from 'vitest'
 
 import { Field, Schema } from '..'
+
+class UserInputFailure extends ValidationFailure {}
 
 declare const numberField: ClassFieldDecoratorContext<object, number>
 declare const optionalNumberField: ClassFieldDecoratorContext<object, number | undefined>
@@ -40,6 +43,28 @@ describe('Schema', () => {
       of: User,
       value: {},
     })).toEqualTypeOf<User>()
+  })
+
+  it('should take a failure class as exception on parse only', () => {
+    expectTypeOf(Schema.parse({
+      exception: UserInputFailure,
+      of: User,
+      value: {},
+    })).toEqualTypeOf<User>()
+
+    Schema.parse({
+      // @ts-expect-error an Error is no failure class built from the library's failure args
+      exception: Error,
+      of: User,
+      value: {},
+    })
+
+    Schema.safeParse({
+      // @ts-expect-error safeParse returns its issues and takes no exception
+      exception: UserInputFailure,
+      of: User,
+      value: {},
+    })
   })
 
 })

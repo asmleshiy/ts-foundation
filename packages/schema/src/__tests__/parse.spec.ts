@@ -5,6 +5,8 @@ import { z } from 'zod'
 
 import { Field, Schema } from '..'
 
+class UserInputFailure extends ValidationFailure {}
+
 class Address {
 
   @Field.String() city: string
@@ -168,6 +170,55 @@ describe('Schema.parse', () => {
         },
         message: 'The value is invalid',
       }))
+    })
+
+  })
+
+  describe('when exception is given', () => {
+
+    it.each<[string, unknown, string]>([
+      ['a class', User, 'User is invalid'],
+      ['a Standard Schema', z.object({ name: z.string() }), 'The value is invalid'],
+    ])('should throw that class with the failure args for %s', (_case, of, message) => {
+      // When:
+      const call = (): unknown => Reflect.apply(Schema.parse, undefined, [{
+        exception: UserInputFailure,
+        of,
+        value: {},
+      }])
+
+      // Then:
+      expect(call).toThrow(UserInputFailure)
+      expect(call).toThrow(expect.objectContaining({
+        args: { issues: expect.arrayContaining([expect.objectContaining({ code: expect.any(String) })]) },
+        message,
+        method: 'parse',
+        sender: 'Schema',
+      }))
+    })
+
+    it('should return the instance of a valid input', () => {
+      expect(Schema.parse({
+        exception: UserInputFailure,
+        of: Address,
+        value: { city: 'Kyiv' },
+      })).toEqual({ city: 'Kyiv' })
+    })
+
+  })
+
+  describe('when exception is not a failure class', () => {
+
+    it.each<[string, unknown]>([
+      ['a string', 'UserInputFailure'],
+      ['an instance', new UserInputFailure({ args: { issues: [] } })],
+      ['null', null],
+    ])('should throw TypeFailure for %s, even for a valid input', (_case, exception) => {
+      expect(() => Reflect.apply(Schema.parse, undefined, [{
+        exception,
+        of: Address,
+        value: { city: 'Kyiv' },
+      }])).toThrow(TypeFailure)
     })
 
   })
