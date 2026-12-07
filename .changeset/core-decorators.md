@@ -8,6 +8,8 @@ on its declaration.
 - `Method`: `Args`, `Broadcast`, `BroadcastListener`, `Bulk`, `Concurrency`, `Cron`, `Delay`, `Filter`, `HashTable`,
   `Instance`, `Interval`, `Once`, `Retry`, `Return`, `Single`, `Throttle`, `Timeout`, `Trace`, `TryCatch`, and
   `Method.forget` to drop a cached result.
+- `Args` and `Return` take a Standard Schema of any library, one that is a function such as an ArkType type included,
+  or a function converting the value.
 - Each works with standard decorators and with `experimentalDecorators`; a sync method under an async-only decorator
   fails to compile.
 - `Fn` holds the same decorators as function wrappers, and `Fn.compose` applies a stack of them in one call.

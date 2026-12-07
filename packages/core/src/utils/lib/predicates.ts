@@ -77,3 +77,30 @@ export const isValidDate = (value: unknown): value is Date => {
     return false
   }
 }
+
+/**
+ * @description `value` is a Standard Schema: an object or a function, as an ArkType type is, carrying a `~standard`
+ * object whose `validate` is a function.
+ *
+ * @example
+ *
+ * ```ts
+ * import { isStandardSchema } from '@ts-foundation/core'
+ *
+ * isStandardSchema(z.string()) // true
+ * isStandardSchema(type('string')) // true, a function
+ * isStandardSchema((value: unknown) => value) // false
+ *
+ * ```
+ */
+export const isStandardSchema = (
+  value: unknown,
+): value is { readonly '~standard': { readonly validate: (value: unknown) => unknown } } => {
+  if (typeof value !== 'object' && typeof value !== 'function') return false
+  if (value === null || !('~standard' in value)) return false
+
+  const standard: unknown = value['~standard']
+
+  return typeof standard === 'object' && standard !== null && 'validate' in standard
+    && typeof standard.validate === 'function'
+}

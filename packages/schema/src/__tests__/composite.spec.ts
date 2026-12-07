@@ -1,5 +1,6 @@
 import { faker } from '@faker-js/faker'
 import { TypeFailure } from '@ts-foundation/core/exceptions'
+import { type } from 'arktype'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
@@ -103,8 +104,11 @@ describe('the composite fields', () => {
       })
     })
 
-    it('should throw TypeFailure for a field as of', () => {
-      expect(() => Reflect.apply(Field.Object, undefined, [{ of: Field.String() }])).toThrow(TypeFailure)
+    it.each<[string, unknown]>([
+      ['a field', Field.String()],
+      ['an ArkType type, a Standard Schema that is a function', type({ city: 'string' })],
+    ])('should throw TypeFailure for %s as of', (_case, of) => {
+      expect(() => Reflect.apply(Field.Object, undefined, [{ of }])).toThrow(TypeFailure)
     })
 
   })
@@ -176,8 +180,11 @@ describe('the composite fields', () => {
       })
     })
 
-    it('should throw TypeFailure for an of that is no field or class', () => {
-      expect(() => Reflect.apply(Field.Array, undefined, [{ of: 'int' }])).toThrow(TypeFailure)
+    it.each<[string, unknown]>([
+      ['a string', 'int'],
+      ['an ArkType type, a Standard Schema that is a function', type('number')],
+    ])('should throw TypeFailure for an of that is no field or class: %s', (_case, of) => {
+      expect(() => Reflect.apply(Field.Array, undefined, [{ of }])).toThrow(TypeFailure)
     })
 
   })
@@ -281,6 +288,24 @@ describe('the composite fields', () => {
       expect(parsed(Field.Schema({ schema: z.string().transform(text => text.length) }), 'four')).toEqual({
         success: true,
         value: { value: 4 },
+      })
+    })
+
+    it('should take the value an ArkType type gives, a Standard Schema that is a function', () => {
+      expect(parsed(Field.Schema({ schema: type('string.numeric.parse') }), '7')).toEqual({
+        success: true,
+        value: { value: 7 },
+      })
+    })
+
+    it('should report the issues of an ArkType type with its messages', () => {
+      expect(parsed(Field.Schema({ schema: type({ email: 'string.email' }) }), { email: 'x' })).toEqual({
+        issues: [{
+          code: 'custom',
+          message: 'must be an email address',
+          path: 'value.email',
+        }],
+        success: false,
       })
     })
 

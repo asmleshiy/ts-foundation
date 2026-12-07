@@ -1,4 +1,5 @@
 import { faker } from '@faker-js/faker'
+import { type } from 'arktype'
 import {
   afterEach,
   beforeEach,
@@ -134,9 +135,51 @@ describe('Method.Args', () => {
 
     })
 
+    describe('when an entry is a Standard Schema that is a function, as an ArkType type', () => {
+
+      it('should validate with it, never call it as a converter', () => {
+        // Given:
+        const sut = Fn.Args({ of: [type('string.numeric.parse')] })((count: unknown) => count)
+
+        // When:
+        const result = sut('7')
+
+        // Then:
+        expect(result).toBe(7)
+      })
+
+    })
+
   })
 
   describe('error paths', () => {
+
+    describe('when an ArkType type refuses an argument', () => {
+
+      it('should throw ValidationFailure with ArkType\'s issues', () => {
+        // Given:
+        const sut = Fn.Args({
+          names: ['user'],
+          of: [type({ email: 'string.email' })],
+        })((user: unknown) => user)
+
+        // When:
+        const call = (): unknown => sut({ email: 'x' })
+
+        // Then:
+        expect(call).toThrow(ValidationFailure)
+        expect(call).toThrow(expect.objectContaining({
+          args: {
+            issues: [{
+              code: 'pattern',
+              message: 'must be an email address',
+              path: 'user.email',
+            }],
+          },
+        }))
+      })
+
+    })
 
     describe('when arguments are invalid', () => {
 

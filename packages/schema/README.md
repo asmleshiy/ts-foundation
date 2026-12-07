@@ -246,7 +246,8 @@ digits, `_`, `.` and `-`; a class without a name, or two classes of one name, th
 
 The docs state what the checks accept: `Email` and `Uuid` add their patterns beside `format: email` and `format: uuid`,
 `Url` a pattern of its protocols beside `format: uri`. zod and ArkType give a `Schema` field's JSON Schema themselves;
-for a library that gives none, such as Valibot, `json_schema` documents it:
+for a library that gives none, such as Valibot, `json_schema` documents it, copied as given without its `$schema`, the
+document declaring draft 2020-12 once:
 
 ```ts
 import { toJsonSchema } from '@valibot/to-json-schema'

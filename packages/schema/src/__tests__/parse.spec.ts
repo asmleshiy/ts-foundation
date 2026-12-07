@@ -1,4 +1,5 @@
 import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
+import { type } from 'arktype'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
@@ -137,6 +138,33 @@ describe('Schema.parse', () => {
             code: 'custom',
             path: '',
           })],
+        },
+        message: 'The value is invalid',
+      }))
+    })
+
+  })
+
+  describe('when of is an ArkType type, a Standard Schema that is a function', () => {
+
+    it('should return the value it gives', () => {
+      expect(Schema.parse({
+        of: type({ n: 'string.numeric.parse' }),
+        value: { n: '5' },
+      })).toEqual({ n: 5 })
+    })
+
+    it('should throw ValidationFailure with its issues', () => {
+      expect(() => Schema.parse({
+        of: type({ name: 'string' }),
+        value: { name: 1 },
+      })).toThrow(expect.objectContaining({
+        args: {
+          issues: [{
+            code: 'custom',
+            message: 'must be a string',
+            path: 'name',
+          }],
         },
         message: 'The value is invalid',
       }))

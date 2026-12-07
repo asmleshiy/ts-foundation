@@ -143,5 +143,8 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
+  },
+  "devDependencies": {
+    "arktype": "3.0.4"
   }
 }

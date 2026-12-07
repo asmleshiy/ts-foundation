@@ -11,7 +11,8 @@ Rebuild the runtime helpers as the `@ts-foundation/core/utils` subpath, also re-
 - `chunk(array, size)` splits an array into slices; `round(value, digits)` rounds half away from zero by the decimal
   exponent, so `round(1.005, 2)` is `1.01`.
 - Type predicates that never throw or convert: `isObject` (an object, not `null`), `isPlainObject` (prototype
-  `Object.prototype` or `null`), `isFiniteNumber` (no `NaN` or `±Infinity`), `isValidDate` (no `Invalid Date`).
+  `Object.prototype` or `null`), `isFiniteNumber` (no `NaN` or `±Infinity`), `isValidDate` (no `Invalid Date`),
+  `isStandardSchema` (an object or a function, as an ArkType type, carrying `~standard` with `validate`).
 - The projection functions move here from `@ts-foundation/projections` and are exported flat; the runtime
   `Projections` namespace is gone (`Projections` is the type namespace).
 - The projection functions return what the projection types describe:

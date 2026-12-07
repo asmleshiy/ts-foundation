@@ -17,6 +17,7 @@ import {
   classJson,
   encodeClass,
   isClass,
+  isStandard,
   specOf,
 } from './check'
 import { defineFields, fieldsOf } from './registry'
@@ -289,9 +290,6 @@ type SchemaApi = {
   safeParse: <T> (args: ParseArgs<T>) => SchemaResult<T>
   serializer: <O extends FieldSource> (args: SourceArgs<O>) => SchemaSerializer<FieldValue<O>>
 }
-
-const isStandard = (of: unknown): of is StandardSchema =>
-  typeof of === 'object' && of !== null && '~standard' in of
 
 const safeParse = <T> ({ of, strict = false, value }: ParseArgs<T>): SchemaResult<T> => {
   if (!isStandard(of) && !isClass(of)) {

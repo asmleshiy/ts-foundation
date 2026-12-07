@@ -1,11 +1,13 @@
 import { runInNewContext } from 'node:vm'
 
+import { type } from 'arktype'
 import { describe, expect, it } from 'vitest'
 
 import {
   isFiniteNumber,
   isObject,
   isPlainObject,
+  isStandardSchema,
   isValidDate,
 } from '..'
 
@@ -131,6 +133,33 @@ describe(isValidDate.name, () => {
 
   it('should return false, not throw, for an object with the Date prototype only', () => {
     expect(isValidDate(Object.create(Date.prototype))).toBe(false)
+  })
+
+})
+
+describe(isStandardSchema.name, () => {
+
+  const validate = (value: unknown): { value: unknown } => ({ value })
+
+  it.each<[string, unknown]>([
+    ['an object carrying ~standard', { '~standard': { validate } }],
+    ['an ArkType type, a function', type('string')],
+    ['a function carrying ~standard', Object.assign(() => undefined, { '~standard': { validate } })],
+  ])('should return true for %s', (_, value) => {
+    expect(isStandardSchema(value)).toBe(true)
+  })
+
+  it.each<[string, unknown]>([
+    ['null', null],
+    ['a plain function', (value: unknown) => value],
+    ['an object without ~standard', { validate }],
+    ['a ~standard that is no object', { '~standard': validate }],
+    ['a ~standard of null', { '~standard': null }],
+    ['a ~standard without validate', { '~standard': { vendor: 'test' } }],
+    ['a validate that is no function', { '~standard': { validate: true } }],
+    ['a string', '~standard'],
+  ])('should return false for %s', (_, value) => {
+    expect(isStandardSchema(value)).toBe(false)
   })
 
 })

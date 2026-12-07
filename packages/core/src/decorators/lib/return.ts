@@ -6,6 +6,7 @@ import {
 import { scopeOf } from '../../lifecycle/lib/scope'
 import { messageOf } from '../../operators/lib/caught'
 import { Output } from '../../operators/lib/output'
+import { isStandardSchema } from '../../utils/lib/predicates'
 
 import { validationIssueOf } from './args'
 import {
@@ -28,8 +29,19 @@ import { isPromiseLike } from './promise'
 const DECORATOR = 'Method.Return'
 const LABEL = 'return'
 
-const isStandard = (entry: unknown): entry is StandardSchemaLike =>
-  typeof entry === 'object' && entry !== null && '~standard' in entry
+const isStandard = (entry: unknown): entry is StandardSchemaLike => isStandardSchema(entry)
+
+type ReturnStep = { convert: Exclude<ReturnEntry, StandardSchemaLike<any>> } | { standard: StandardSchemaLike<any> }
+
+/**
+ * @description What `of` does, decided once when the decorator is applied: a Standard Schema, a function as well (an
+ * ArkType type), validates; any other function converts.
+ */
+const stepOf = (entry: ReturnEntry): ReturnStep => {
+  if (typeof entry !== 'function' || isStandard(entry)) return { standard: entry }
+
+  return { convert: entry }
+}
 
 const checkArgs = ({ exception, of, wrap }: Partial<ReturnArgs<ReturnEntry, ReturnWrap>>): void => {
   if (typeof of !== 'function' && !isStandard(of)) {
@@ -67,6 +79,8 @@ const buildReturn = <E extends ReturnEntry, W extends ReturnWrap | undefined> (a
   } = args
 
   scopeOf(DECORATOR, args.scope)
+
+  const step = stepOf(of)
 
   const fail = (scope: Scope, issues: ValidationIssue[]): never => {
     const details = issues
@@ -111,11 +125,11 @@ const buildReturn = <E extends ReturnEntry, W extends ReturnWrap | undefined> (a
       return fail(scope, [caughtIssue(caught)])
     }
 
-    if (typeof of === 'function') {
+    if ('convert' in step) {
       let mapped: unknown
 
       try {
-        mapped = of(value, params)
+        mapped = step.convert(value, params)
       }
       catch (caught: unknown) {
         return fail(scope, [caughtIssue(caught)])
@@ -124,7 +138,7 @@ const buildReturn = <E extends ReturnEntry, W extends ReturnWrap | undefined> (a
       return wrapped(scope, result, mapped)
     }
 
-    const validated = of['~standard'].validate(value)
+    const validated = step.standard['~standard'].validate(value)
 
     if (!isPromiseLike(validated)) return settle(scope, result, validated)
 

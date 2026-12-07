@@ -177,21 +177,23 @@ round(-2.5, 0) // -3
 
 Type guards that take `unknown`, never throw and never convert.
 
-| Function                | `true` when `value` is                                                                 |
-|-------------------------|----------------------------------------------------------------------------------------|
-| `isObject(value)`       | an object, not `null`: arrays, `Date`, `Map` and class instances included; no function |
-| `isPlainObject(value)`  | an object with the prototype `Object.prototype` or `null`: a literal, a parsed JSON    |
-| `isFiniteNumber(value)` | a number other than `NaN`, `Infinity` and `-Infinity`                                  |
-| `isValidDate(value)`    | a `Date` holding a time, not `new Date('junk')`                                        |
+| Function                  | `true` when `value` is                                                                 |
+|---------------------------|----------------------------------------------------------------------------------------|
+| `isObject(value)`         | an object, not `null`: arrays, `Date`, `Map` and class instances included; no function |
+| `isPlainObject(value)`    | an object with the prototype `Object.prototype` or `null`: a literal, a parsed JSON    |
+| `isStandardSchema(value)` | a Standard Schema: an object or a function, as an ArkType type, carrying `~standard`   |
+| `isFiniteNumber(value)`   | a number other than `NaN`, `Infinity` and `-Infinity`                                  |
+| `isValidDate(value)`      | a `Date` holding a time, not `new Date('junk')`                                        |
 
 ```ts
-import { isFiniteNumber, isPlainObject, isValidDate } from '@ts-foundation/core/utils'
+import { isFiniteNumber, isPlainObject, isStandardSchema, isValidDate } from '@ts-foundation/core/utils'
 
 isPlainObject({ id: 1 }) // true
 isPlainObject(new Date()) // false: a Date, not a plain object
 isFiniteNumber(Number('12px')) // false: NaN
 isFiniteNumber('1') // false: a string, not converted
 isValidDate(new Date('junk')) // false
+isStandardSchema(type('string')) // true: an ArkType type, a function
 ```
 
 An array, a built-in, a class instance and an object from another realm (`vm`) are not plain objects; any object

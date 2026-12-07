@@ -1,4 +1,5 @@
 import { TypeFailure } from '@ts-foundation/core/exceptions'
+import { isStandardSchema } from '@ts-foundation/core/utils'
 
 import { fieldsOf, SPEC } from './registry'
 import {
@@ -205,15 +206,24 @@ export const specOf = (decorator: string, of: unknown): Spec => {
 
   if (own) return own
 
+  if (!isClass(of)) throw new TypeFailure({ message: `${ decorator } takes a field or a class as of` })
+
   return {
-    encode: (value, context) => encodeClass(of as SchemaClass<unknown>, value, context),
-    json: ({ ref }) => ref(of as SchemaClass<unknown>),
+    encode: (value, context) => encodeClass(of, value, context),
+    json: ({ ref }) => ref(of),
     options: {},
-    validate: (value, path, { strict }) => checkClass(of as SchemaClass<unknown>, value, path, strict),
+    validate: (value, path, { strict }) => checkClass(of, value, path, strict),
   }
 }
 
 /**
- * @description `true` for a class, a function that is no field decorator.
+ * @description `true` for a class: a function that is neither a field decorator nor a Standard Schema, as an ArkType
+ * type is.
  */
-export const isClass = (of: unknown): of is SchemaClass<unknown> => typeof of === 'function' && !(SPEC in of)
+export const isClass = (of: unknown): of is SchemaClass<unknown> =>
+  typeof of === 'function' && !(SPEC in of) && !isStandardSchema(of)
+
+/**
+ * @description `true` for a Standard Schema, an object or a function carrying `~standard`.
+ */
+export const isStandard = (of: unknown): of is StandardSchema => isStandardSchema(of)

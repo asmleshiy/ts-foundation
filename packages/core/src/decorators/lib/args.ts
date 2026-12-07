@@ -5,6 +5,7 @@ import {
 } from '../../exceptions'
 import { scopeOf } from '../../lifecycle/lib/scope'
 import { messageOf } from '../../operators/lib/caught'
+import { isStandardSchema } from '../../utils/lib/predicates'
 
 import {
   Call,
@@ -24,8 +25,23 @@ import { isPromiseLike } from './promise'
 
 const DECORATOR = 'Method.Args'
 
-const isStandard = (entry: unknown): entry is StandardSchemaLike =>
-  typeof entry === 'object' && entry !== null && '~standard' in entry
+const isStandard = (entry: unknown): entry is StandardSchemaLike => isStandardSchema(entry)
+
+type ArgStep =
+  | { convert: Exclude<ArgEntry, StandardSchemaLike<any> | undefined> }
+  | { standard: StandardSchemaLike<any> }
+  | undefined
+
+/**
+ * @description What an entry does, decided once when the decorator is applied: a Standard Schema, a function as well
+ * (an ArkType type), validates; any other function converts.
+ */
+const stepOf = (entry: ArgEntry): ArgStep => {
+  if (entry === undefined) return undefined
+  if (typeof entry !== 'function' || isStandard(entry)) return { standard: entry }
+
+  return { convert: entry }
+}
 
 const checkArgs = ({ exception, names, of }: Partial<ArgsArgs<readonly ArgEntry[]>>): void => {
   if (!Array.isArray(of)) throw new TypeFailure({ message: `${ DECORATOR } takes a list of entries as of` })
@@ -68,19 +84,20 @@ const buildArgs = <O extends readonly ArgEntry[]> (args: ArgsArgs<O>): Wrap => {
   scopeOf(DECORATOR, args.scope)
 
   const labelOf = (index: number): string => names?.[index] ?? `[${ index }]`
+  const steps = of.map(stepOf)
 
   const paramsOf = (call: Call, name: string): unknown[] | never => {
     const params = [...call.params]
     const issues: ValidationIssue[] = []
 
-    of.forEach((entry, index) => {
-      if (entry === undefined) return
+    steps.forEach((step, index) => {
+      if (step === undefined) return
 
       const given = call.params[index]
 
-      if (typeof entry === 'function') {
+      if ('convert' in step) {
         try {
-          params[index] = entry(given, call.params)
+          params[index] = step.convert(given, call.params)
         }
         catch (caught: unknown) {
           issues.push({
@@ -93,7 +110,7 @@ const buildArgs = <O extends readonly ArgEntry[]> (args: ArgsArgs<O>): Wrap => {
         return
       }
 
-      const result = entry['~standard'].validate(given)
+      const result = step.standard['~standard'].validate(given)
 
       if (isPromiseLike(result)) {
         void Promise.resolve(result).catch(() => undefined)

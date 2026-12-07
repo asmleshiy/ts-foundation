@@ -5,6 +5,7 @@ import {
   checkStandard,
   encodeClass,
   isClass,
+  isStandard,
   specOf,
   standardJsonOf,
 } from './check'
@@ -417,11 +418,13 @@ const jsonField = <O extends FieldSource> (args: JsonOptions<O>): FieldDecorator
 const schemaField = <S extends StandardSchema> (args: SchemaFieldOptions<S>): FieldDecorator<StandardOutput<S>> => {
   const { json_schema, schema } = args || {}
 
-  if (typeof schema !== 'object' || schema === null || !('~standard' in schema)) {
+  if (!isStandard(schema)) {
     throw new TypeFailure({ message: 'Field.Schema takes a Standard Schema as schema' })
   }
 
-  const json = json_schema ?? standardJsonOf(schema)
+  const json: JsonSchema = json_schema === undefined ? standardJsonOf(schema) : { ...json_schema }
+
+  delete json.$schema
 
   return fieldDecorator('Field.Schema', {
     json: () => json,

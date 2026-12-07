@@ -1,4 +1,5 @@
 import { TypeFailure } from '@ts-foundation/core/exceptions'
+import { type } from 'arktype'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
@@ -10,6 +11,19 @@ import {
   StandardSchema,
 } from '..'
 import { EMAIL, UUID } from '../lib/checks'
+
+/**
+ * @description A JSON Schema as a converter types it, an interface without an index signature.
+ */
+interface ConvertedSchema {
+  format: string
+  type: 'string'
+}
+
+const converted: ConvertedSchema = {
+  format: 'slug',
+  type: 'string',
+}
 
 enum Role {
   Admin = 'admin',
@@ -180,6 +194,34 @@ describe('Schema.json', () => {
         ['Schema of a library giving JSON Schema', Field.Schema({ schema: z.url() }), {
           format: 'uri',
           type: 'string',
+        }],
+        ['Schema with json_schema of a converter\'s interface', Field.Schema({
+          json_schema: converted,
+          schema: z.string(),
+        }), {
+          format: 'slug',
+          type: 'string',
+        }],
+        ['Schema with json_schema declaring its own draft', Field.Schema({
+          json_schema: {
+            $schema: 'http://json-schema.org/draft-07/schema#',
+            minLength: 5,
+            type: 'string',
+          },
+          schema: z.string(),
+        }), {
+          minLength: 5,
+          type: 'string',
+        }],
+        ['Schema of an ArkType type', Field.Schema({ schema: type({ n: 'number.integer >= 0' }) }), {
+          properties: {
+            n: {
+              minimum: 0,
+              type: 'integer',
+            },
+          },
+          required: ['n'],
+          type: 'object',
         }],
         ['Schema of a library giving none', Field.Schema({ schema: standardOf({}) }), {}],
         ['Schema of a library without an input schema', Field.Schema({ schema: standardOf({ jsonSchema: {} }) }), {}],

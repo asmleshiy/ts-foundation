@@ -355,8 +355,12 @@ export type SchemaFieldOptions<S extends StandardSchema, This = unknown> = Combi
   & FieldOptions<StandardOutput<S>, This>
   & {
 
-    /** @description Documents the field when its library exports no JSON Schema. */
-    json_schema?: JsonSchema
+    /**
+     * @description Documents the field when its library exports no JSON Schema: any JSON Schema object, such as the
+     * one a converter of that library gives (`toJsonSchema` of `@valibot/to-json-schema`). Copied as given, its
+     * `$schema` left out, the document declaring draft 2020-12 once at its root.
+     */
+    json_schema?: object
 
     /** @description A schema of any Standard Schema library (zod, valibot, arktype). */
     schema: S

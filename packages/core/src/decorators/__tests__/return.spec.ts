@@ -1,4 +1,5 @@
 import { faker } from '@faker-js/faker'
+import { type } from 'arktype'
 import {
   afterEach,
   beforeEach,
@@ -183,6 +184,21 @@ describe('Method.Return', () => {
 
     })
 
+    describe('when of is a Standard Schema that is a function, as an ArkType type', () => {
+
+      it('should give the value it outputs, never call it as a converter', () => {
+        // Given:
+        const sut = Fn.Return({ of: type('string.trim') })((): string => '  ann  ')
+
+        // When:
+        const result = sut()
+
+        // Then:
+        expect(result).toBe('ann')
+      })
+
+    })
+
     describe('when wrap is given', () => {
 
       it('should put what of gives into a new Output with Output.wrap', async () => {
@@ -323,6 +339,30 @@ describe('Method.Return', () => {
 
         // Then:
         await expect(call).rejects.toMatchObject({ args: { issues: [expect.objectContaining({ path: 'return.name' })] } })
+      })
+
+    })
+
+    describe('when an ArkType type refuses the result', () => {
+
+      it('should throw RuntimeFailure with ArkType\'s issues', () => {
+        // Given:
+        const sut = Fn.Return({ of: type({ name: 'string' }) })((): unknown => ({ name: 1 }))
+
+        // When:
+        const call = (): unknown => sut()
+
+        // Then:
+        expect(call).toThrow(RuntimeFailure)
+        expect(call).toThrow(expect.objectContaining({
+          args: {
+            issues: [{
+              code: 'domain',
+              message: 'must be a string',
+              path: 'return.name',
+            }],
+          },
+        }))
       })
 
     })
