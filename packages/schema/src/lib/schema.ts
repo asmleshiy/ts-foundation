@@ -21,6 +21,7 @@ import {
   isStandard,
   specOf,
 } from './check'
+import { mapRefs } from './definitions'
 import { defineFields, fieldsOf } from './registry'
 import {
   documentElement,
@@ -338,8 +339,27 @@ const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>)
   const defs: Record<string, JsonSchema> = {}
   const names = new Map<SchemaClass<unknown>, string>()
   const owners = new Map<string, SchemaClass<unknown>>()
+  const defined = new Map<string, string>()
 
   const refs: Refs = {
+    define: (name, definitions) => {
+      Object.entries(definitions).forEach(([key, json]) => {
+        const written = JSON.stringify(json)
+        const known = defined.get(key)
+
+        if (known === written) return
+        if (known !== undefined || owners.has(key)) {
+          throw new TypeFailure({ message: `${ decorator }: two schemas are named ${ key }` })
+        }
+
+        defined.set(key, written)
+        put(defs, key, mapRefs(json, ref => Object.hasOwn(definitions, ref)
+          ? { $ref: `${ prefix }${ ref }` }
+          : undefined))
+      })
+
+      return { $ref: `${ prefix }${ name }` }
+    },
     ref: Class => {
       if (Class === root) return { $ref: '#' }
 
@@ -351,6 +371,7 @@ const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>)
 
       if (name === '') throw new TypeFailure({ message: `${ decorator } takes classes with a name` })
       if (owners.has(name)) throw new TypeFailure({ message: `${ decorator }: two classes are named ${ name }` })
+      if (defined.has(name)) throw new TypeFailure({ message: `${ decorator }: two schemas are named ${ name }` })
 
       names.set(Class, name)
       owners.set(name, Class)
@@ -396,12 +417,30 @@ const serializerOf = (spec: Spec): SchemaSerializer<unknown> => {
 }
 
 /**
- * @description Refs that write a class's JSON Schema in place, a class inside itself as any value.
+ * @description Refs that write a class's JSON Schema, or a definition, in place: a class or a definition inside itself
+ * as any value.
  */
 const inlined = (): Refs => {
-  const open = new Set<SchemaClass<unknown>>()
+  const open = new Set<unknown>()
 
   const refs: Refs = {
+    define: (name, definitions) => {
+      const write = (key: string): JsonSchema => {
+        const json = definitions[key]
+
+        if (open.has(json)) return {}
+
+        open.add(json)
+
+        const schema = mapRefs(json, ref => Object.hasOwn(definitions, ref) ? write(ref) : undefined) as JsonSchema
+
+        open.delete(json)
+
+        return schema
+      }
+
+      return write(name)
+    },
     ref: Class => {
       if (open.has(Class)) return {}
 

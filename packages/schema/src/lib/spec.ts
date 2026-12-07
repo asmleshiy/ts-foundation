@@ -1,3 +1,4 @@
+import { Definitions } from './definitions'
 import {
   FieldOptions,
   JsonSchema,
@@ -25,9 +26,11 @@ export type Context = {
 }
 
 /**
- * @description How a JSON Schema refers to a class: `ref` returns the `$ref` to it, defining it once.
+ * @description How a JSON Schema refers to a class or to named definitions: `ref` returns the `$ref` to a class,
+ * defining it once; `define` writes definitions (`Definitions`) and returns the `$ref` to the one under `name`.
  */
 export type Refs = {
+  define: (name: string, definitions: Definitions) => JsonSchema
   ref: (Class: SchemaClass<unknown>) => JsonSchema
 }
 

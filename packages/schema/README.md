@@ -59,7 +59,7 @@ has none.
 | `Array`   | a list of `of`                | `of`, `max`, `min`, `unique`                                |
 | `Record`  | an object of `of` values      | `of`, `key` (a field every key is checked by), `max`, `min` |
 | `Json`    | `of`, parsed from JSON text   | `of`                                                        |
-| `Schema`  | a Standard Schema's output    | `schema`, `json_schema`                                     |
+| `Schema`  | a Standard Schema's output    | `schema`, `json_schema`, `name`                             |
 | `Allow`   | the value as given            |                                                             |
 
 `Array`, `Record` and `Json` take a field or a class as `of`, so they compose:
@@ -279,6 +279,37 @@ class Order {
   address: v.InferOutput<typeof Address>
 
 }
+```
+
+A schema that refers to itself, such as a recursive zod schema (`$ref: '#'`) or a `json_schema` with `$defs`, takes a
+`name`; without one it throws `TypeFailure` when the decorator is applied. A named field's JSON Schema becomes a
+definition, as a nested class does: under `$defs` in `Schema.json` and `components.schemas` in `Schema.openapi`, the
+field referring to it by `$ref`. Its references to its own root point at the definition, and each of its `$defs`
+becomes a definition of its own, `<name>.<key>`. `Schema.describe` writes it in place, a reference to itself as any
+value. A name keeps the characters a class's name does; two different schemas of one name, a class's included, throw
+`TypeFailure`.
+
+```ts
+const Category = z.object({
+  name: z.string(),
+  get children () {
+    return z.array(Category)
+  },
+})
+
+class Catalog {
+
+  @Field.Schema({
+    name: 'Category',
+    schema: Category,
+  })
+  root: z.output<typeof Category>
+
+}
+
+Schema.json({ of: Catalog })
+// properties.root: { $ref: '#/$defs/Category' }
+// $defs.Category.properties.children.items: { $ref: '#/$defs/Category' }
 ```
 
 ## Standard Schema and serializers

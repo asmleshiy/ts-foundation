@@ -24,6 +24,11 @@ import {
   UUID,
   uuidOf,
 } from './checks'
+import {
+  definitionsOf,
+  isDefinitionName,
+  refersToItself,
+} from './definitions'
 import { fieldDecorator } from './registry'
 import {
   Checked,
@@ -36,6 +41,7 @@ import {
   kindOf,
   pathOf,
   put,
+  Refs,
 } from './spec'
 import {
   ArrayOptions,
@@ -419,11 +425,33 @@ const jsonField = <O extends FieldSource> (args: JsonOptions<O>): FieldDecorator
   })
 }
 
+/**
+ * @description How a `Field.Schema` field writes its JSON Schema: in place, or as definitions under its name, which a
+ * schema referring to itself requires.
+ */
+const schemaJsonOf = (name: string | undefined, json: JsonSchema): ((refs: Refs) => JsonSchema) | never => {
+  if (name !== undefined) {
+    const definitions = definitionsOf('Field.Schema', name, json)
+
+    return refs => refs.define(name, definitions)
+  }
+
+  if (refersToItself(json)) {
+    throw new TypeFailure({ message: 'Field.Schema takes a name for a schema that refers to itself' })
+  }
+
+  return () => json
+}
+
 const schemaField = <S extends StandardSchema> (args: SchemaFieldOptions<S>): FieldDecorator<StandardOutput<S>> => {
-  const { json_schema, schema } = args || {}
+  const { json_schema, name, schema } = args || {}
 
   if (!isStandard(schema)) {
     throw new TypeFailure({ message: 'Field.Schema takes a Standard Schema as schema' })
+  }
+
+  if (name !== undefined && !isDefinitionName(name)) {
+    throw new TypeFailure({ message: 'Field.Schema takes a name made of letters, digits, _, . and -' })
   }
 
   const json: JsonSchema = json_schema === undefined ? standardJsonOf(schema) : { ...json_schema }
@@ -431,7 +459,7 @@ const schemaField = <S extends StandardSchema> (args: SchemaFieldOptions<S>): Fi
   delete json.$schema
 
   return fieldDecorator('Field.Schema', {
-    json: () => json,
+    json: schemaJsonOf(name, json),
     options: args,
     validate: (value, path) => checkStandard(schema, value, path),
   })

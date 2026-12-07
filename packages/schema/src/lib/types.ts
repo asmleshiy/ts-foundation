@@ -362,6 +362,15 @@ export type SchemaFieldOptions<S extends StandardSchema, This = unknown> = Combi
      */
     json_schema?: object
 
+    /**
+     * @description Documents the field's JSON Schema as a definition under this name, made of letters, digits, `_`,
+     * `.` and `-`: under `$defs` in `Schema.json`, under `components.schemas` in `Schema.openapi`, the field referring
+     * to it by `$ref`; `Schema.describe` writes it in place. Its references to its own root become references to the
+     * definition, and each of its `$defs` a definition of its own, `<name>.<key>`. Required for a schema that refers to
+     * itself (a `$ref` starting with `#`); without it the schema is written in the field's place.
+     */
+    name?: string
+
     /** @description A schema of any Standard Schema library (zod, valibot, arktype). */
     schema: S
   }
