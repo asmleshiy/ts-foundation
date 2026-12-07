@@ -8,6 +8,9 @@ TypeScript foundation library. Each feature is a subpath export and is also re-e
 | `@ts-foundation/core/utils`      | Runtime helpers                                                | ready  |
 | `@ts-foundation/core/exceptions` | Typed issues and failures with stable codes                    | ready  |
 | `@ts-foundation/core/operators`  | Value guards, error conversion, results and HTTP error mapping | ready  |
+| `@ts-foundation/core/decorators` | Method and function decorators, scopes and shared mode         | ready  |
+| `@ts-foundation/core/stores`     | Store interfaces and memory stores                             | ready  |
+| `@ts-foundation/core/lifecycle`  | Setup, scopes and shutdown                                     | ready  |
 
 ```sh
 pnpm add @ts-foundation/core
@@ -597,3 +600,251 @@ class Users {
 
 }
 ```
+
+## Decorators
+
+Cross-cutting behaviour of a method, such as caching, one run at a time, retries, rate and concurrency limits,
+batching, timeouts, error handling and tracing, goes on its declaration instead of being written in every method.
+
+```ts
+import { Method } from '@ts-foundation/core/decorators'
+
+class Client {
+
+  @Method.Retry({ count: 3 })
+  @Method.Timeout({ timeout_ms: 2_000 })
+  async fetch (id: string): Promise<Data> { … }
+
+  @Method.Instance()
+  connection (): Connection { … }
+
+}
+```
+
+- Every decorator works with standard decorators and with `experimentalDecorators`. A sync method under an async-only
+  decorator fails to compile.
+- Stacked decorators apply top down: the upper one wraps the ones below.
+- The wrapper keeps the method's name, so stacks and logs show `fetch`.
+- State lives in the decorator, never on the instance: per instance for `Single`, `Instance`, `HashTable`, `Once`,
+  `Bulk`, `Interval`, `Cron` and `BroadcastListener` (per class for a static method); per decorated method for
+  `Throttle`, `Concurrency` and `Timeout`.
+- Misuse found at runtime, such as invalid args or a `by` value that is not a string, throws `TypeFailure`.
+
+### Method decorators
+
+| Decorator                        | Methods    | What it does                                                        |
+|----------------------------------|------------|---------------------------------------------------------------------|
+| `Args({ of })`                   | any        | validates or maps the arguments; issues in one `ValidationFailure`  |
+| `Broadcast({ channel })`         | async      | publishes the result on a channel of the bus store                  |
+| `BroadcastListener({ channel })` | any        | calls the method with each message of `channel`                     |
+| `Bulk()`                         | async      | batches the entries of every call; one call per batch               |
+| `Concurrency({ limit })`         | async      | at most `limit` calls at once; the others wait, first in first out  |
+| `Cron({ at })`                   | `(signal)` | runs the method at the times of a cron expression                   |
+| `Delay()`                        | async      | waits a fixed or random time before each call                       |
+| `Filter({ if })`                 | async      | runs the method only when `if` is `true`, else resolves `undefined` |
+| `HashTable()`                    | any        | caches results by the arguments, compared by value                  |
+| `Instance()`                     | any        | caches the first result, later arguments ignored                    |
+| `Interval({ every_ms })`         | `(signal)` | runs the method every `every_ms` after the previous run settles     |
+| `Once()`                         | any        | runs the method until a call succeeds; later calls do nothing       |
+| `Retry()`                        | async      | calls again after a failure; a cancel is never retried              |
+| `Return({ of })`                 | any        | validates or maps the result; issues in one `RuntimeFailure`        |
+| `Single()`                       | async      | one run at a time; a call made meanwhile resolves `undefined`       |
+| `Throttle()`                     | async      | at most `limit` starts per `per_ms` window; the others wait         |
+| `Timeout({ timeout_ms })`        | async      | rejects with `OperationTimedOutIssue` and aborts its signal         |
+| `Trace()`                        | any        | runs each call in a span of the scope's telemetry hook              |
+| `TryCatch()`                     | any        | turns an error into an issue, reports it once, resolves the call    |
+
+The table shows the required options; every option is documented on its args type, such as `RetryArgs`.
+
+`Method.forget({ shared, id? })` drops a shared cached result of `Instance` or `HashTable` before its `ttl_ms`;
+`Method.forget({ name, id? })` clears the local caches declared with that `name`, in every process sharing a bus
+store.
+
+### Functions and classes
+
+`Fn` holds the same decorators as function wrappers: `Fn.Retry({ count: 3 })(fn)` returns a function of `fn`'s type
+and name. `Fn.compose(a, b, fn)` applies a stack of wrappers in one call, the first outermost.
+
+```ts
+import { Fn } from '@ts-foundation/core/decorators'
+
+export const fetchUser = Fn.compose(
+  Fn.Retry({ count: 3 }),
+  Fn.Timeout({ timeout_ms: 2_000 }),
+  async (id: string): Promise<User> => { … },
+)
+```
+
+| Class decorator              | What it does                                                                      |
+|------------------------------|-----------------------------------------------------------------------------------|
+| `Class.StaticInterface<T>()` | checks at compile time that the class's static side implements `T`                |
+| `Class.Active()`             | legacy decorators: starts each instance's `Interval`, `Cron`, `BroadcastListener` |
+
+`Broadcast.channel<T>(name)` makes a typed channel for `Method.Broadcast` and `Method.BroadcastListener`; services
+sharing a channel use the same name.
+
+### Groups (`by`)
+
+`by` puts a call in a group of its own: a queue, a window, a lock or a cache entry per value. For `Throttle`,
+`Concurrency`, `Single` and `HashTable` it takes the method's arguments, `(...params) => string`; for `Bulk` one
+entry. A group leaves memory once idle.
+
+### Shared mode
+
+`shared: '<key>'` moves a decorator's state to the store of its kind set on its scope, so every process using the
+key sees it. Only async methods can use it.
+
+| Decorator                        | Store        | Held there                      |
+|----------------------------------|--------------|---------------------------------|
+| `Instance`, `HashTable`          | `CacheStore` | results, for `ttl_ms`           |
+| `Single`, `Interval`, `Cron`     | `LockStore`  | a lease, renewed while running  |
+| `Throttle`                       | `RateStore`  | the window of starts            |
+| `Bulk`                           | `QueueStore` | the entries, claimed while sent |
+| `Broadcast`, `BroadcastListener` | `BusStore`   | the messages (always shared)    |
+
+A failing store rejects the call with `StoreFailure`, its error as `cause`, except the cache, where it counts as a miss
+or a skipped write; a missing store rejects with `TypeFailure`.
+
+### Cancellation
+
+An `AbortSignal` among a call's arguments, bare or as `{ signal }`, cancels it: an aborted call rejects with
+`OperationCanceledIssue` instead of waiting in a `Throttle` or `Concurrency` queue, a `Delay`, a `Retry` backoff or a
+shared run, and a signal aborted before the call rejects without running the method. `Timeout` passes down a signal
+that also aborts at its deadline.
+
+### Calls one at a time
+
+`Method.Concurrency({ limit: 1 })` on a method that takes a function gives one queue, first in first out, to every
+caller that goes through it. Each call waits for the one before it to settle.
+
+```ts
+import { Method } from '@ts-foundation/core/decorators'
+
+class Billing {
+
+  async charge (args: ChargeArgs): Promise<Receipt> {
+    return this.serial(() => this.gateway.charge(args))
+  }
+
+  async refund (args: RefundArgs): Promise<Receipt> {
+    return this.serial(() => this.gateway.refund(args))
+  }
+
+  @Method.Concurrency({ limit: 1 })
+  private async serial<T> (fn: () => Promise<T>): Promise<T> {
+    return fn()
+  }
+
+}
+```
+
+With `by`, there is one queue per value: calls for one user run one at a time, while different users run in parallel.
+
+```ts
+@Method.Concurrency({
+  by: (key: string) => key,
+  limit: 1,
+})
+private async serial<T> (key: string, fn: () => Promise<T>): Promise<T> {
+  return fn()
+}
+
+// await this.serial(args.user_id, () => this.gateway.charge(args))
+```
+
+Classes that share the queue inject one class holding it. Without a class, `Fn.Concurrency` gives a function with its
+own queue, of the same generic type:
+
+```ts
+import { Fn } from '@ts-foundation/core/decorators'
+
+export const serial = Fn.Concurrency({ limit: 1 })(
+  async <T>(fn: () => Promise<T>): Promise<T> => fn(),
+)
+```
+
+- `timeout_ms` caps the wait; a call not started in time throws `OperationThrottledIssue`, at once with `0`.
+- A call still waiting stops with `OperationCanceledIssue` when its signal aborts or `TsFoundation.dispose()` runs.
+- A function run by `serial` that calls `serial` again waits behind itself; set `timeout_ms` where that can happen.
+- The order holds in one process. Across processes, `Method.Single({ shared, by })` runs one call at a time per key
+  and skips the calls made meanwhile, with no queue.
+
+## Stores
+
+What the decorators' shared mode needs from an external store, as small async interfaces, with an in-memory
+implementation of each. Redis adapters are in [`@ts-foundation/redis`](../redis).
+
+```ts
+import { TsFoundation } from '@ts-foundation/core/lifecycle'
+import { MemoryCacheStore, MemoryLockStore } from '@ts-foundation/core/stores'
+
+TsFoundation.setStore({
+  cache: new MemoryCacheStore(),
+  lock: new MemoryLockStore(),
+})
+```
+
+| Interface    | Methods                          | Memory store       |
+|--------------|----------------------------------|--------------------|
+| `CacheStore` | `get`, `set`, `delete`           | `MemoryCacheStore` |
+| `LockStore`  | `acquire`, `extend`, `release`   | `MemoryLockStore`  |
+| `RateStore`  | `take`                           | `MemoryRateStore`  |
+| `QueueStore` | `push`, `claim`, `extend`, `ack` | `MemoryQueueStore` |
+| `BusStore`   | `publish`, `subscribe`           | `MemoryBusStore`   |
+
+- Every method takes one args object of its own named type, such as `CacheSetArgs` or `LockAcquireArgs`.
+- A key is `{ name, id? }`: `name` is the decorator's `shared` key, `id` the entry or the `by` group. The adapter
+  builds the physical key from it.
+- Values cross the interfaces as strings: core encodes them as JSON, so a cached object is a copy, a `Date` comes
+  back as a string, and a value JSON cannot encode is not stored.
+- The application owns the store connections: `TsFoundation.dispose` does not close them.
+- The memory stores keep state in one process; they suit tests and a single-process application.
+
+## Lifecycle
+
+`TsFoundation` configures the library and settles what it holds in memory. Its settings belong to a scope: the
+global scope, used by every decorator that names none, or one from `TsFoundation.newScope`.
+
+| Member                              | What it does                                                               |
+|-------------------------------------|----------------------------------------------------------------------------|
+| `setLogger({ logger })`             | the logger, the console until set; `null` reports nothing                  |
+| `setStore({ cache, lock, … })`      | the stores it names; `undefined` removes one, the others are kept          |
+| `setTelemetry({ telemetry })`       | the telemetry hook, such as `otelTelemetry()`                              |
+| `setTransformers({ transformers })` | the transformers `TryCatch` tries on a foreign error                       |
+| `setCacheSweep({ every_ms })`       | how often local caches drop expired results, 60 s until set                |
+| `reset()`                           | removes all of the above from the global scope                             |
+| `newScope({ name })`                | a new scope, configured with the same methods                              |
+| `scopes(list)`                      | one logger, hook or transformers for the global scope and each listed one  |
+| `dispose(target?)`                  | settles the state in memory: all, or a scope's, an instance's, a wrapper's |
+
+A scope has the same `setLogger`, `setStore`, `setTelemetry`, `setTransformers`, `setCacheSweep` and `reset`, each
+returning the scope. A scope without a logger, or without a store of a kind, uses the global scope's. Every decorator
+takes `scope`; `scope.Method` and `scope.Fn` hold the decorators with the scope passed to each.
+
+```ts
+import { TsFoundation } from '@ts-foundation/core/lifecycle'
+
+export const billing = TsFoundation
+  .newScope({ name: 'billing' })
+  .setLogger({ logger: billingLogger })
+
+class Invoices {
+
+  @billing.Method.Retry({ count: 3 })
+  async send (id: string): Promise<void> { … }
+
+}
+```
+
+`dispose` sends buffered `Bulk` batches, cancels the calls queued in `Throttle` and `Concurrency` with
+`OperationCanceledIssue` while running calls finish, stops `Interval` and `Cron`, and unsubscribes `BroadcastListener`.
+Call it from the shutdown hook:
+
+```ts
+process.once('SIGTERM', async () => {
+  await TsFoundation.dispose()
+  process.exit(0)
+})
+```
+
+A crash or `SIGKILL` still loses in-memory state; entries that must survive it need a shared `Bulk`.

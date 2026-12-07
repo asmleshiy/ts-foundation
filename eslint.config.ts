@@ -38,7 +38,7 @@ const config: Linter.Config[] = defineConfig(
       '**/node_modules/',
       '**/dist/',
       '**/coverage/',
-      '.tmp/',
+      '**/.tmp/',
       'gitignore/*',
       '**/.gitignore/*',
     ],

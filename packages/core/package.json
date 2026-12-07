@@ -71,6 +71,36 @@
         "default": "./dist/operators/index.cjs"
       }
     },
+    "./decorators": {
+      "import": {
+        "types": "./dist/decorators/index.d.ts",
+        "default": "./dist/decorators/index.js"
+      },
+      "require": {
+        "types": "./dist/decorators/index.d.cts",
+        "default": "./dist/decorators/index.cjs"
+      }
+    },
+    "./stores": {
+      "import": {
+        "types": "./dist/stores/index.d.ts",
+        "default": "./dist/stores/index.js"
+      },
+      "require": {
+        "types": "./dist/stores/index.d.cts",
+        "default": "./dist/stores/index.cjs"
+      }
+    },
+    "./lifecycle": {
+      "import": {
+        "types": "./dist/lifecycle/index.d.ts",
+        "default": "./dist/lifecycle/index.js"
+      },
+      "require": {
+        "types": "./dist/lifecycle/index.d.cts",
+        "default": "./dist/lifecycle/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.cjs",
@@ -89,6 +119,15 @@
       ],
       "operators": [
         "./dist/operators/index.d.cts"
+      ],
+      "decorators": [
+        "./dist/decorators/index.d.cts"
+      ],
+      "stores": [
+        "./dist/stores/index.d.cts"
+      ],
+      "lifecycle": [
+        "./dist/lifecycle/index.d.cts"
       ]
     }
   },
