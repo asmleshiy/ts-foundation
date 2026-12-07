@@ -1,6 +1,6 @@
 {
   "name": "@ts-foundation/schema",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Class fields that validate, convert and document themselves, for @ts-foundation/core",
   "license": "MIT",
   "author": "asmleshiy",

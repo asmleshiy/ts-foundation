@@ -1,6 +1,6 @@
 {
   "name": "@ts-foundation/config",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Typed configuration from the environment on @ts-foundation/schema classes: checked at once, listed for docs",
   "license": "MIT",
   "author": "asmleshiy",
