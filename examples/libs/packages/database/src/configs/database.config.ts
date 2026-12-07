@@ -13,7 +13,10 @@ class DatabaseJsonConfig implements DatabaseConfig {
   })
   pool_max?: number
 
-  @Field.Url({ description: 'The PostgreSQL server and the app\'s database' })
+  @Field.Url({
+    description: 'The PostgreSQL server and the app\'s database',
+    protocols: ['postgres:', 'postgresql:'],
+  })
   url: string
 
 }

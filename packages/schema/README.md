@@ -2,10 +2,11 @@
 
 Class fields that validate, convert and document themselves. One `Field.*` decorator per field declares its type,
 its constraints and its docs; `Schema.parse` turns any input into a validated instance, `Schema.encode` turns it back
-into plain JSON, and `Schema.json` / `Schema.openapi` describe it. Built on zod 4.
+into plain JSON, and `Schema.json` / `Schema.openapi` describe it. It checks its fields itself, with no validation
+library to install; a schema of any Standard Schema library (zod, ArkType, Valibot) plugs into a field.
 
 ```sh
-pnpm add @ts-foundation/schema @ts-foundation/core zod
+pnpm add @ts-foundation/schema @ts-foundation/core
 ```
 
 ```ts
@@ -48,7 +49,7 @@ has none.
 | `String`  | `string`                      | `case`, `max`, `min`, `pattern`, `trim`                     |
 | `Email`   | `string`, an email            | as `String`                                                 |
 | `Uuid`    | `string`, a UUID              | as `String`                                                 |
-| `Url`     | `string`, a URL               | as `String`                                                 |
+| `Url`     | `string`, a URL               | as `String`, plus `protocols`                               |
 | `Int`     | `number`, an integer          | `max`, `min`, `multiple_of`                                 |
 | `Float`   | `number`                      | as `Int`, plus `round` (decimal places)                     |
 | `Boolean` | `boolean`                     |                                                             |
@@ -64,6 +65,14 @@ has none.
 `Array`, `Record` and `Json` take a field or a class as `of`, so they compose:
 `Field.Json({ of: Field.Record({ of: Price }) })`. `Schema` takes a schema of any Standard Schema library (zod,
 valibot, arktype); one that validates asynchronously throws `TypeFailure`.
+
+- `Email` takes dotted local parts of letters, digits and `_ ' + -`, and a domain ending in a top-level domain of two
+  letters or more: no quoted names, IP literals or non-ASCII letters.
+- `Uuid` takes versions 1 to 8 with the RFC 9562 variant, and the nil and max UUIDs, in any letter case.
+- `Url` takes what `URL.canParse` reads, trimmed, with a protocol in `protocols`, `['http:', 'https:']` unless given:
+  `javascript:` and `data:` URLs are refused unless listed.
+- `pattern` takes no `i`, `m` or `s` flag, which JSON Schema cannot write; such a pattern throws `TypeFailure`, so the
+  docs never state another rule than the check.
 
 A class's fields are its parents' followed by its own. A subclass declaring a parent's field again replaces it in
 place (`declare` under legacy decorators; `Schema.Omit` under standard ones). Two `Field.*` decorators on one field
@@ -234,6 +243,30 @@ Fields are listed by input key with their constraints, `description`, `example`,
 documented with `json_schema`, or what its library gives as Standard JSON Schema. A class's name keeps letters,
 digits, `_`, `.` and `-`; a class without a name, or two classes of one name, throw `TypeFailure`.
 `@ts-foundation/openapi` builds a whole document from these.
+
+The docs state what the checks accept: `Email` and `Uuid` add their patterns beside `format: email` and `format: uuid`,
+`Url` a pattern of its protocols beside `format: uri`. zod and ArkType give a `Schema` field's JSON Schema themselves;
+for a library that gives none, such as Valibot, `json_schema` documents it:
+
+```ts
+import { toJsonSchema } from '@valibot/to-json-schema'
+import * as v from 'valibot'
+
+const Address = v.object({
+  city: v.string(),
+  zip: v.pipe(v.string(), v.length(5)),
+})
+
+class Order {
+
+  @Field.Schema({
+    json_schema: toJsonSchema(Address),
+    schema: Address,
+  })
+  address: v.InferOutput<typeof Address>
+
+}
+```
 
 ## Standard Schema and serializers
 

@@ -13,7 +13,10 @@ class RedisJsonConfig implements RedisConfig {
   })
   prefix?: string
 
-  @Field.Url({ description: 'The Redis server' })
+  @Field.Url({
+    description: 'The Redis server',
+    protocols: ['redis:', 'rediss:'],
+  })
   url: string
 
 }

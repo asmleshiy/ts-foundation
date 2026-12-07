@@ -1,5 +1,4 @@
 import { TypeFailure } from '@ts-foundation/core/exceptions'
-import { z } from 'zod'
 
 import {
   checkClass,
@@ -9,6 +8,21 @@ import {
   specOf,
   standardJsonOf,
 } from './check'
+import {
+  checkBoolean,
+  checkDate,
+  checkFormat,
+  checkNumber,
+  checkPattern,
+  checkString,
+  EMAIL,
+  emailOf,
+  protocolsOf,
+  protocolsPattern,
+  urlOf,
+  UUID,
+  uuidOf,
+} from './checks'
 import { fieldDecorator } from './registry'
 import {
   Checked,
@@ -21,7 +35,6 @@ import {
   kindOf,
   pathOf,
   put,
-  zodChecked,
 } from './spec'
 import {
   ArrayOptions,
@@ -44,6 +57,7 @@ import {
   StandardOutput,
   StandardSchema,
   StringOptions,
+  UrlOptions,
 } from './types'
 
 /**
@@ -67,7 +81,7 @@ type FieldFactories = {
     args: SchemaFieldOptions<S, This>,
   ) => FieldDecorator<StandardOutput<S>, This>
   String: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
-  Url: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
+  Url: <This = unknown> (args?: UrlOptions<This>) => FieldDecorator<string, This>
   Uuid: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
 }
 
@@ -106,29 +120,6 @@ const toDate = (text: string): unknown => {
   return new Date(`${ day }T${ time }${ zone ?? 'Z' }`)
 }
 
-const stringSchema = ({ case: letters, max, min, pattern, trim }: StringOptions): z.ZodString => {
-  let schema = z.string()
-
-  if (trim) schema = schema.trim()
-  if (letters === 'lower') schema = schema.toLowerCase()
-  if (letters === 'upper') schema = schema.toUpperCase()
-  if (min !== undefined) schema = schema.min(min)
-  if (max !== undefined) schema = schema.max(max)
-  if (pattern !== undefined) schema = schema.regex(pattern)
-
-  return schema
-}
-
-const numberSchema = (base: z.ZodNumber, { max, min, multiple_of }: NumberOptions): z.ZodNumber => {
-  let schema = base
-
-  if (min !== undefined) schema = schema.min(min)
-  if (max !== undefined) schema = schema.max(max)
-  if (multiple_of !== undefined) schema = schema.multipleOf(multiple_of)
-
-  return schema
-}
-
 /**
  * @description `schema` without the keys it leaves undefined.
  */
@@ -136,11 +127,16 @@ const defined = (schema: JsonSchema): JsonSchema => Object.fromEntries(Object
   .entries(schema)
   .filter(([, value]) => value !== undefined))
 
-const stringJson = ({ max, min, pattern }: StringOptions, format?: string): JsonSchema => defined({
+/**
+ * @description A string field's JSON Schema; `rule`, a pattern of the field's own (an email, a URL's protocols), goes
+ * into `allOf` when the options give a `pattern` too, JSON Schema holding one `pattern` per schema.
+ */
+const stringJson = ({ max, min, pattern }: StringOptions, format?: string, rule?: string): JsonSchema => defined({
+  allOf: rule !== undefined && pattern !== undefined ? [{ pattern: rule }] : undefined,
   format,
   maxLength: max,
   minLength: min,
-  pattern: pattern?.source,
+  pattern: pattern?.source ?? rule,
   type: 'string',
 })
 
@@ -151,40 +147,65 @@ const numberJson = (type: string, { max, min, multiple_of }: NumberOptions): Jso
   type,
 })
 
-type ZodField = {
-  coerce?: (text: string) => unknown
-  decorator: string
-  json: JsonSchema
-  options: FieldOptions<any>
-  schema: z.ZodType
+const stringField = (args?: StringOptions): FieldDecorator<string> => {
+  const options = args || {}
+
+  checkPattern('Field.String', options.pattern)
+
+  return fieldDecorator('Field.String', {
+    json: () => stringJson(options),
+    options,
+    validate: (value, path) => checkString(options, value, path),
+  })
 }
 
-const zodField = <T> ({ coerce, decorator, json, options, schema }: ZodField): FieldDecorator<T> =>
-  fieldDecorator(decorator, {
-    ...coerce ? { coerce } : {},
+const emailField = (args?: StringOptions): FieldDecorator<string> => {
+  const options = args || {}
+
+  checkPattern('Field.Email', options.pattern)
+
+  return fieldDecorator('Field.Email', {
+    json: () => stringJson(options, 'email', EMAIL.source),
+    options,
+    validate: (value, path) => checkFormat(options, emailOf, 'Invalid email address', value, path),
+  })
+}
+
+const urlField = (args?: UrlOptions): FieldDecorator<string> => {
+  const options = args || {}
+  const protocols = protocolsOf(options.protocols)
+  const json = stringJson(options, 'uri', protocolsPattern(protocols))
+
+  checkPattern('Field.Url', options.pattern)
+
+  return fieldDecorator('Field.Url', {
     json: () => json,
     options,
-    validate: (value, path) => zodChecked(schema, value, path),
+    validate: (value, path) => checkFormat(options, urlOf(protocols), 'Invalid URL', value, path),
   })
+}
 
-const formatField = (decorator: string, format: z.ZodType<string, string>, name: string) => (args?: StringOptions): FieldDecorator<string> =>
-  zodField({
-    decorator,
-    json: stringJson(args || {}, name),
-    options: args || {},
-    schema: stringSchema(args || {}).pipe(format),
+const uuidField = (args?: StringOptions): FieldDecorator<string> => {
+  const options = args || {}
+
+  checkPattern('Field.Uuid', options.pattern)
+
+  return fieldDecorator('Field.Uuid', {
+    json: () => stringJson(options, 'uuid', UUID.source),
+    options,
+    validate: (value, path) => checkFormat(options, uuidOf, 'Invalid UUID', value, path),
   })
+}
 
 const floatField = (args?: FloatOptions): FieldDecorator<number> => {
   const { round } = args || {}
-  const schema = numberSchema(z.number(), args || {})
 
   return fieldDecorator('Field.Float', {
     coerce: toNumber,
     json: () => numberJson('number', args || {}),
     options: args || {},
     validate: (value, path): Checked => {
-      const checked = zodChecked(schema, value, path)
+      const checked = checkNumber(args || {}, value, path)
 
       if ('issues' in checked || round === undefined) return checked
 
@@ -194,13 +215,6 @@ const floatField = (args?: FloatOptions): FieldDecorator<number> => {
 }
 
 const dateField = (args?: DateOptions): FieldDecorator<Date> => {
-  const { max, min } = args || {}
-
-  let schema = z.date()
-
-  if (min !== undefined) schema = schema.min(min)
-  if (max !== undefined) schema = schema.max(max)
-
   return fieldDecorator('Field.Date', {
     coerce: toDate,
     encode: value => value instanceof Date ? value.toISOString() : value,
@@ -209,7 +223,7 @@ const dateField = (args?: DateOptions): FieldDecorator<Date> => {
       type: 'string',
     }),
     options: args || {},
-    validate: (value, path) => zodChecked(schema, typeof value === 'number' ? new Date(value) : value, path),
+    validate: (value, path) => checkDate(args || {}, typeof value === 'number' ? new Date(value) : value, path),
   })
 }
 
@@ -458,34 +472,30 @@ export const Field: Readonly<FieldFactories> = Object.freeze({
     validate: value => ({ value }),
   }),
   Array: arrayField,
-  Boolean: (args?: FieldOptions<boolean>): FieldDecorator<boolean> => zodField({
+  Boolean: (args?: FieldOptions<boolean>): FieldDecorator<boolean> => fieldDecorator('Field.Boolean', {
     coerce: toBoolean,
-    decorator: 'Field.Boolean',
-    json: { type: 'boolean' },
+    json: () => ({ type: 'boolean' }),
     options: args || {},
-    schema: z.boolean(),
+    validate: checkBoolean,
   }),
   Date: dateField,
-  Email: formatField('Field.Email', z.email(), 'email'),
+  Email: emailField,
   Enum: enumField,
   Float: floatField,
-  Int: (args?: NumberOptions): FieldDecorator<number> => zodField({
+  Int: (args?: NumberOptions): FieldDecorator<number> => fieldDecorator('Field.Int', {
     coerce: toNumber,
-    decorator: 'Field.Int',
-    json: numberJson('integer', args || {}),
+    json: () => numberJson('integer', args || {}),
     options: args || {},
-    schema: numberSchema(z.int(), args || {}),
+    validate: (value, path) => checkNumber({
+      ...args,
+      int: true,
+    }, value, path),
   }),
   Json: jsonField,
   Object: objectField,
   Record: recordField,
   Schema: schemaField,
-  String: (args?: StringOptions): FieldDecorator<string> => zodField({
-    decorator: 'Field.String',
-    json: stringJson(args || {}),
-    options: args || {},
-    schema: stringSchema(args || {}),
-  }),
-  Url: formatField('Field.Url', z.url(), 'uri'),
-  Uuid: formatField('Field.Uuid', z.uuid(), 'uuid'),
+  String: stringField,
+  Url: urlField,
+  Uuid: uuidField,
 })

@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 import {
   FieldOptions,
   JsonSchema,
@@ -109,40 +107,6 @@ export const issue = (code: string, message: string, path: string): Checked => (
 const valueOf = <T> (option: T | (() => T)): T => typeof option === 'function' ? (option as () => T)() : option
 
 const thrownMessage = (caught: unknown): string => caught instanceof Error ? caught.message : String(caught)
-
-/**
- * @description What zod builds for a failing value in place of its own error, which captures a stack trace: the
- * issues alone, all that `zodChecked` reads.
- */
-class ZodIssues implements z.core.$ZodError {
-
-  declare _zod: z.core.$ZodError['_zod']
-  declare message: string
-  declare name: string
-  declare type: unknown
-
-  constructor (public issues: z.core.$ZodIssue[]) {}
-
-}
-
-const safeParse = z.core._safeParse(ZodIssues)
-
-/**
- * @description The issues zod found in a value, under `path`.
- */
-export const zodChecked = (schema: z.ZodType, value: unknown, path: string): Checked => {
-  const result = safeParse(schema, value)
-
-  if (result.success) return { value: result.data }
-
-  return {
-    issues: result.error.issues.map(({ code, message }) => ({
-      code,
-      message,
-      path,
-    })),
-  }
-}
 
 const checkValue = (spec: Spec, given: unknown, path: string, context: Context): Checked => {
   const { after, before, check, coerce = true, nullable } = spec.options

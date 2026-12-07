@@ -2,6 +2,7 @@ import { TypeFailure, ValidationFailure } from '@ts-foundation/core/exceptions'
 import { describe, expect, it } from 'vitest'
 
 import { Field, Schema } from '..'
+import { UUID } from '../lib/checks'
 
 class Address {
 
@@ -56,6 +57,7 @@ describe('Schema.describe', () => {
     expect(Schema.describe({ of: User }).map(({ json }) => json)).toStrictEqual([
       {
         format: 'uuid',
+        pattern: UUID.source,
         type: 'string',
       },
       { type: 'string' },

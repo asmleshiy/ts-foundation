@@ -151,11 +151,27 @@ export type StringOptions<This = unknown> = Combine<
     /** @description The shortest length allowed. */
     min?: number
 
-    /** @description A pattern the value must match. */
+    /**
+     * @description A pattern the value must match, without the flags `i`, `m` or `s`, which JSON Schema cannot
+     * write: such a pattern throws `TypeFailure`.
+     */
     pattern?: RegExp
 
     /** @description Removes whitespace at both ends before the other checks. */
     trim?: boolean
+  }
+>
+
+export type UrlOptions<This = unknown> = Combine<
+  & StringOptions<This>
+  & {
+
+    /**
+     * @description The protocols a URL may have, each written as `scheme:`; any other throws `TypeFailure`.
+     *
+     * @default ['http:', 'https:']
+     */
+    protocols?: readonly string[]
   }
 >
 

@@ -9,6 +9,7 @@ import {
   Schema,
   StandardSchema,
 } from '..'
+import { EMAIL, UUID } from '../lib/checks'
 
 enum Role {
   Admin = 'admin',
@@ -71,14 +72,28 @@ describe('Schema.json', () => {
         }],
         ['Email', Field.Email(), {
           format: 'email',
+          pattern: EMAIL.source,
+          type: 'string',
+        }],
+        ['Email with a pattern of its own', Field.Email({ pattern: /^a/ }), {
+          allOf: [{ pattern: EMAIL.source }],
+          format: 'email',
+          pattern: '^a',
           type: 'string',
         }],
         ['Uuid', Field.Uuid(), {
           format: 'uuid',
+          pattern: UUID.source,
           type: 'string',
         }],
         ['Url', Field.Url(), {
           format: 'uri',
+          pattern: '^(?:[Hh][Tt][Tt][Pp]|[Hh][Tt][Tt][Pp][Ss]):',
+          type: 'string',
+        }],
+        ['Url with protocols', Field.Url({ protocols: ['mailto:', 'svn+ssh:'] }), {
+          format: 'uri',
+          pattern: '^(?:[Mm][Aa][Ii][Ll][Tt][Oo]|[Ss][Vv][Nn]\\+[Ss][Ss][Hh]):',
           type: 'string',
         }],
         ['Int', Field.Int({
