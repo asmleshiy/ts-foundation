@@ -1,0 +1,66 @@
+{
+  "name": "@ts-foundation/otel",
+  "version": "0.0.0",
+  "description": "OpenTelemetry telemetry hook for the @ts-foundation/core decorators: spans, span events and metrics",
+  "license": "MIT",
+  "author": "asmleshiy",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asmleshiy/ts-foundation.git",
+    "directory": "packages/otel"
+  },
+  "homepage": "https://github.com/asmleshiy/ts-foundation/tree/master/packages/otel#readme",
+  "bugs": "https://github.com/asmleshiy/ts-foundation/issues",
+  "keywords": [
+    "typescript",
+    "opentelemetry",
+    "otel",
+    "tracing",
+    "metrics",
+    "decorators"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "files": [
+    "dashboards",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.9.0",
+    "@ts-foundation/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/context-async-hooks": "3.1.1",
+    "@opentelemetry/core": "3.1.1",
+    "@opentelemetry/sdk-metrics": "3.1.1",
+    "@opentelemetry/sdk-trace": "3.1.1",
+    "@ts-foundation/core": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

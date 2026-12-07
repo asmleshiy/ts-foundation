@@ -1,0 +1,528 @@
+{
+  "uid": "ts-foundation-broadcast",
+  "title": "ts-foundation / Broadcast",
+  "description": "Messages Broadcast published and BroadcastListener received and settled on, per channel.",
+  "tags": [
+    "ts-foundation"
+  ],
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "ts-foundation",
+      "tags": [
+        "ts-foundation"
+      ],
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": {},
+        "refresh": 1
+      },
+      {
+        "name": "service_name",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"ts_foundation_broadcast_.+\"}, service_name)",
+          "refId": "service_name-variable"
+        },
+        "definition": "label_values({__name__=~\"ts_foundation_broadcast_.+\"}, service_name)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "scope",
+        "label": "Scope",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"ts_foundation_broadcast_.+\", service_name=~\"$service_name\"}, ts_foundation_scope)",
+          "refId": "scope-variable"
+        },
+        "definition": "label_values({__name__=~\"ts_foundation_broadcast_.+\", service_name=~\"$service_name\"}, ts_foundation_scope)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "function",
+        "label": "Function",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"ts_foundation_broadcast_.+\", service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\"}, code_function_name)",
+          "refId": "function-variable"
+        },
+        "definition": "label_values({__name__=~\"ts_foundation_broadcast_.+\", service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\"}, code_function_name)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      },
+      {
+        "name": "channel",
+        "label": "Channel",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"ts_foundation_broadcast_.+\", service_name=~\"$service_name\"}, messaging_destination_name)",
+          "refId": "channel-variable"
+        },
+        "definition": "label_values({__name__=~\"ts_foundation_broadcast_.+\", service_name=~\"$service_name\"}, messaging_destination_name)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Published",
+      "description": "Messages Broadcast published per second, by channel.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (messaging_destination_name) (rate(ts_foundation_broadcast_published_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", messaging_destination_name=~\"$channel\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{messaging_destination_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1
+    },
+    {
+      "type": "timeseries",
+      "title": "Received",
+      "description": "Messages BroadcastListener received per second, by channel.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (messaging_destination_name) (rate(ts_foundation_broadcast_received_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", messaging_destination_name=~\"$channel\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{messaging_destination_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Handled by result",
+      "description": "Messages BroadcastListener settled on per second, ok or error; nothing for a canceled one.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (messaging_destination_name, ts_foundation_broadcast_result) (rate(ts_foundation_broadcast_handled_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", messaging_destination_name=~\"$channel\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{messaging_destination_name}} {{ts_foundation_broadcast_result}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 3
+    },
+    {
+      "type": "timeseries",
+      "title": "Listener error ratio",
+      "description": "Messages settled on with an error, of all settled on, by channel.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (messaging_destination_name) (rate(ts_foundation_broadcast_handled_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", messaging_destination_name=~\"$channel\", ts_foundation_broadcast_result=\"error\"}[$__rate_interval])) / sum by (messaging_destination_name) (rate(ts_foundation_broadcast_handled_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", messaging_destination_name=~\"$channel\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{messaging_destination_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "id": 4
+    },
+    {
+      "type": "timeseries",
+      "title": "In flight",
+      "description": "Messages received and not yet settled on, per listener: a gap that grows when handlers stall. A canceled message is never counted as handled, so it stays in the gap until the process restarts.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (messaging_destination_name, code_function_name) (ts_foundation_broadcast_received_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", messaging_destination_name=~\"$channel\"}) - sum by (messaging_destination_name, code_function_name) (ts_foundation_broadcast_handled_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\", messaging_destination_name=~\"$channel\"})",
+          "refId": "A",
+          "legendFormat": "{{messaging_destination_name}} {{code_function_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
+      "title": "Fan-out",
+      "description": "Messages received over messages published, by channel, across every service and scope: how many listeners get each message.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (messaging_destination_name) (rate(ts_foundation_broadcast_received_total{messaging_destination_name=~\"$channel\"}[$__rate_interval])) / sum by (messaging_destination_name) (rate(ts_foundation_broadcast_published_total{messaging_destination_name=~\"$channel\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{messaging_destination_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 6
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "name": "@ts-foundation/redis",
+  "version": "0.0.0",
+  "description": "Redis adapters for the @ts-foundation/core stores: cache, lock, rate, queue and bus, cluster-safe",
+  "license": "MIT",
+  "author": "asmleshiy",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asmleshiy/ts-foundation.git",
+    "directory": "packages/redis"
+  },
+  "homepage": "https://github.com/asmleshiy/ts-foundation/tree/master/packages/redis#readme",
+  "bugs": "https://github.com/asmleshiy/ts-foundation/issues",
+  "keywords": [
+    "typescript",
+    "redis",
+    "ioredis",
+    "cache",
+    "lock",
+    "rate-limit",
+    "queue",
+    "message-bus"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "peerDependencies": {
+    "@ts-foundation/core": "workspace:^",
+    "ioredis": "^5.0.0 || ^6.0.0"
+  },
+  "devDependencies": {
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/stores-contract": "workspace:*",
+    "ioredis": "^6.0.0",
+    "testcontainers": "^12.2.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

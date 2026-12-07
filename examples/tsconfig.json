@@ -1,0 +1,32 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "emitDecoratorMetadata": true,
+    "isolatedDeclarations": false,
+    "paths": {
+      "@examples/project/instrumentation": ["./libs/project/src/instrumentation.ts"],
+      "@examples/*": ["./libs/*/src/index.ts"],
+      "@packages/auth/api-key": ["./libs/packages/auth/src/features/api-key/index.ts"],
+      "@packages/auth/session": ["./libs/packages/auth/src/features/session/index.ts"],
+      "@packages/*": ["./libs/packages/*/src/index.ts"],
+      "@ts-foundation/config": ["../packages/config/src/index.ts"],
+      "@ts-foundation/core": ["../packages/core/src/index.ts"],
+      "@ts-foundation/core/*": ["../packages/core/src/*/index.ts"],
+      "@ts-foundation/openapi": ["../packages/openapi/src/index.ts"],
+      "@ts-foundation/otel": ["../packages/otel/src/index.ts"],
+      "@ts-foundation/redis": ["../packages/redis/src/index.ts"],
+      "@ts-foundation/schema": ["../packages/schema/src/index.ts"],
+      "@ts-foundation/stores-contract": ["../packages/stores-contract/src/index.ts"]
+    }
+  },
+  "include": [
+    "apps/*/drizzle.config.ts",
+    "apps/*/src",
+    "apps/*/test",
+    "apps/*/tsdown.config.ts",
+    "libs/*/src",
+    "libs/packages/*/src",
+    "vitest.config.ts",
+    "vitest.global-setup.ts"
+  ]
+}

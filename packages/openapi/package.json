@@ -1,0 +1,64 @@
+{
+  "name": "@ts-foundation/openapi",
+  "version": "0.0.0",
+  "description": "OpenAPI 3.1 documents and a Scalar API reference from @ts-foundation/schema classes",
+  "license": "MIT",
+  "author": "asmleshiy",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asmleshiy/ts-foundation.git",
+    "directory": "packages/openapi"
+  },
+  "homepage": "https://github.com/asmleshiy/ts-foundation/tree/master/packages/openapi#readme",
+  "bugs": "https://github.com/asmleshiy/ts-foundation/issues",
+  "keywords": [
+    "typescript",
+    "openapi",
+    "swagger",
+    "json-schema",
+    "scalar",
+    "api-docs",
+    "documentation"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
+  "peerDependencies": {
+    "@ts-foundation/core": "workspace:^",
+    "@ts-foundation/schema": "workspace:^"
+  },
+  "devDependencies": {
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/schema": "workspace:*",
+    "arktype": "3.0.4",
+    "zod": "4.6.7"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

@@ -1,17 +1,7 @@
 {
   "name": "@ts-foundation/core",
   "version": "0.0.2",
-  "description": "",
-  "main": "dist/index.js",
-  "module": "dist/index.mjs",
-  "types": "dist/index.d.ts",
-  "files": [
-    "dist",
-    "README.md"
-  ],
-  "scripts": {
-    "build": "tsup"
-  },
+  "description": "TypeScript foundation: utility types, helpers and typed exceptions, one subpath per feature",
   "license": "MIT",
   "author": "asmleshiy",
   "repository": {
@@ -20,19 +10,141 @@
     "directory": "packages/core"
   },
   "homepage": "https://github.com/asmleshiy/ts-foundation/tree/master/packages/core#readme",
+  "bugs": "https://github.com/asmleshiy/ts-foundation/issues",
   "keywords": [
     "typescript",
-    "blueprints",
-    "backend",
-    "frontend",
-    "node",
-    "nest",
-    "react",
-    "vue",
-    "angular",
-    "types"
+    "types",
+    "utility-types",
+    "errors",
+    "exceptions"
   ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./types": {
+      "import": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/types/index.js"
+      },
+      "require": {
+        "types": "./dist/types/index.d.cts",
+        "default": "./dist/types/index.cjs"
+      }
+    },
+    "./utils": {
+      "import": {
+        "types": "./dist/utils/index.d.ts",
+        "default": "./dist/utils/index.js"
+      },
+      "require": {
+        "types": "./dist/utils/index.d.cts",
+        "default": "./dist/utils/index.cjs"
+      }
+    },
+    "./exceptions": {
+      "import": {
+        "types": "./dist/exceptions/index.d.ts",
+        "default": "./dist/exceptions/index.js"
+      },
+      "require": {
+        "types": "./dist/exceptions/index.d.cts",
+        "default": "./dist/exceptions/index.cjs"
+      }
+    },
+    "./operators": {
+      "import": {
+        "types": "./dist/operators/index.d.ts",
+        "default": "./dist/operators/index.js"
+      },
+      "require": {
+        "types": "./dist/operators/index.d.cts",
+        "default": "./dist/operators/index.cjs"
+      }
+    },
+    "./decorators": {
+      "import": {
+        "types": "./dist/decorators/index.d.ts",
+        "default": "./dist/decorators/index.js"
+      },
+      "require": {
+        "types": "./dist/decorators/index.d.cts",
+        "default": "./dist/decorators/index.cjs"
+      }
+    },
+    "./stores": {
+      "import": {
+        "types": "./dist/stores/index.d.ts",
+        "default": "./dist/stores/index.js"
+      },
+      "require": {
+        "types": "./dist/stores/index.d.cts",
+        "default": "./dist/stores/index.cjs"
+      }
+    },
+    "./lifecycle": {
+      "import": {
+        "types": "./dist/lifecycle/index.d.ts",
+        "default": "./dist/lifecycle/index.js"
+      },
+      "require": {
+        "types": "./dist/lifecycle/index.d.cts",
+        "default": "./dist/lifecycle/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "typesVersions": {
+    "*": {
+      "types": [
+        "./dist/types/index.d.cts"
+      ],
+      "utils": [
+        "./dist/utils/index.d.cts"
+      ],
+      "exceptions": [
+        "./dist/exceptions/index.d.cts"
+      ],
+      "operators": [
+        "./dist/operators/index.d.cts"
+      ],
+      "decorators": [
+        "./dist/decorators/index.d.cts"
+      ],
+      "stores": [
+        "./dist/stores/index.d.cts"
+      ],
+      "lifecycle": [
+        "./dist/lifecycle/index.d.cts"
+      ]
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown"
+  },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "provenance": true
+  },
+  "devDependencies": {
+    "arktype": "3.0.4"
   }
 }

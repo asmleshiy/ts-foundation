@@ -1,0 +1,51 @@
+{
+  "name": "@examples/project",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./instrumentation": "./src/instrumentation.ts"
+  },
+  "dependencies": {
+    "@examples/core": "workspace:*",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/otel": "^1.0.2",
+    "@nestjs/common": "^12.6.0",
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-fastify": "^12.6.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/instrumentation": "^0.302.0",
+    "@opentelemetry/instrumentation-http": "^0.302.0",
+    "@opentelemetry/instrumentation-ioredis": "^0.73.0",
+    "@opentelemetry/instrumentation-pg": "^0.78.0",
+    "@opentelemetry/instrumentation-pino": "^0.71.0",
+    "@opentelemetry/sdk-node": "^0.302.0",
+    "@packages/bootstrap": "workspace:*",
+    "@packages/conf": "workspace:*",
+    "@packages/database": "workspace:*",
+    "@packages/debug": "workspace:*",
+    "@packages/docs": "workspace:*",
+    "@packages/health": "workspace:*",
+    "@packages/redis": "workspace:*",
+    "@ts-foundation/config": "workspace:*",
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/openapi": "workspace:*",
+    "@ts-foundation/otel": "workspace:*",
+    "@ts-foundation/redis": "workspace:*",
+    "@ts-foundation/schema": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "ioredis": "^6.0.0",
+    "nest-commander": "^3.21.0",
+    "pg": "^8.23.1",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^12.6.0",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "pino": "^10.3.0",
+    "supertest": "^7.3.2"
+  }
+}

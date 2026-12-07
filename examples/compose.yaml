@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: examples
+      POSTGRES_USER: examples
+    ports:
+      - 5432:5432
+    volumes:
+      - ./compose/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+  redis:
+    image: redis:8-alpine
+    ports:
+      - 6379:6379
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.41.2
+    ports:
+      - 3030:3000
+      - 4317:4317
+      - 4318:4318
+    volumes:
+      - ../packages/otel/dashboards:/otel-lgtm/ts-foundation-dashboards:ro
+      - ./compose/grafana-dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/ts-foundation.yaml:ro
+      - ../packages/otel/dashboards/alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/ts-foundation.yaml:ro

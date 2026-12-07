@@ -1,0 +1,24 @@
+{
+  "name": "@packages/redis",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.0",
+    "@packages/bootstrap": "workspace:*",
+    "@packages/conf": "workspace:*",
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/schema": "workspace:*",
+    "ioredis": "^6.0.0"
+  },
+  "devDependencies": {
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-fastify": "^12.6.0",
+    "@nestjs/testing": "^12.6.0",
+    "@ts-foundation/redis": "workspace:*",
+    "@ts-foundation/stores-contract": "workspace:*"
+  }
+}

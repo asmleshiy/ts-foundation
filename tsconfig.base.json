@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022"],
+    "module": "preserve",
+    "moduleDetection": "force",
+    "types": ["node"],
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "strictPropertyInitialization": false,
+
+    "isolatedModules": true,
+    "isolatedDeclarations": true,
+    "declaration": true,
+    "experimentalDecorators": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+
+    "paths": {
+      "@ts-foundation/config": ["./packages/config/src/index.ts"],
+      "@ts-foundation/core": ["./packages/core/src/index.ts"],
+      "@ts-foundation/core/*": ["./packages/core/src/*/index.ts"],
+      "@ts-foundation/openapi": ["./packages/openapi/src/index.ts"],
+      "@ts-foundation/otel": ["./packages/otel/src/index.ts"],
+      "@ts-foundation/redis": ["./packages/redis/src/index.ts"],
+      "@ts-foundation/schema": ["./packages/schema/src/index.ts"],
+      "@ts-foundation/stores-contract": ["./packages/stores-contract/src/index.ts"]
+    }
+  }
+}

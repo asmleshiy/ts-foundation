@@ -1,0 +1,22 @@
+{
+  "name": "@packages/health",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.0",
+    "@packages/docs": "workspace:*",
+    "@ts-foundation/core": "workspace:*",
+    "@ts-foundation/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@nestjs/core": "^12.6.0",
+    "@nestjs/platform-fastify": "^12.6.0",
+    "@nestjs/testing": "^12.6.0",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2"
+  }
+}

@@ -1,0 +1,10 @@
+apiVersion: 1
+
+providers:
+  - name: ts-foundation
+    folder: ts-foundation
+    type: file
+    disableDeletion: true
+    options:
+      path: /otel-lgtm/ts-foundation-dashboards
+      foldersFromFilesStructure: false
