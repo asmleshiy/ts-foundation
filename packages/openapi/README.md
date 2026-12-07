@@ -1,8 +1,8 @@
 # @ts-foundation/openapi
 
-OpenAPI 3.1 documents of an HTTP API from `@ts-foundation/schema` classes, and the HTML of a Scalar API reference to
-read them. Operations are plain data, so it works with any framework: an adapter reads a framework's routes into
-operations, and the same `Field.*` classes that validate a request describe it.
+OpenAPI 3.1 documents of an HTTP API from `@ts-foundation/schema` classes or Standard Schemas, and the HTML of a
+Scalar API reference to read them. Operations are plain data, so it works with any framework: an adapter reads a
+framework's routes into operations, and the same `Field.*` classes or schemas that validate a request describe it.
 
 ```sh
 pnpm add @ts-foundation/openapi @ts-foundation/schema @ts-foundation/core zod
@@ -84,34 +84,93 @@ draft 2020-12, as `Schema.openapi` gives them; every class it names is a compone
 
 ### Operations
 
-| Field                                                          | What it is                                                        |
-|----------------------------------------------------------------|-------------------------------------------------------------------|
-| `method`                                                       | `delete`, `get`, `head`, `options`, `patch`, `post` or `put`      |
-| `path`                                                         | `/users/:id` or `/users/{id}`; `:id` is written `{id}`            |
-| `responses`                                                    | a response per status (or `default`), below                       |
-| `body`, `body_media_type`                                      | a class, a required request body; `application/json` unless given |
-| `query`, `params`, `headers`                                   | classes, one parameter per field                                  |
-| `parameters`                                                   | OpenAPI parameter objects, added after those of the classes       |
-| `summary`, `description`, `tags`, `operation_id`, `deprecated` | as in OpenAPI                                                     |
+| Field                                                          | What it is                                                         |
+|----------------------------------------------------------------|--------------------------------------------------------------------|
+| `method`                                                       | `delete`, `get`, `head`, `options`, `patch`, `post` or `put`       |
+| `path`                                                         | `/users/:id` or `/users/{id}`; `:id` is written `{id}`             |
+| `responses`                                                    | a response per status (or `default`), below                        |
+| `body`, `body_media_type`                                      | a schema, a required request body; `application/json` unless given |
+| `query`, `params`, `headers`                                   | schemas, one parameter per field or property                       |
+| `parameters`                                                   | OpenAPI parameter objects, added after those of the schemas        |
+| `summary`, `description`, `tags`, `operation_id`, `deprecated` | as in OpenAPI                                                      |
 
 Two operations of one method and path throw `TypeFailure`.
 
+### Schemas
+
+A body, a response's `of`, `query`, `params` and `headers` take a `schema` class, a Standard Schema of any library
+(zod, ArkType, Valibot), or one as `{ schema, name?, json_schema? }`:
+
+- a class is a component, referred to by `$ref`, as is a `Schema.standard({ of })` of a class;
+- a Standard Schema is documented by its library's Standard JSON Schema, a request by its input and a response by
+  its output, `$schema` left out, inline in the operation;
+- `json_schema` documents it by hand instead: for a library that gives no JSON Schema (Valibot, with `toJsonSchema` of
+  `@valibot/to-json-schema`), or a side its library cannot write (the output of a zod transform);
+- `name` puts a body's or a response's schema under the components by that name, referred to by `$ref`. Its
+  references to its own root and `$defs` are rewritten as a named `Field.Schema`'s are, so a schema that refers to
+  itself (a recursive zod schema) takes one.
+
+`TypeFailure` names the operation and the side (`the response 200 of GET /orders`) when a schema's library gives no
+JSON Schema, when it throws writing one, when a schema refers to itself without a `name`, or when `query`, `params`
+or `headers` is no object schema; the message points to `json_schema`. Two different schemas of one name, a class's
+included, throw `TypeFailure` too; one schema named in several places is written once.
+
+```ts
+const Category = z.object({
+  name: z.string(),
+  get children () {
+    return z.array(Category)
+  },
+})
+
+OpenApi.document({
+  info: {
+    title: 'Shop',
+    version: '1.0.0',
+  },
+  operations: [
+    {
+      method: 'get',
+      path: '/categories',
+      query: z.object({ page: z.coerce.number().optional() }),
+      responses: {
+        200: {
+          of: {
+            name: 'Category',
+            schema: Category,
+          },
+        },
+      },
+    },
+    {
+      body: z.object({ email: z.email() }),
+      method: 'post',
+      path: '/users',
+      responses: { 201: { of: Schema.standard({ of: User }) } },
+    },
+  ],
+})
+```
+
 ### Parameters
 
-Each field of `query`, `params` and `headers` is one parameter:
+Each field of a class given as `query`, `params` or `headers` is one parameter:
 
 - named by its input key, its alias when it has one;
 - its schema the field's JSON Schema, nested classes inlined, with its `description` and `deprecated`;
 - required unless `optional`, `default`, `fallback` or `when` says otherwise; a path parameter is always required;
 - left out when `hidden`.
 
-A `{name}` of the path that no field of `params` names is documented as a required string.
+Each property of an object schema is one parameter, with the property's JSON Schema and its `description` and
+`deprecated`, required when listed in `required`; a path parameter always.
+
+A `{name}` of the path that no field or property of `params` names is documented as a required string.
 
 ### Responses
 
 | Field         | What it is                                                                 |
 |---------------|----------------------------------------------------------------------------|
-| `of`          | a class, referred to, or `[Class]`, an array of it                         |
+| `of`          | a schema, as above, or `[schema]`, an array of it                          |
 | `schema`      | a JSON Schema, as is                                                       |
 | `media_type`  | the content's media type, `application/json` unless given                  |
 | `headers`     | the headers it carries by name, each `{ schema, description?, required? }` |

@@ -1,4 +1,8 @@
-import { JsonSchema, SchemaClass } from '@ts-foundation/schema'
+import {
+  JsonSchema,
+  SchemaClass,
+  StandardSchema,
+} from '@ts-foundation/schema'
 
 /**
  * @description An object of an OpenAPI document, keyed as the OpenAPI specification names them.
@@ -10,6 +14,42 @@ export type OpenApiObject = {
 export type OpenApiMethod = 'delete' | 'get' | 'head' | 'options' | 'patch' | 'post' | 'put'
 
 export type OpenApiStatus = number | 'default'
+
+/**
+ * @description A Standard Schema with the options of its document.
+ */
+export type OpenApiSchemaOptions = {
+
+  /**
+   * @description Documents it by hand instead of its library's Standard JSON Schema: for a library that gives none
+   * (Valibot, with `toJsonSchema` of `@valibot/to-json-schema`) or a side its library cannot write (the output of a zod
+   * transform). Copied as given, its `$schema` left out.
+   */
+  json_schema?: object
+
+  /**
+   * @description Puts its JSON Schema under `components.schemas` by this name, made of letters, digits, `_`, `.` and
+   * `-`, the operation referring to it by `$ref`; inline in the operation when left out. Its references to its own
+   * root and `$defs` are rewritten as a named `Field.Schema`'s are; required for a schema that refers to itself.
+   */
+  name?: string
+
+  /** @description A schema of any Standard Schema library (zod, ArkType, Valibot). */
+  schema: StandardSchema
+}
+
+/**
+ * @description What a body or a response's content is: a `schema` class, referred to under the components; a Standard
+ * Schema, documented by its library's JSON Schema (a request by its input, a response by its output), a
+ * `Schema.standard` of a class as that class; or a Standard Schema with its options.
+ */
+export type OpenApiSchema = SchemaClass<unknown> | StandardSchema | OpenApiSchemaOptions
+
+/**
+ * @description What parameters are read from: a `schema` class, one parameter per field; or an object schema, a
+ * Standard Schema bare or with `json_schema`, one parameter per property, required when listed in `required`.
+ */
+export type OpenApiParametersSchema = SchemaClass<unknown> | StandardSchema | Omit<OpenApiSchemaOptions, 'name'>
 
 /**
  * @description A header of a response.
@@ -43,8 +83,8 @@ export type OpenApiResponse = {
    */
   media_type?: string
 
-  /** @description The class of its content, referred to under the components; `[Class]` for an array of it. */
-  of?: SchemaClass<unknown> | readonly [SchemaClass<unknown>]
+  /** @description The schema of its content, by its output; `[schema]` for an array of it. */
+  of?: OpenApiSchema | readonly [OpenApiSchema]
 
   /** @description The JSON Schema of its content, as is; not with `of`. */
   schema?: JsonSchema
@@ -57,8 +97,8 @@ export type OpenApiResponses = Partial<Record<OpenApiStatus, OpenApiResponse>>
  */
 export type OpenApiOperation = {
 
-  /** @description The class of its request body, documented as required. */
-  body?: SchemaClass<unknown>
+  /** @description The schema of its request body, by its input, documented as required. */
+  body?: OpenApiSchema
 
   /** @description The media type of its body, `application/json` when left out. */
   body_media_type?: string
@@ -69,8 +109,8 @@ export type OpenApiOperation = {
   /** @description A longer explanation than `summary`, markdown allowed. */
   description?: string
 
-  /** @description A class of the request headers, one header parameter per field. */
-  headers?: SchemaClass<unknown>
+  /** @description The schema of the request headers, one header parameter per field or property. */
+  headers?: OpenApiParametersSchema
 
   /** @description The HTTP method. */
   method: OpenApiMethod
@@ -81,14 +121,17 @@ export type OpenApiOperation = {
   /** @description OpenAPI parameter objects added after those of the classes. */
   parameters?: readonly OpenApiObject[]
 
-  /** @description A class of the path parameters, every one required; a path name no field names is a string. */
-  params?: SchemaClass<unknown>
+  /**
+   * @description The schema of the path parameters, every one required; a path name no field or property names is a
+   * string.
+   */
+  params?: OpenApiParametersSchema
 
   /** @description The path, with `:name` or `{name}` segments. */
   path: string
 
-  /** @description A class of the query, one parameter per field, required as the field is. */
-  query?: SchemaClass<unknown>
+  /** @description The schema of the query, one parameter per field or property, required as it is. */
+  query?: OpenApiParametersSchema
 
   /** @description Its responses by status, or `default`. */
   responses: OpenApiResponses

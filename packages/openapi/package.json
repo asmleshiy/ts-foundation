@@ -54,6 +54,7 @@
   "devDependencies": {
     "@ts-foundation/core": "workspace:*",
     "@ts-foundation/schema": "workspace:*",
+    "arktype": "3.0.4",
     "zod": "4.6.7"
   },
   "publishConfig": {

@@ -17,6 +17,7 @@ import {
   Mock,
   vi,
 } from 'vitest'
+import { z } from 'zod'
 
 import { Field, Schema } from '..'
 
@@ -153,6 +154,21 @@ describe('Schema.standard', () => {
 
     })
 
+  })
+
+})
+
+describe('Schema.classOf', () => {
+
+  it('should give the class a Schema.standard was made from', () => {
+    expect(Schema.classOf({ of: Schema.standard({ of: Stop }) })).toBe(Stop)
+  })
+
+  it.each<[string, Parameters<typeof Schema.classOf>[0]['of']]>([
+    ['a field', Schema.standard({ of: Field.String() })],
+    ['another library\'s schema', z.string()],
+  ])('should give undefined for a Standard Schema of %s', (_case, of) => {
+    expect(Schema.classOf({ of })).toBeUndefined()
   })
 
 })

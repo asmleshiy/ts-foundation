@@ -445,3 +445,68 @@ describe('Field.Schema referring to itself', () => {
   })
 
 })
+
+describe('Schema.openapi with definitions', () => {
+
+  describe('when a definition is given beside the classes', () => {
+
+    it('should write it after them, its self-references and $defs rewritten, without $schema', () => {
+      // When:
+      const { schemas } = Schema.openapi({
+        definitions: {
+          Tree: {
+            $schema: 'https://json-schema.org/draft/2020-12/schema',
+            ...TREE,
+          },
+        },
+        schemas: [holderOf(Field.String())],
+      })
+
+      // Then:
+      expect(Object.keys(schemas)).toEqual(['FieldHolder', 'Tree', 'Tree.Leaf'])
+      expect(schemas.Tree).toEqual({
+        properties: {
+          leaves: {
+            items: { $ref: '#/components/schemas/Tree.Leaf' },
+            type: 'array',
+          },
+          next: { $ref: '#/components/schemas/Tree' },
+        },
+        type: 'object',
+      })
+    })
+
+  })
+
+  describe('when only definitions are given', () => {
+
+    it('should write them', () => {
+      expect(Schema.openapi({
+        definitions: { City: { type: 'string' } },
+        schemas: [],
+      })).toEqual({ schemas: { City: { type: 'string' } } })
+    })
+
+  })
+
+  describe('when a definition has an invalid name', () => {
+
+    it('should throw TypeFailure', () => {
+      expect(() => Schema.openapi({
+        definitions: { 'A city': { type: 'string' } },
+        schemas: [],
+      })).toThrow(new TypeFailure({ message: 'Schema.openapi: A city is no name of letters, digits, _, . and -' }))
+    })
+
+  })
+
+  describe('when neither classes nor definitions are given', () => {
+
+    it('should throw TypeFailure', () => {
+      expect(() => Schema.openapi({ schemas: [] }))
+        .toThrow(new TypeFailure({ message: 'Schema.openapi takes a list of classes as schemas' }))
+    })
+
+  })
+
+})

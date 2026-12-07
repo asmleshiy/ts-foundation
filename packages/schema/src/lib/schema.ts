@@ -21,7 +21,11 @@ import {
   isStandard,
   specOf,
 } from './check'
-import { mapRefs } from './definitions'
+import {
+  definitionsOf,
+  isDefinitionName,
+  mapRefs,
+} from './definitions'
 import { defineFields, fieldsOf } from './registry'
 import {
   documentElement,
@@ -260,9 +264,26 @@ export type MergeArgs<C extends readonly SchemaClass<object>[]> = {
 export type OpenApiArgs = {
 
   /**
-   * @description The classes to document.
+   * @description JSON Schemas put under the components by name, beside the classes: each one's references to its own
+   * root and `$defs` rewritten as a named `Field.Schema`'s are, its `$schema` left out.
+   */
+  definitions?: Readonly<Record<string, object>>
+
+  /**
+   * @description The classes to document; may be empty when `definitions` are given.
    */
   schemas: readonly SchemaClass<unknown>[]
+}
+
+/**
+ * @description The args of `Schema.classOf`.
+ */
+export type ClassOfArgs<T> = {
+
+  /**
+   * @description A Standard Schema, made by `Schema.standard` or by any library.
+   */
+  of: StandardSchema<T>
 }
 
 /**
@@ -293,6 +314,7 @@ export type Merged<C extends readonly SchemaClass<object>[]> = C extends readonl
 
 type SchemaApi = {
   standard: <O extends FieldSource> (args: SourceArgs<O>) => StandardSchema<FieldValue<O>>
+  classOf: <T> (args: ClassOfArgs<T>) => SchemaClass<T> | undefined
   describe: (args: ClassArgs<unknown>) => FieldInfo[]
   Aliased: <T, A extends FieldAlias> (args: AliasedArgs<T, A>) => AliasedClass<T, A>
   encode: {
@@ -502,6 +524,11 @@ const standardOf = <T> (spec: Spec): StandardSchema<T> => {
   }
 }
 
+/**
+ * @description The class each `Schema.standard` of a class was made from, for `Schema.classOf`.
+ */
+const sources = new WeakMap<object, SchemaClass<unknown>>()
+
 const sourceOf = (decorator: string, of: unknown): SchemaClass<unknown> => {
   if (!isClass(of)) throw new TypeFailure({ message: `${ decorator } takes a class as of` })
 
@@ -565,10 +592,11 @@ function encode ({
  * for an answer to show a client; `serializer` writes every value as it is.
  *
  * `json` gives the JSON Schema (draft 2020-12) of the input a class takes, nested classes under `$defs`; `openapi` gives
- * the OpenAPI components of several classes and those they nest, as `components.schemas`. A field is documented with
- * its constraints and `description`, `example`, `default` and `deprecated`, a `hidden` one is left out, and those
- * without `optional`, `default`, `fallback` or `when` are required. A `Schema` field is documented with `json_schema`,
- * or what its library gives as Standard JSON Schema.
+ * the OpenAPI components of several classes and those they nest, as `components.schemas`, and of `definitions`, JSON
+ * Schemas by name. A field is documented with its constraints and `description`, `example`, `default` and
+ * `deprecated`, a `hidden` one is left out, and those without `optional`, `default`, `fallback` or `when` are
+ * required. A `Schema` field is documented with `json_schema`, or what its library gives as Standard JSON Schema; one
+ * with a `name` as a definition of that name.
  *
  * `describe` lists the fields of a class in order: their key, decorator, options, for an `Object` field its class,
  * the JSON Schema of their values (nested classes inlined) and their serializer.
@@ -578,7 +606,8 @@ function encode ({
  * as `parse` does, throwing `ValidationFailure` on one of another shape, which the cache counts as a miss.
  *
  * `standard` makes a Standard Schema of a class or a field, for `Method.Args` and any library taking one: it validates
- * as `parse` does, its issues keeping their `code`, and gives its JSON Schema as Standard JSON Schema.
+ * as `parse` does, its issues keeping their `code`, and gives its JSON Schema as Standard JSON Schema. `classOf` gives
+ * the class a `Schema.standard` was made from, `undefined` for a field's or another library's schema.
  *
  * `Omit`, `Pick`, `Partial`, `Merge` and `Aliased` make classes from classes, with copies of their fields (not their
  * methods), to parse with, extend or nest: `Omit` leaves out `keys`, `Pick` keeps only them, `Partial` makes every
@@ -622,8 +651,14 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       },
     }]))
   },
-  standard: <O extends FieldSource> ({ of }: SourceArgs<O>): StandardSchema<FieldValue<O>> =>
-    standardOf(specOf('Schema.standard', of)),
+  standard: <O extends FieldSource> ({ of }: SourceArgs<O>): StandardSchema<FieldValue<O>> => {
+    const standard = standardOf<FieldValue<O>>(specOf('Schema.standard', of))
+
+    if (isClass(of)) sources.set(standard, of)
+
+    return standard
+  },
+  classOf: <T> ({ of }: ClassOfArgs<T>): SchemaClass<T> | undefined => sources.get(of) as SchemaClass<T> | undefined,
   describe: ({ of }: ClassArgs<unknown>): FieldInfo[] => {
     const refs = inlined()
 
@@ -646,14 +681,27 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       ...Object.keys(defs).length ? { $defs: defs } : {},
     }
   },
-  openapi: ({ schemas }: OpenApiArgs): OpenApiComponents => {
-    if (!Array.isArray(schemas) || schemas.length === 0) {
+  openapi: ({ definitions = {}, schemas }: OpenApiArgs): OpenApiComponents => {
+    const named = Object.entries(definitions)
+
+    if (!Array.isArray(schemas)) throw new TypeFailure({ message: 'Schema.openapi takes a list of classes as schemas' })
+    if (schemas.length === 0 && named.length === 0) {
       throw new TypeFailure({ message: 'Schema.openapi takes a list of classes as schemas' })
     }
 
     const { defs, refs } = collect('Schema.openapi', '#/components/schemas/')
 
     schemas.forEach(Class => refs.ref(sourceOf('Schema.openapi', Class)))
+    named.forEach(([name, json]) => {
+      if (!isDefinitionName(name)) {
+        throw new TypeFailure({ message: `Schema.openapi: ${ name } is no name of letters, digits, _, . and -` })
+      }
+
+      const own: JsonSchema = { ...json }
+
+      delete own.$schema
+      refs.define(name, definitionsOf('Schema.openapi', name, own))
+    })
 
     return { schemas: defs }
   },

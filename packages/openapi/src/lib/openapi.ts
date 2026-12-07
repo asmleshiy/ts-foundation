@@ -1,11 +1,14 @@
 import { STATUS_CODES } from 'node:http'
 
 import { TypeFailure } from '@ts-foundation/core/exceptions'
+import { Combine } from '@ts-foundation/core/types'
+import { isStandardSchema } from '@ts-foundation/core/utils'
 import {
   FieldInfo,
   JsonSchema,
   Schema,
   SchemaClass,
+  StandardSchema,
 } from '@ts-foundation/schema'
 
 import {
@@ -17,8 +20,11 @@ import {
   OpenApiObject,
   OpenApiOperation,
   OpenApiPageArgs,
+  OpenApiParametersSchema,
   OpenApiResponse,
   OpenApiResponses,
+  OpenApiSchema,
+  OpenApiSchemaOptions,
   OpenApiStatus,
 } from './types'
 
@@ -29,24 +35,47 @@ type OpenApiApi = {
 
 type Place = 'header' | 'path' | 'query'
 
+type Side = 'input' | 'output'
+
 type ParametersArgs = {
-  of: SchemaClass<unknown> | undefined
+  of: OpenApiParametersSchema | undefined
   place: Place
+  where: string
+}
+
+type PathParametersArgs = Combine<
+  & Pick<OpenApiOperation, 'params' | 'path'>
+  & { label: string }
+>
+
+type StandardJson = {
+  json: JsonSchema
+  name?: string
 }
 
 type Context = {
+  define: (name: string, json: JsonSchema, where: string) => JsonSchema
   envelope: ((args: OpenApiEnvelopeArgs) => JsonSchema) | undefined
   refOf: (Class: SchemaClass<unknown>) => JsonSchema
 }
 
+type ContentArgs = {
+  context: Context
+  of: OpenApiSchema
+  side: Side
+  where: string
+}
+
 type ResponseArgs = {
   context: Context
+  label: string
   response: OpenApiResponse
   status: OpenApiStatus
 }
 
 type ResponsesArgs = {
   context: Context
+  label: string
   responses: OpenApiResponses
 }
 
@@ -60,6 +89,7 @@ const DOCUMENT = 'OpenApi.document'
 const JSON_MEDIA = 'application/json'
 const JSON_SUFFIX = '+json'
 const METHODS: readonly OpenApiMethod[] = ['delete', 'get', 'head', 'options', 'patch', 'post', 'put']
+const NAME = /^[\w.-]+$/
 const NOT_IN_NAME = /[^\w.-]/g
 const PATH_NAME = /\{([^}]+)\}/g
 const ROUTER_NAME = /:(\w+)/g
@@ -81,7 +111,99 @@ const defined = (value: OpenApiObject): OpenApiObject => Object.fromEntries(Obje
   .entries(value)
   .filter(([, entry]) => entry !== undefined))
 
-const isList = (of: OpenApiResponse['of']): of is readonly [SchemaClass<unknown>] => Array.isArray(of)
+const VALUE_KEYS: ReadonlySet<string> = new Set(['const', 'default', 'enum', 'examples'])
+
+/**
+ * @description `true` for a Standard Schema, an object or a function carrying `~standard`.
+ */
+const isStandard = (of: unknown): of is StandardSchema => isStandardSchema(of)
+
+const isList = (of: OpenApiResponse['of']): of is readonly [OpenApiSchema] => Array.isArray(of)
+
+const isOptions = (of: unknown): of is OpenApiSchemaOptions => typeof of === 'object'
+  && of !== null
+  && !isStandard(of)
+  && 'schema' in of
+
+/**
+ * @description The class a schema is documented as: a class itself, or the one a `Schema.standard` was made from.
+ */
+const classOf = (of: unknown): SchemaClass<unknown> | undefined => {
+  if (isStandard(of)) return Schema.classOf({ of })
+  if (typeof of === 'function') return of as SchemaClass<unknown>
+  if (isOptions(of) && of.json_schema === undefined && isStandard(of.schema)) {
+    return Schema.classOf({ of: of.schema })
+  }
+
+  return undefined
+}
+
+/**
+ * @description Whether a JSON Schema refers to a place in its own document: a `$ref` starting with `#`.
+ */
+const refersToItself = (json: unknown): boolean => {
+  if (Array.isArray(json)) return json.some(refersToItself)
+  if (typeof json !== 'object' || json === null) return false
+
+  return Object.entries(json).some(([key, value]) => key === '$ref'
+    ? typeof value === 'string' && value.startsWith('#')
+    : !VALUE_KEYS.has(key) && refersToItself(value))
+}
+
+const messageOf = (error: unknown): string => error instanceof Error ? error.message : String(error)
+
+/**
+ * @description The JSON Schema a Standard Schema's library gives for one side, its `$schema` left out.
+ */
+const libraryJsonOf = (schema: StandardSchema, side: Side, where: string): JsonSchema | never => {
+  const write = schema['~standard'].jsonSchema?.[side]
+
+  if (write === undefined) return fail(`${ where }: its library gives no JSON Schema; document it with json_schema`)
+
+  try {
+    return { ...write({ target: 'draft-2020-12' }) }
+  }
+  catch (error) {
+    const reason = `its library cannot write its JSON Schema (${ messageOf(error) })`
+
+    return fail(`${ where }: ${ reason }; document it with json_schema`)
+  }
+}
+
+/**
+ * @description The JSON Schema of a Standard Schema, bare or with its options, and the name it is put under.
+ */
+const standardJsonOf = (of: unknown, side: Side, where: string): StandardJson | never => {
+  const { json_schema, name, schema } = isOptions(of) ? of : { schema: of } as Partial<OpenApiSchemaOptions>
+
+  if (!isStandard(schema)) return fail(`${ where } takes a class or a Standard Schema`)
+
+  const json: JsonSchema = json_schema === undefined ? libraryJsonOf(schema, side, where) : { ...json_schema }
+
+  delete json.$schema
+
+  return {
+    json,
+    name,
+  }
+}
+
+/**
+ * @description The JSON Schema of a body or a response's content: a `$ref` to a class or to a named schema, or the
+ * schema itself.
+ */
+const contentOf = ({ context, of, side, where }: ContentArgs): JsonSchema | never => {
+  const Class = classOf(of)
+
+  if (Class !== undefined) return context.refOf(Class)
+
+  const { json, name } = standardJsonOf(of, side, where)
+
+  if (name !== undefined) return context.define(name, json, where)
+  if (refersToItself(json)) return fail(`${ where } refers to itself; give it a name`)
+
+  return json
+}
 
 const isRequired = ({ options }: FieldInfo): boolean => {
   const { default: missing, fallback, optional, when } = options
@@ -89,29 +211,68 @@ const isRequired = ({ options }: FieldInfo): boolean => {
   return !optional && missing === undefined && fallback === undefined && !when
 }
 
-const parametersOf = ({ of, place }: ParametersArgs): OpenApiObject[] => of === undefined
-  ? []
-  : Schema
-    .describe({ of })
-    .filter(({ options }) => !options.hidden)
-    .map(info => {
-      const { json, key, options } = info
-      const { alias, deprecated, description } = options
+const classParametersOf = (of: SchemaClass<unknown>, place: Place): OpenApiObject[] => Schema
+  .describe({ of })
+  .filter(({ options }) => !options.hidden)
+  .map(info => {
+    const { json, key, options } = info
+    const { alias, deprecated, description } = options
 
-      return defined({
-        deprecated: deprecated || undefined,
-        description,
-        in: place,
-        name: typeof alias === 'string' ? alias : key,
-        required: place === 'path' || isRequired(info) || undefined,
-        schema: json,
-      })
+    return defined({
+      deprecated: deprecated || undefined,
+      description,
+      in: place,
+      name: typeof alias === 'string' ? alias : key,
+      required: place === 'path' || isRequired(info) || undefined,
+      schema: json,
     })
+  })
 
-const pathParametersOf = ({ params, path }: Pick<OpenApiOperation, 'params' | 'path'>): OpenApiObject[] => {
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object'
+  && value !== null
+  && !Array.isArray(value)
+
+/**
+ * @description One parameter per property of an object schema, required when listed in its `required`.
+ */
+const schemaParametersOf = ({ of, place, where }: ParametersArgs): OpenApiObject[] | never => {
+  const { json } = standardJsonOf(of, 'input', where)
+  const { properties, required = [] } = json
+
+  if (!isObject(properties) || !Array.isArray(required)) {
+    return fail(`${ where } takes an object schema, one parameter per property`)
+  }
+  if (refersToItself(properties)) return fail(`${ where } refers to itself, which a parameter cannot`)
+
+  return Object.entries(properties).map(([name, schema]) => {
+    const { deprecated, description } = isObject(schema) ? schema : {}
+
+    return defined({
+      deprecated: deprecated === true || undefined,
+      description: typeof description === 'string' ? description : undefined,
+      in: place,
+      name,
+      required: place === 'path' || required.includes(name) || undefined,
+      schema,
+    })
+  })
+}
+
+const parametersOf = (args: ParametersArgs): OpenApiObject[] | never => {
+  const { of, place } = args
+
+  if (of === undefined) return []
+
+  const Class = classOf(of)
+
+  return Class === undefined ? schemaParametersOf(args) : classParametersOf(Class, place)
+}
+
+const pathParametersOf = ({ label, params, path }: PathParametersArgs): OpenApiObject[] => {
   const documented = parametersOf({
     of: params,
     place: 'path',
+    where: `the params of ${ label }`,
   })
   const names = new Set(documented.map(({ name }) => name))
 
@@ -148,8 +309,8 @@ const headersOf = (headers: Readonly<Record<string, OpenApiHeader>>): Record<str
   })]))
 }
 
-const responseOf = ({ context, response, status }: ResponseArgs): OpenApiObject => {
-  const { envelope, refOf } = context
+const responseOf = ({ context, label, response, status }: ResponseArgs): OpenApiObject => {
+  const { envelope } = context
   const {
     description,
     headers = {},
@@ -161,14 +322,25 @@ const responseOf = ({ context, response, status }: ResponseArgs): OpenApiObject 
 
   if (of !== undefined && schema !== undefined) fail(`the response ${ status } takes of or schema, not both`)
 
+  const where = `the response ${ status } of ${ label }`
   const content = of === undefined
     ? schema
     : isList(of)
       ? {
-        items: refOf(of[0]),
+        items: contentOf({
+          context,
+          of: of[0],
+          side: 'output',
+          where,
+        }),
         type: 'array',
       }
-      : refOf(of)
+      : contentOf({
+        context,
+        of,
+        side: 'output',
+        where,
+      })
 
   const wrapped = content !== undefined && envelope && isJson(media)
     ? envelope({
@@ -186,25 +358,31 @@ const responseOf = ({ context, response, status }: ResponseArgs): OpenApiObject 
   })
 }
 
-const responsesOf = ({ context, responses }: ResponsesArgs): Record<string, OpenApiObject> => Object.fromEntries(Object
-  .entries(responses)
-  .filter((entry): entry is [string, OpenApiResponse] => entry[1] !== undefined)
-  .map(([key, response]) => [key, responseOf({
-    context,
-    response,
-    status: statusOf(key),
-  })]))
+const responsesOf = ({ context, label, responses }: ResponsesArgs): Record<string, OpenApiObject> => Object
+  .fromEntries(Object
+    .entries(responses)
+    .filter((entry): entry is [string, OpenApiResponse] => entry[1] !== undefined)
+    .map(([key, response]) => [key, responseOf({
+      context,
+      label,
+      response,
+      status: statusOf(key),
+    })]))
 
 const classesOf = ({ operations, responses = {}, schemas = [] }: OpenApiDocumentArgs): SchemaClass<unknown>[] => {
-  const ofResponses = (all: OpenApiResponses): SchemaClass<unknown>[] => Object
+  const ofResponses = (all: OpenApiResponses): unknown[] => Object
     .values(all)
     .map(response => response?.of)
     .filter(of => of !== undefined)
     .map(of => isList(of) ? of[0] : of)
 
   return [...new Set([
-    ...operations.flatMap(({ body, responses: own }) => [...body ? [body] : [], ...ofResponses(own)]),
-    ...ofResponses(responses),
+    ...[
+      ...operations.flatMap(({ body, responses: own }) => [...body ? [body] : [], ...ofResponses(own)]),
+      ...ofResponses(responses),
+    ]
+      .map(classOf)
+      .filter((Class): Class is SchemaClass<unknown> => Class !== undefined),
     ...schemas,
   ])]
 }
@@ -225,18 +403,22 @@ const operationOf = ({ context, operation, shared }: OperationArgs): OpenApiObje
     summary,
     tags,
   } = operation
+  const label = `${ operation.method.toUpperCase() } ${ path }`
   const parameters = [
     ...pathParametersOf({
+      label,
       params,
       path,
     }),
     ...parametersOf({
       of: query,
       place: 'query',
+      where: `the query of ${ label }`,
     }),
     ...parametersOf({
       of: headers,
       place: 'header',
+      where: `the headers of ${ label }`,
     }),
     ...given,
   ]
@@ -249,11 +431,21 @@ const operationOf = ({ context, operation, shared }: OperationArgs): OpenApiObje
     requestBody: body === undefined
       ? undefined
       : {
-        content: { [body_media_type]: { schema: context.refOf(body) } },
+        content: {
+          [body_media_type]: {
+            schema: contentOf({
+              context,
+              of: body,
+              side: 'input',
+              where: `the body of ${ label }`,
+            }),
+          },
+        },
         required: true,
       },
     responses: responsesOf({
       context,
+      label,
       responses: {
         ...shared,
         ...responses,
@@ -277,15 +469,30 @@ const document = (args: OpenApiDocumentArgs): OpenApiDocument => {
   if (!Array.isArray(operations)) fail('takes a list of operations')
 
   const classes = classesOf(args)
-  const schemas = classes.length ? Schema.openapi({ schemas: classes }).schemas : {}
+  const definitions: Record<string, JsonSchema> = {}
+  const written = new Map<string, string>()
+  const referred = new Map<string, string>()
   const paths: Record<string, Record<string, OpenApiObject>> = {}
 
   const context: Context = {
+    define: (name, json, where) => {
+      if (!NAME.test(name)) fail(`${ where } takes a name made of letters, digits, _, . and -`)
+
+      const text = JSON.stringify(json)
+      const known = written.get(name)
+
+      if (known !== undefined && known !== text) fail(`two schemas are named ${ name }`)
+
+      written.set(name, text)
+      definitions[name] = json
+
+      return { $ref: `#/components/schemas/${ name }` }
+    },
     envelope,
     refOf: Class => {
       const name = Class.name.replace(NOT_IN_NAME, '')
 
-      if (!(name in schemas)) fail(`${ Class.name } is not among the components`)
+      referred.set(name, Class.name)
 
       return { $ref: `#/components/schemas/${ name }` }
     },
@@ -312,8 +519,20 @@ const document = (args: OpenApiDocumentArgs): OpenApiDocument => {
     paths[path] = item
   })
 
+  const documented = classes.length > 0 || written.size > 0
+  const schemas = documented
+    ? Schema.openapi({
+      definitions,
+      schemas: classes,
+    }).schemas
+    : {}
+
+  referred.forEach((given, name) => {
+    if (!(name in schemas)) fail(`${ given } is not among the components`)
+  })
+
   return {
-    ...classes.length ? { components: { schemas } } : {},
+    ...documented ? { components: { schemas } } : {},
     info,
     openapi: '3.1.1',
     paths,
@@ -357,12 +576,17 @@ const page = ({
 }
 
 /**
- * @description OpenAPI documents of HTTP APIs whose requests and responses are `Field.*` classes.
+ * @description OpenAPI documents of HTTP APIs whose requests and responses are `Field.*` classes or Standard Schemas.
  *
  * `document` builds an OpenAPI 3.1 document from operations given as plain data. A `:name` segment of a path is
- * written `{name}`; `body` and every response's `of` are referred to under `components.schemas`, as `Schema.openapi`
- * names them; `query`, `params` and `headers` give one parameter per field, named by its alias, required as the field
- * is, a path parameter always; a path's `{name}` no field names is documented as a string. The document's `responses`
+ * written `{name}`; a class given as `body` or a response's `of`, or a `Schema.standard` of one, is referred to under
+ * `components.schemas`, as `Schema.openapi` names it; a Standard Schema is written in place by its library's JSON
+ * Schema, a request's input and a response's output, or `json_schema`, and under the components when given a `name`,
+ * which one referring to itself requires. `query`, `params` and `headers` give one parameter per field of a class,
+ * named by its alias, required as the field is, or per property of an object schema, required when listed in
+ * `required`; a path parameter always; a path's `{name}` none names is documented as a string. A schema whose
+ * library gives no JSON Schema, or throws writing one, throws `TypeFailure` naming the operation and the
+ * side. The document's `responses`
  * are added to every operation not giving that status, `schemas` adds classes no operation names, and `envelope` wraps
  * the schema of every response with JSON content (`application/json`, `*+json`). A body or a response is JSON unless
  * its media type says otherwise; a response given a media type and no schema documents that content without one, and
