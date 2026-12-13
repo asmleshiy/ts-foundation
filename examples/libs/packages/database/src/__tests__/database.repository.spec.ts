@@ -10,7 +10,6 @@ import { Test } from '@nestjs/testing'
 import type { BootstrapManager } from '@packages/bootstrap'
 import { BOOTSTRAP_MANAGER, BootstrapModule } from '@packages/bootstrap'
 import { ConfModule } from '@packages/conf'
-import { DEBUG_SERVICE, DebugModule } from '@packages/debug'
 import { Config } from '@ts-foundation/config'
 import { sql } from 'drizzle-orm'
 import {
@@ -95,17 +94,9 @@ describe(DatabaseRepository, () => {
         imports: [
           ConfModule.forRoot(),
           BootstrapModule.forRoot(),
-          DebugModule.forRoot(),
           DatabaseModule.forRoot({ failure: cause => new MappedFailure('mapped', { cause }) }),
         ],
         providers: [ItemsRepository],
-      })
-      .overrideProvider(DEBUG_SERVICE)
-      .useValue({
-        debug: vi.fn(),
-        error: vi.fn(),
-        info: vi.fn(),
-        warn: vi.fn(),
       })
       .compile()
 

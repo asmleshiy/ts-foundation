@@ -1,9 +1,12 @@
-import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common'
+import {
+  Inject,
+  Injectable,
+  Logger,
+  OnApplicationShutdown,
+} from '@nestjs/common'
 import { Bootstrap } from '@packages/bootstrap'
 import type { ConfService } from '@packages/conf'
 import { CONF_SERVICE } from '@packages/conf'
-import type { DebugService } from '@packages/debug'
-import { DEBUG_SERVICE } from '@packages/debug'
 import { TypeFailure } from '@ts-foundation/core/exceptions'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { drizzle } from 'drizzle-orm/node-postgres'
@@ -29,6 +32,8 @@ import { DatabaseConfig } from '../types/database.types'
 @Injectable()
 export class DatabaseProvider implements DatabaseService, OnApplicationShutdown {
 
+  private readonly logger = new Logger(DatabaseProvider.name)
+
   private database?: NodePgDatabase
 
   private pool?: Pool
@@ -36,8 +41,6 @@ export class DatabaseProvider implements DatabaseService, OnApplicationShutdown 
   constructor (
     @Inject(CONF_SERVICE)
     private readonly confService: ConfService,
-    @Inject(DEBUG_SERVICE)
-    private readonly debugService: DebugService,
     @Inject(DATABASE_OPTIONS)
     private readonly options: DatabaseForRootArgs,
   ) {}
@@ -75,12 +78,7 @@ export class DatabaseProvider implements DatabaseService, OnApplicationShutdown 
     })
 
     pool.on('error', error => {
-      this.debugService.warn({
-        cause: error,
-        message: `An idle database connection failed: ${ error.message }`,
-        method: 'onCreated',
-        sender: DatabaseProvider.name,
-      })
+      this.logger.warn(`An idle database connection failed: ${ error.message }`, error)
     })
 
     this.pool = pool

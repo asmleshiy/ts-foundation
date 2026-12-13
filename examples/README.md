@@ -51,6 +51,32 @@ An access token lasts 15 minutes; `POST /auth/refresh` with `{"refresh_token":"r
 
 Outside production, an app serves its API reference at `/docs`.
 
+## Logging
+
+App code logs with Nest's own `Logger`, named after its class; nothing is injected:
+
+```ts
+import { Logger } from '@nestjs/common'
+import type { DebugMsg } from '@packages/debug'
+
+class Audit {
+
+  private readonly logger = new Logger(Audit.name)
+
+  signedIn (user_id: string, ip: string): void {
+    this.logger.log('A user logged in', { ip, user_id })                       // (message, fields)
+    this.logger.warn({ message: 'A user logged in', args: { ip } } satisfies DebugMsg) // (record)
+    this.logger.error(new Error('Lost'), { user_id })                          // (error, fields?)
+  }
+
+}
+```
+
+Every form becomes one record, the shape of the library's `TryCatch` reports: `sender` (the class), `message`, `args`
+(the fields, keys as written), `stack` for an error, and the trace ids; pino writes it, as JSON outside the local
+environment. Write no `method`: only a `TryCatch` report fills it, and `sender` with a message unique in the class
+finds the call. `new Logger(this)` does not compile; `Logger` takes the class's name.
+
 ## Telemetry
 
 Every app sends traces, metrics and logs over OTLP to `OTEL_EXPORTER_OTLP_ENDPOINT`, `http://localhost:4318` unless

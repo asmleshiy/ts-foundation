@@ -77,6 +77,28 @@ describe(DebugNestLoggerProvider, () => {
       }))
     })
 
+    it('should put the fields a Logger call gives after its message into args', () => {
+      // Given:
+      const fields = { queue: faker.lorem.word() }
+
+      // When:
+      sut.warn(message, fields, sender)
+
+      // Then:
+      expect(service.warn).toHaveBeenCalledWith(expect.objectContaining({ args: fields, message, sender }))
+    })
+
+    it('should keep the message and stack of an error a Logger call gives', () => {
+      // Given:
+      const error = new Error(message)
+
+      // When:
+      sut.error(error, undefined, sender)
+
+      // Then:
+      expect(service.error).toHaveBeenCalledWith(expect.objectContaining({ message, sender, stack: error.stack }))
+    })
+
   })
 
   describe('edge cases', () => {

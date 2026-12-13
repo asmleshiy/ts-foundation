@@ -11,14 +11,11 @@ import { Test } from '@nestjs/testing'
 import type { BootstrapManager } from '@packages/bootstrap'
 import { BOOTSTRAP_MANAGER, BootstrapModule } from '@packages/bootstrap'
 import { ConfModule } from '@packages/conf'
-import type { DebugService } from '@packages/debug'
-import { DEBUG_SERVICE, DebugModule } from '@packages/debug'
 import { Config } from '@ts-foundation/config'
 import { TypeFailure } from '@ts-foundation/core/exceptions'
 import { sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Client } from 'pg'
-import type { Mocked } from 'vitest'
 import {
   afterAll,
   afterEach,
@@ -48,19 +45,16 @@ type Booted = {
   created: () => Promise<void>
 }
 
-const boot = async (debugService: DebugService): Promise<Booted> => {
+const boot = async (): Promise<Booted> => {
   const moduleRef = await Test
     .createTestingModule({
       imports: [
         ConfModule.forRoot(),
         BootstrapModule.forRoot(),
-        DebugModule.forRoot(),
         DatabaseModule.forRoot(),
       ],
       providers: [DatabaseHolder],
     })
-    .overrideProvider(DEBUG_SERVICE)
-    .useValue(debugService)
     .compile()
   const app = moduleRef.createNestApplication(new FastifyAdapter())
 
@@ -91,13 +85,6 @@ const databaseUrlOf = (database: string): string => {
   return url.toString()
 }
 
-const debugServiceOf = (): Mocked<DebugService> => ({
-  debug: vi.fn(),
-  error: vi.fn(),
-  info: vi.fn(),
-  warn: vi.fn(),
-})
-
 const dbOf = (sut: Booted): NodePgDatabase => sut.app.get(DatabaseHolder).databaseService.db
 
 describe(DatabaseModule, () => {
@@ -127,11 +114,8 @@ describe(DatabaseModule, () => {
 
     let sut: Booted
 
-    let debugService: Mocked<DebugService>
-
     beforeAll(async () => {
-      debugService = debugServiceOf()
-      sut = await boot(debugService)
+      sut = await boot()
       await sut.created()
     })
 
@@ -157,6 +141,8 @@ describe(DatabaseModule, () => {
 
     it('should log a connection the server drops and open another for the next query', async () => {
       // Given:
+      const warn = vi.spyOn(Logger.prototype, 'warn')
+
       await dbOf(sut).execute(sql`select 1`)
 
       // When:
@@ -167,12 +153,15 @@ describe(DatabaseModule, () => {
 
       // Then:
       await vi.waitFor(() => {
-        expect(debugService.warn).toHaveBeenCalledWith(expect.objectContaining({
-          method: 'onCreated',
-          sender: 'DatabaseProvider',
-        }))
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringMatching(/^An idle database connection failed: /),
+          expect.any(Error),
+        )
+        expect(warn.mock.contexts).toContainEqual(expect.objectContaining({ context: 'DatabaseProvider' }))
       })
       await expect(dbOf(sut).execute(sql`select 1`)).resolves.toBeDefined()
+
+      warn.mockRestore()
     })
 
   })
@@ -181,7 +170,7 @@ describe(DatabaseModule, () => {
 
     it('should end the pool', async () => {
       // Given:
-      const sut = await boot(debugServiceOf())
+      const sut = await boot()
 
       await sut.created()
 
@@ -200,7 +189,7 @@ describe(DatabaseModule, () => {
 
     it('should throw TypeFailure for the database', async () => {
       // Given:
-      const sut = await boot(debugServiceOf())
+      const sut = await boot()
 
       // When:
       const read = (): NodePgDatabase => dbOf(sut)
@@ -219,7 +208,7 @@ describe(DatabaseModule, () => {
     beforeEach(async () => {
       vi.stubEnv('DATABASE_CONFIG_JSON', JSON.stringify({ url: 'postgres://user:password@127.0.0.1:1/none' }))
       Config.reset()
-      sut = await boot(debugServiceOf())
+      sut = await boot()
     })
 
     afterEach(async () => {
