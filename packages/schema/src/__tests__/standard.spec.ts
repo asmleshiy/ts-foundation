@@ -26,17 +26,21 @@ const SETTLE_MS = 20
 
 class Stop {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
 }
 
 class Trip {
 
-  @Field.String() name: string
+  @Field.String()
+  name: string
 
-  @Field.Date() starts_at: Date
+  @Field.Date()
+  starts_at: Date
 
-  @Field.Array({ of: Stop }) stops: Stop[]
+  @Field.Array({ of: Stop })
+  stops: Stop[]
 
 }
 

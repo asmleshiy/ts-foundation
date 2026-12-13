@@ -25,9 +25,11 @@ enum Level {
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
-  @Field.String({ optional: true }) zip?: string
+  @Field.String({ optional: true })
+  zip?: string
 
 }
 

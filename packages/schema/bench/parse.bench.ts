@@ -7,29 +7,39 @@ const BENCH_TIMEOUT_MS = 60_000
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
-  @Field.String() street: string
+  @Field.String()
+  street: string
 
 }
 
 class Order {
 
-  @Field.Object({ of: Address }) address: Address
+  @Field.Object({ of: Address })
+  address: Address
 
-  @Field.Date() created_at: Date
+  @Field.Date()
+  created_at: Date
 
-  @Field.Email() email: string
+  @Field.Email()
+  email: string
 
-  @Field.Uuid() id: string
+  @Field.Uuid()
+  id: string
 
-  @Field.Boolean() paid: boolean
+  @Field.Boolean()
+  paid: boolean
 
-  @Field.Int({ min: 0 }) quantity: number
+  @Field.Int({ min: 0 })
+  quantity: number
 
-  @Field.Enum({ of: ['new', 'sent'] }) status: string
+  @Field.Enum({ of: ['new', 'sent'] })
+  status: string
 
-  @Field.Array({ of: Field.String() }) tags: string[]
+  @Field.Array({ of: Field.String() })
+  tags: string[]
 
 }
 

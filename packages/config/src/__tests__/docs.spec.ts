@@ -20,40 +20,47 @@ class DbConfig {
     alias: 'DB_HOST',
     description: 'Database host',
     example: 'db.local',
-  }) host: string
+  })
+  host: string
 
   @Field.Int({
     alias: 'DB_PORT',
     default: 5432,
-  }) port: number
+  })
+  port: number
 
   @Field.String({
     alias: 'DB_PASSWORD',
     default: 'hunter2',
     secret: true,
-  }) password: string
+  })
+  password: string
 
 }
 
 class SmtpConfig {
 
-  @Field.String({ alias: 'SMTP_HOST' }) host: string
+  @Field.String({ alias: 'SMTP_HOST' })
+  host: string
 
   @Field.Int({
     alias: 'SMTP_PORT',
     default: 25,
-  }) port: number
+  })
+  port: number
 
 }
 
 class AppConfig {
 
-  @Field.Object({ of: DbConfig }) db: DbConfig
+  @Field.Object({ of: DbConfig })
+  db: DbConfig
 
   @Field.Object({
     of: SmtpConfig,
     optional: true,
-  }) smtp?: SmtpConfig
+  })
+  smtp?: SmtpConfig
 
 }
 
@@ -228,7 +235,8 @@ describe('the variables of the registered configs', () => {
       ['types', () => {
         class Other {
 
-          @Field.Int({ alias: 'DB_HOST' }) host: number
+          @Field.Int({ alias: 'DB_HOST' })
+          host: number
 
         }
 
@@ -240,7 +248,8 @@ describe('the variables of the registered configs', () => {
           @Field.String({
             alias: 'DB_HOST',
             optional: true,
-          }) host?: string
+          })
+          host?: string
 
         }
 
@@ -249,7 +258,8 @@ describe('the variables of the registered configs', () => {
       ['being required with a group', () => {
         class Inner {
 
-          @Field.String({ alias: 'DB_HOST' }) host: string
+          @Field.String({ alias: 'DB_HOST' })
+          host: string
 
         }
 
@@ -258,7 +268,8 @@ describe('the variables of the registered configs', () => {
           @Field.Object({
             of: Inner,
             optional: true,
-          }) inner?: Inner
+          })
+          inner?: Inner
 
         }
 
@@ -280,7 +291,8 @@ describe('the variables of the registered configs', () => {
       // Given:
       class Other {
 
-        @Field.String({ alias: 'DB_PASSWORD' }) password: string
+        @Field.String({ alias: 'DB_PASSWORD' })
+        password: string
 
       }
 
@@ -298,12 +310,14 @@ describe('the variables of the registered configs', () => {
       // Given:
       class Outer {
 
-        @Field.String({ alias: 'OUTER' }) name: string
+        @Field.String({ alias: 'OUTER' })
+        name: string
 
         @Field.Object({
           of: SmtpConfig,
           optional: true,
-        }) smtp?: SmtpConfig
+        })
+        smtp?: SmtpConfig
 
       }
 
@@ -312,7 +326,8 @@ describe('the variables of the registered configs', () => {
         @Field.Object({
           of: Outer,
           optional: true,
-        }) outer?: Outer
+        })
+        outer?: Outer
 
       }
 
@@ -531,13 +546,15 @@ describe('the variables of the registered configs', () => {
         @Field.String({
           alias: 'GREETING',
           example: 'hello there',
-        }) greeting: string
+        })
+        greeting: string
 
       }
 
       class Two {
 
-        @Field.Int({ alias: 'GREETING' }) greeting: number
+        @Field.Int({ alias: 'GREETING' })
+        greeting: number
 
       }
 
@@ -571,7 +588,8 @@ describe('the variables of the registered configs', () => {
         @Field.String({
           alias: 'QUOTED',
           example: value,
-        }) quoted: string
+        })
+        quoted: string
 
       }
 
@@ -592,7 +610,8 @@ describe('the variables of the registered configs', () => {
       // Given:
       class Other {
 
-        @Field.Int({ alias: 'DB_HOST' }) host: number
+        @Field.Int({ alias: 'DB_HOST' })
+        host: number
 
       }
 
@@ -635,7 +654,8 @@ describe('the variables of the registered configs', () => {
         @Field.Enum({
           alias: 'MODE',
           of: ['a', 'b'],
-        }) mode: string
+        })
+        mode: string
 
       }
 

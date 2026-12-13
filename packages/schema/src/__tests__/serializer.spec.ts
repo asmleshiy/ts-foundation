@@ -20,9 +20,11 @@ const TTL_MS = 60_000
 
 class User {
 
-  @Field.String() name: string
+  @Field.String()
+  name: string
 
-  @Field.Date() born_at: Date
+  @Field.Date()
+  born_at: Date
 
 }
 

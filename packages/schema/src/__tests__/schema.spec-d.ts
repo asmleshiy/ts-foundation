@@ -12,7 +12,8 @@ declare const anyField: ClassFieldDecoratorContext<object, { any: unknown }>
 
 class User {
 
-  @Field.String() name: string
+  @Field.String()
+  name: string
 
 }
 

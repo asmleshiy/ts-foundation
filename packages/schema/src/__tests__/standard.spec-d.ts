@@ -9,7 +9,8 @@ import {
 
 class Trip {
 
-  @Field.String() name: string
+  @Field.String()
+  name: string
 
 }
 

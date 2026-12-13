@@ -9,38 +9,49 @@ import {
 
 class Account {
 
-  @Field.String({ alias: FieldAlias.CamelCase }) account_id: string
+  @Field.String({ alias: FieldAlias.CamelCase })
+  account_id: string
 
-  @Field.String({ alias: FieldAlias.SnakeCase }) displayName: string
+  @Field.String({ alias: FieldAlias.SnakeCase })
+  displayName: string
 
-  @Field.String({ alias: FieldAlias.KebabCase }) request_id: string
+  @Field.String({ alias: FieldAlias.KebabCase })
+  request_id: string
 
-  @Field.String({ alias: FieldAlias.UpperSnakeCase }) dbHost: string
+  @Field.String({ alias: FieldAlias.UpperSnakeCase })
+  dbHost: string
 
-  @Field.String({ alias: 'given' }) named: string
+  @Field.String({ alias: 'given' })
+  named: string
 
-  @Field.String() plain: string
+  @Field.String()
+  plain: string
 
 }
 
 class Address {
 
-  @Field.String({ alias: 'street_name' }) street: string
+  @Field.String({ alias: 'street_name' })
+  street: string
 
 }
 
 class Customer {
 
-  @Field.String({ alias: 'id' }) customer_id: string
+  @Field.String({ alias: 'id' })
+  customer_id: string
 
-  @Field.Date() created_at: Date
+  @Field.Date()
+  created_at: Date
 
-  @Field.String({ optional: true }) nick_name?: string
+  @Field.String({ optional: true })
+  nick_name?: string
 
   @Field.Object({
     alias: 'home',
     of: Address,
-  }) home_address: Address
+  })
+  home_address: Address
 
 }
 
@@ -231,7 +242,8 @@ describe('Schema.Aliased', () => {
         of: Customer,
       }) {
 
-        @Field.Int({ alias: 'visit_count' }) visits: number
+        @Field.Int({ alias: 'visit_count' })
+        visits: number
 
       }
 
