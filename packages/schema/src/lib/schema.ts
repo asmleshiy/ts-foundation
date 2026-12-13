@@ -26,7 +26,7 @@ import {
   isDefinitionName,
   mapRefs,
 } from './definitions'
-import { defineFields, fieldsOf } from './registry'
+import { defineFields, fieldsOf, ruleDecorator } from './registry'
 import {
   documentElement,
   elementCheckOf,
@@ -37,10 +37,12 @@ import {
   Spec,
 } from './spec'
 import {
+  ClassRuleDecorator,
   FieldInfo,
   FieldSource,
   FieldValue,
   JsonSchema,
+  SchemaCheckArgs,
   SchemaClass,
   SchemaResult,
   StandardSchema,
@@ -317,6 +319,7 @@ type SchemaApi = {
   classOf: <T> (args: ClassOfArgs<T>) => SchemaClass<T> | undefined
   describe: (args: ClassArgs<unknown>) => FieldInfo[]
   Aliased: <T, A extends FieldAlias> (args: AliasedArgs<T, A>) => AliasedClass<T, A>
+  Check: <T> (args: SchemaCheckArgs<T>) => ClassRuleDecorator<T>
   encode: {
     <T, A extends FieldAlias> (args: AliasedEncodeArgs<T, A>): AliasedRecord<T, A>
     <T> (args: EncodeArgs<T>): Record<string, unknown>
@@ -613,8 +616,12 @@ function encode ({
  * as `parse` does, its issues keeping their `code`, and gives its JSON Schema as Standard JSON Schema. `classOf` gives
  * the class a `Schema.standard` was made from, `undefined` for a field's or another library's schema.
  *
+ * `Check` is a class decorator for a rule on the parsed instance, run once every field passed, after the fields'
+ * `verify`, in the order written, a subclass running its parents' first; `false` or a message is an issue at `path`,
+ * or at the class itself.
+ *
  * `Omit`, `Pick`, `Partial`, `Merge` and `Aliased` make classes from classes, with copies of their fields (not their
- * methods), to parse with, extend or nest: `Omit` leaves out `keys`, `Pick` keeps only them, `Partial` makes every
+ * methods, nor their `Check` rules), to parse with, extend or nest: `Omit` leaves out `keys`, `Pick` keeps only them, `Partial` makes every
  * field optional, `Merge` joins several, a later class winning on a field they share, `Aliased` names every field by
  * the `FieldAlias` rule `alias`, replacing the aliases they had, a nested class keeping its own. A key that is no field
  * throws `TypeFailure`. `encode` of a class made by `Aliased` is typed: its keys as the rule computes them.
@@ -654,6 +661,17 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
         }),
       },
     }]))
+  },
+  Check: <T> ({ check, path }: SchemaCheckArgs<T>): ClassRuleDecorator<T> => {
+    if (typeof check !== 'function') throw new TypeFailure({ message: 'Schema.Check takes a function as check' })
+    if (path !== undefined && (typeof path !== 'string' || path === '')) {
+      throw new TypeFailure({ message: 'Schema.Check takes an input key as path' })
+    }
+
+    return ruleDecorator('Schema.Check', {
+      check: check as (instance: unknown) => boolean | string,
+      path,
+    })
   },
   standard: <O extends FieldSource> ({ of }: SourceArgs<O>): StandardSchema<FieldValue<O>> => {
     const standard = standardOf<FieldValue<O>>(specOf('Schema.standard', of))

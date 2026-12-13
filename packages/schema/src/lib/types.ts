@@ -49,6 +49,12 @@ export type FieldInput<This = unknown> = unknown extends This
   : { readonly [K in keyof This as This[K] extends (...args: never[]) => unknown ? never : K]?: unknown }
 
 /**
+ * @description The instance `verify` reads: the class `This` parsed, every field checked. `any` for a field declared
+ * outside a class, whose class is not inferred: a decorator typed for every class must take a rule typed for one.
+ */
+export type FieldInstance<This = unknown> = unknown extends This ? any : Readonly<This>
+
+/**
  * @description One problem with an input, as `ValidationFailure` lists it: `path` is the field it is about, by the
  * input keys its sender wrote (`address.city`, `ids[2]`, empty for the input itself), `code` its kind (`required`,
  * `invalid_type`, `too_small`, `too_big`, `invalid_format`, `not_multiple_of`, `invalid_value`, `not_unique`,
@@ -131,6 +137,13 @@ export type FieldOptions<T, This = unknown> = {
    * encoded otherwise.
    */
   secret?: boolean
+
+  /**
+   * @description A rule run once every field of the class passed, on the field's parsed value and the parsed instance:
+   * `false` or a message fails the field. Not run for a field left out or `null`; a field given as another's `of`
+   * takes none.
+   */
+  verify?: (value: T, instance: FieldInstance<This>) => boolean | string
 
   /**
    * @description Reads the field only when it returns `true` for the input, by property name; otherwise it is skipped
@@ -241,6 +254,27 @@ export type FieldValue<O> = O extends SchemaClass<infer T>
     : O extends FieldDecorator<infer T, any>
       ? T
       : never
+
+/**
+ * @description `Schema.Check` args: `check` reads the parsed instance once every field passed, `false` or a message
+ * failing it; the issue is at the input key `path`, or at the class itself when left out.
+ */
+export type SchemaCheckArgs<T> = {
+
+  /** @description The rule on the parsed instance: `false` or a message fails it. */
+  check: (instance: Readonly<T>) => boolean | string
+
+  /** @description The input key the issue is reported at; the class itself when left out. */
+  path?: string
+}
+
+/**
+ * @description A class decorator in both forms: legacy `(Class)` and standard `(Class, context)`, `T` inferred from
+ * the class decorated.
+ */
+export interface ClassRuleDecorator<T> {
+  (target: SchemaClass<T>, context?: ClassDecoratorContext): void
+}
 
 export type StandardIssue = {
   readonly code?: string

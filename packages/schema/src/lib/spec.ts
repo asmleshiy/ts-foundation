@@ -252,6 +252,67 @@ export const put = (target: Record<string, unknown>, key: string, value: unknown
 }
 
 /**
+ * @description A rule of a class, compiled once: run on the parsed instance once every field passed, it pushes its
+ * issue, under `parent`.
+ */
+export type RuleStep = (instance: Record<string, unknown>, issues: SchemaIssue[], parent: string) => void
+
+/**
+ * @description The issue a rule's verdict makes at `path`: none for `true`, a message's own, `Invalid value` for
+ * anything else; a rule that throws gives its error's message. Code `custom`.
+ */
+export const verdictIssueOf = (run: () => unknown, path: string): SchemaIssue | undefined => {
+  try {
+    const verdict = run()
+
+    if (verdict === true) return undefined
+
+    return {
+      code: 'custom',
+      message: typeof verdict === 'string' ? verdict : 'Invalid value',
+      path,
+    }
+  }
+  catch (caught: unknown) {
+    return {
+      code: 'custom',
+      message: thrownMessage(caught),
+      path,
+    }
+  }
+}
+
+/**
+ * @description A field's `verify`, compiled once: run on its value and the instance, its issue under its input key,
+ * with `message` applied; not run for a field left out or `null`. `undefined` for a field without one.
+ */
+export const verifyStepOf = (key: string, spec: Spec): RuleStep | undefined => {
+  const { message, verify } = spec.options
+
+  if (!verify) return undefined
+
+  const name = inputKeyOf({
+    key,
+    options: spec.options,
+  })
+
+  return (instance, issues, parent) => {
+    if (!Object.hasOwn(instance, key) || instance[key] === null) return
+
+    const found = verdictIssueOf(() => verify(instance[key], instance), pathOf(parent, name))
+
+    if (!found) return
+
+    issues.push(message === undefined
+      ? found
+      : {
+        ...found,
+        message,
+      })
+  }
+}
+
+/**
  * @description One field of a class, compiled once: it writes the field's value into `instance` or pushes its issues,
  * and leaves the field out when `when` is false or an optional key is missing. A missing key takes `default`, else is
  * `Required`, with `fallback` and `message` applied. Its issues are under its input key, the name its sender wrote.

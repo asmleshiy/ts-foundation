@@ -168,6 +168,7 @@ throw `TypeFailure`.
 | `before`      | Runs on the value as given, before it is checked                                      |
 | `check`       | An extra rule on the validated value: `false` or a message fails the field            |
 | `after`       | Runs on the validated value; its result is the field's value                          |
+| `verify`      | A rule on the value and the parsed instance, run once every field of the class passed |
 | `fallback`    | Replaces an invalid value instead of failing, a function called each time             |
 | `alias`       | The input key to read, write and name issues by, or a `FieldAlias` rule               |
 | `message`     | Replaces the message of every issue the field finds                                   |
@@ -179,7 +180,8 @@ throw `TypeFailure`.
 | `deprecated`  | Documents the field as deprecated; still read and written                             |
 
 A field runs `when`, then the missing case (`default`, `optional`), `before`, the conversion, its type and
-constraints, `check` and `after`. A failure takes `fallback`, or becomes an issue.
+constraints, `check` and `after`. A failure takes `fallback`, or becomes an issue. Once every field of the class
+passed, its fields' `verify` run, then its `Schema.Check` rules.
 
 ### Conversion
 
@@ -215,6 +217,52 @@ class Session {
 A key the class does not declare is not in the input; declare it (`Field.Allow({ optional: true })`) to read it.
 `when` skips a field without an issue; `check` fails it, with its message when it returns a string, and a `check`
 that throws becomes an issue with the thrown message.
+
+### `verify` and `Schema.Check`
+
+A rule comparing fields reads them parsed and typed with `verify`: it runs once every field of the class passed, on
+the field's value and the parsed instance, typed as the class. `check` reads the input as given (`date_from` a string
+or a timestamp); `verify` reads `date_from` as the `Date` it became.
+
+```ts
+class Period {
+
+  @Field.Date()
+  date_from: Date
+
+  @Field.Date({ verify: (date_to, { date_from }) => date_to > date_from || 'date_to must be after date_from' })
+  date_to: Date
+
+}
+```
+
+A rule that belongs to no field is a class decorator, `Schema.Check`, its issue at `path` (an input key) or at the
+class itself:
+
+```ts
+@Schema.Check({ check: ({ email, phone }) => Boolean(email ?? phone) || 'An email or a phone is required' })
+class Contact {
+
+  @Field.Email({ optional: true })
+  email?: string
+
+  @Field.String({ optional: true })
+  phone?: string
+
+}
+```
+
+- Neither runs when a field of the class failed: an invalid `date_from` is one issue, not two. A nested class's
+  failing rule fails its field, so the holder's rules do not run either.
+- `verify` is not run for a field left out or `null`; it fails the field at its own path, code `custom`, `message`
+  applied. A rule that throws becomes an issue with the thrown message.
+- Order: the fields' `verify` in declaration order, then the class's `Schema.Check` in the order written; a subclass
+  runs its parents' rules first.
+- `verify` travels with its field into `Omit`, `Pick`, `Partial`, `Merge` and `Aliased`. Under `Partial` a field it
+  reads may be missing, which its type does not show: check it is there when the class may be made `Partial`.
+  `Schema.Check` is not copied into a mapped class, which may lack the fields it reads.
+- A field given as another's `of` takes no `verify` (`TypeFailure`): it has no class to read.
+- The docs do not state these rules, as JSON Schema cannot; say them in a `description`.
 
 ## Parsing
 
@@ -314,8 +362,8 @@ const account = Schema.parse({
 | `Schema.Merge({ of: [A, B] })`  | the fields of all, a later class winning on a shared one |
 | `Schema.Aliased({ of, alias })` | every field under the `FieldAlias` rule                  |
 
-They copy field definitions, not methods, and can be parsed with, extended or nested. A key that is no field throws
-`TypeFailure`.
+They copy field definitions, not methods nor `Schema.Check` rules, and can be parsed with, extended or nested. A key
+that is no field throws `TypeFailure`.
 
 ```ts
 class UserPatch extends Schema.Partial({ of: User }) {}

@@ -1,7 +1,7 @@
 import { TypeFailure } from '@ts-foundation/core/exceptions'
 import { isStandardSchema } from '@ts-foundation/core/utils'
 
-import { fieldsOf, SPEC } from './registry'
+import { fieldsOf, rulesOf, SPEC } from './registry'
 import {
   Checked,
   Context,
@@ -19,7 +19,10 @@ import {
   PLAIN_ENCODE,
   put,
   Refs,
+  RuleStep,
   Spec,
+  verdictIssueOf,
+  verifyStepOf,
 } from './spec'
 import {
   JsonSchema,
@@ -33,13 +36,15 @@ const keyPathOf = (parent: string, key: PropertyKey): string =>
   typeof key === 'number' ? indexPathOf(parent, key) : pathOf(parent, String(key))
 
 /**
- * @description A class compiled for checking: the instances' prototype, one step per field in order, each field's
- * property and input key, and the input keys it reads, for `strict`.
+ * @description A class compiled for checking: the instances' prototype, one step per field in order, its rules (the
+ * fields' `verify` in order, then its `Schema.Check` rules), each field's property and input key, and the input keys
+ * it reads, for `strict`.
  */
 type ClassCheck = {
   keys: readonly (readonly [key: string, name: string])[]
   prototype: object
   read: ReadonlySet<string>
+  rules: readonly RuleStep[]
   steps: readonly FieldStep[]
 }
 
@@ -63,6 +68,14 @@ const classCheckOf = (of: SchemaClass<unknown>): ClassCheck => {
     keys,
     prototype: of.prototype as object,
     read: new Set(keys.map(([, name]) => name)),
+    rules: [
+      ...fields.flatMap(([key, spec]) => verifyStepOf(key, spec) ?? []),
+      ...rulesOf(of).map(({ check, path }): RuleStep => (instance, issues, parent) => {
+        const found = verdictIssueOf(() => check(instance), path === undefined ? parent : pathOf(parent, path))
+
+        if (found) issues.push(found)
+      }),
+    ],
     steps: fields.map(([key, spec]) => fieldStepOf(key, spec)),
   }
 
@@ -106,18 +119,25 @@ class ClassContext implements Context {
 
 /**
  * @description An instance of `of` made from its prototype, without its constructor, holding the checked fields of
- * `value`; or every issue found, under `parent`. With `strict`, a key the class does not read is an issue too.
+ * `value`; or every issue found, under `parent`. Its rules run once every field passed. With `strict`, a key the class
+ * does not read is an issue too.
  */
 export const checkClass = (of: SchemaClass<unknown>, value: unknown, parent: string, strict: boolean): Checked => {
   if (!isInput(value)) return issue('invalid_type', `Invalid input: expected object, received ${ kindOf(value) }`, parent)
 
-  const { keys, prototype, read, steps } = classCheckOf(of)
+  const { keys, prototype, read, rules, steps } = classCheckOf(of)
   const instance: Record<string, unknown> = Object.create(prototype)
   const issues: SchemaIssue[] = []
   const context = new ClassContext(value, strict, keys)
 
   for (const step of steps) {
     step(value, instance, issues, context, parent)
+  }
+
+  if (issues.length === 0) {
+    for (const rule of rules) {
+      rule(instance, issues, parent)
+    }
   }
 
   if (strict) {
@@ -245,11 +265,12 @@ export const checkStandard = (schema: StandardSchema, value: unknown, parent: st
 
 /**
  * @description The spec a `FieldSource` stands for: a field's own, or one checking an instance of a class. Anything
- * else throws `TypeFailure`.
+ * else throws `TypeFailure`, as does a field with `verify`, which only a field of a class runs.
  */
 export const specOf = (decorator: string, of: unknown): Spec => {
   const own = typeof of === 'function' ? (of as Partial<Record<typeof SPEC, Spec>>)[SPEC] : undefined
 
+  if (own?.options.verify) throw new TypeFailure({ message: `${ decorator } takes no field with verify as of; verify runs on a field of a class` })
   if (own) return own
 
   const source = classSourceOf(decorator, of)
