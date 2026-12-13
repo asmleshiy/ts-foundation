@@ -64,7 +64,14 @@ has none.
 
 `Array`, `Record` and `Json` take a field or a class as `of`, so they compose:
 `Field.Json({ of: Field.Record({ of: Price }) })`. `Schema` takes a schema of any Standard Schema library (zod,
-valibot, arktype); one that validates asynchronously throws `TypeFailure`.
+valibot, arktype); one that validates asynchronously throws `TypeFailure`. Its docs come from the library (Standard
+JSON Schema); a schema the library cannot document, such as zod's `z.coerce.date()`, throws `TypeFailure` when the
+decorator is applied, unless `json_schema` documents it.
+
+`Field.Schema` adds about 5 ns to the library's own check, but each one is a call of the library, which pays its
+setup every time: eight zod schemas checked one by one take about 1.7× one `z.object` holding them. Use the schema
+layer's own fields where they fit, and one `Field.Schema` of an object for a group of fields only another library
+can check.
 
 Where a field takes a class as `of`, it also takes an arrow function returning one, for a class that refers to itself
 or to one declared below it:

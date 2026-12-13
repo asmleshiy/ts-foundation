@@ -194,18 +194,29 @@ export const classJson = (of: SchemaClass<unknown>, refs: Refs): JsonSchema => {
 
 /**
  * @description The JSON Schema of the input a Standard Schema takes, when its library gives one (Standard JSON
- * Schema); otherwise any value.
+ * Schema); otherwise any value. A library that cannot write it, as zod for a date, throws `TypeFailure` naming
+ * `json_schema`, its error as `cause`.
  */
-export const standardJsonOf = (schema: StandardSchema): JsonSchema => {
+export const standardJsonOf = (decorator: string, schema: StandardSchema): JsonSchema | never => {
   const { jsonSchema } = schema['~standard']
 
   if (typeof jsonSchema?.input !== 'function') return {}
 
-  const json = { ...jsonSchema.input({ target: 'draft-2020-12' }) }
+  try {
+    const json = { ...jsonSchema.input({ target: 'draft-2020-12' }) }
 
-  delete json.$schema
+    delete json.$schema
 
-  return json
+    return json
+  }
+  catch (error: unknown) {
+    const reason = error instanceof Error ? error.message : String(error)
+
+    throw new TypeFailure({
+      cause: error,
+      message: `${ decorator }: its library cannot write the schema's JSON Schema (${ reason }); document it with json_schema`,
+    })
+  }
 }
 
 /**

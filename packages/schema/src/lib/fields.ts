@@ -455,7 +455,7 @@ const schemaField = <S extends StandardSchema> (args: SchemaFieldOptions<S>): Fi
     throw new TypeFailure({ message: 'Field.Schema takes a name made of letters, digits, _, . and -' })
   }
 
-  const json: JsonSchema = json_schema === undefined ? standardJsonOf(schema) : { ...json_schema }
+  const json: JsonSchema = json_schema === undefined ? standardJsonOf('Field.Schema', schema) : { ...json_schema }
 
   delete json.$schema
 
