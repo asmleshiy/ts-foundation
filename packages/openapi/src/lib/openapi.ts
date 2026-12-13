@@ -29,7 +29,29 @@ import {
 } from './types'
 
 type OpenApiApi = {
+
+  /**
+   * @description An OpenAPI 3.1 document built from operations given as plain data. A `:name` segment of a path is
+   * written `{name}`; a class given as `body` or a response's `of`, or a `Schema.standard` of one, is referred to under
+   * `components.schemas`, as `Schema.openapi` names it; a Standard Schema is written in place by its library's JSON
+   * Schema, a request's input and a response's output, or `json_schema`, and under the components when given a `name`,
+   * which one referring to itself requires. `query`, `params` and `headers` give one parameter per field of a class,
+   * named by its alias, required as the field is, or per property of an object schema, required when listed in
+   * `required`; a path parameter always; a path's `{name}` none names is documented as a string. A schema whose library
+   * gives no JSON Schema, or throws writing one, throws `TypeFailure` naming the operation and the side. The document's
+   * `responses` are added to every operation not giving that status, `schemas` adds classes no operation names, and
+   * `envelope` wraps the schema of every response with JSON content (`application/json`, `*+json`). A body or a
+   * response is JSON unless its media type says otherwise; a response given a media type and no schema documents that
+   * content without one, and its `headers` are documented by name. Two operations of one method and path, or a response
+   * with both `of` and `schema`, throw `TypeFailure`.
+   */
   document: (args: OpenApiDocumentArgs) => OpenApiDocument
+
+  /**
+   * @description The HTML of a Scalar API reference reading the document from `url`, or letting its reader choose among
+   * `sources`, one of the two given or it throws `TypeFailure`; `nonce` lets a Content Security Policy allow its
+   * scripts.
+   */
   page: (args: OpenApiPageArgs) => string
 }
 
@@ -578,24 +600,8 @@ const page = ({
 /**
  * @description OpenAPI documents of HTTP APIs whose requests and responses are `Field.*` classes or Standard Schemas.
  *
- * `document` builds an OpenAPI 3.1 document from operations given as plain data. A `:name` segment of a path is
- * written `{name}`; a class given as `body` or a response's `of`, or a `Schema.standard` of one, is referred to under
- * `components.schemas`, as `Schema.openapi` names it; a Standard Schema is written in place by its library's JSON
- * Schema, a request's input and a response's output, or `json_schema`, and under the components when given a `name`,
- * which one referring to itself requires. `query`, `params` and `headers` give one parameter per field of a class,
- * named by its alias, required as the field is, or per property of an object schema, required when listed in
- * `required`; a path parameter always; a path's `{name}` none names is documented as a string. A schema whose
- * library gives no JSON Schema, or throws writing one, throws `TypeFailure` naming the operation and the
- * side. The document's `responses`
- * are added to every operation not giving that status, `schemas` adds classes no operation names, and `envelope` wraps
- * the schema of every response with JSON content (`application/json`, `*+json`). A body or a response is JSON unless
- * its media type says otherwise; a response given a media type and no schema documents that content without one, and
- * its `headers` are documented by name. Two operations of one method and path, or a response with both `of` and
- * `schema`, throw `TypeFailure`.
- *
- * `page` gives the HTML of a Scalar API reference reading the document from `url`, or letting its reader choose
- * among `sources`, one of the two given or it throws `TypeFailure`; `nonce` lets a Content Security Policy allow its
- * scripts.
+ * `document` builds an OpenAPI 3.1 document from operations given as plain data, `page` the HTML of a Scalar API
+ * reference reading it. Hover a member for what it does.
  *
  * @example
  *

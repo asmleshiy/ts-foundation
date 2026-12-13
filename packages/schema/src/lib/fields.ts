@@ -73,28 +73,106 @@ import {
 } from './types'
 
 /**
- * @description `This`, the class of the field decorated, is inferred; it types the input of `when` and `check`.
+ * @description `This`, the class of the field decorated, is inferred; it types the input of `when` and `check`, and the
+ * instance of `verify`.
  */
 type FieldFactories = {
+
+  /** @description Any value, kept as given. */
   Allow: <This = unknown> (args?: FieldOptions<unknown, This>) => FieldDecorator<unknown, This>
+
+  /**
+   * @description A list of `of`, a field (`Field.Int()`) or a class, each item going through its options; `min`, `max`
+   * and `unique` (objects and dates compared by their JSON) bound it. For example `@Field.Array({ max: 10, of:
+   * Field.Uuid() }) ids: string[]`.
+   */
   Array: <O extends FieldSource, This = unknown> (args: ArrayOptions<O, This>) => FieldDecorator<FieldValue<O>[], This>
+
+  /** @description A boolean, converted from `'true'`, `'false'`, `'1'` and `'0'`. */
   Boolean: <This = unknown> (args?: FieldOptions<boolean, This>) => FieldDecorator<boolean, This>
+
+  /**
+   * @description A `Date`, converted from ISO 8601 text (a time without a zone being UTC) and from timestamps, in digits
+   * or as numbers; `min` and `max` bound it. Encoded as an ISO string.
+   */
   Date: <This = unknown> (args?: DateOptions<This>) => FieldDecorator<Date, This>
+
+  /**
+   * @description An email address: dotted local parts of letters, digits and `_ ' + -`, and a domain ending in a
+   * top-level domain of two letters or more; takes `String`'s options.
+   */
   Email: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
+
+  /**
+   * @description One of the values of `of`, an enum object or a list; a number is converted from text. For example
+   * `@Field.Enum({ of: ['new', 'sent'] }) status: 'new' | 'sent'`.
+   */
   Enum: <const E extends EnumSource, This = unknown> (args: EnumOptions<E, This>) => FieldDecorator<EnumValue<E>, This>
+
+  /**
+   * @description A number, converted from numeric text; `min`, `max` and `multiple_of` bound it, `round` rounds it to
+   * that many decimal places.
+   */
   Float: <This = unknown> (args?: FloatOptions<This>) => FieldDecorator<number, This>
+
+  /** @description An integer, converted from numeric text; `min`, `max` and `multiple_of` bound it. */
   Int: <This = unknown> (args?: NumberOptions<This>) => FieldDecorator<number, This>
+
+  /**
+   * @description JSON text, parsed and checked as `of`, a field or a class; a value already parsed is checked as is.
+   * Encoded as text. For example `@Field.Json({ of: Field.Record({ of: Price }) }) prices: Record<string, Price>`.
+   */
   Json: <O extends FieldSource, This = unknown> (args: JsonOptions<O, This>) => FieldDecorator<FieldValue<O>, This>
+
+  /**
+   * @description An instance of the class `of`, or of the class an arrow function given as `of` returns, called on
+   * first use, for a class that refers to itself or to one declared below it. For example `@Field.Object({ of: Address
+   * }) address: Address`.
+   */
   Object: <T, This = unknown> (args: ObjectOptions<T, This>) => FieldDecorator<T, This>
+
+  /**
+   * @description An instance of one of several classes, picked by the value of the input key `by` (a discriminated
+   * union); every class declares a field read under `by`. Documented as `oneOf` its classes, with a `discriminator` in
+   * `Schema.openapi`. For example `@Field.OneOf({ by: 'kind', of: { bank: BankPayment, card: CardPayment } }) payment:
+   * BankPayment | CardPayment`.
+   */
   OneOf: <const M extends OneOfSource, This = unknown> (args: OneOfOptions<M, This>) => FieldDecorator<OneOfValue<M>, This>
+
+  /**
+   * @description An object of `of` values, a field or a class; `key` checks every key, `min` and `max` bound the count.
+   * For example `@Field.Record({ key: Field.Uuid(), of: Field.Int() }) stock: Record<string, number>`.
+   */
   Record: <O extends FieldSource, K extends string = string, This = unknown> (
     args: RecordOptions<O, K, This>,
   ) => FieldDecorator<Record<K, FieldValue<O>>, This>
+
+  /**
+   * @description The output of a schema of any Standard Schema library (zod, valibot, arktype), validated
+   * synchronously; one validating asynchronously throws `TypeFailure` when used. Documented with `json_schema`, or what
+   * its library gives as Standard JSON Schema. For example `@Field.Schema({ schema: z.string().regex(/^[a-z-]+$/) })
+   * slug: string`.
+   */
   Schema: <S extends StandardSchema, This = unknown> (
     args: SchemaFieldOptions<S, This>,
   ) => FieldDecorator<StandardOutput<S>, This>
+
+  /**
+   * @description A string; `trim` and `case` normalise it before `min`, `max` and `pattern` check it. For example
+   * `@Field.String({ case: 'lower', max: 100, trim: true }) q: string`.
+   */
   String: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
+
+  /**
+   * @description A URL, trimmed, with a protocol in `protocols` (`['http:', 'https:']` unless given); takes `String`'s
+   * options.
+   */
   Url: <This = unknown> (args?: UrlOptions<This>) => FieldDecorator<string, This>
+
+  /**
+   * @description A UUID of versions 1 to 8 with the RFC 9562 variant, or the nil or max UUID, in any letter case; takes
+   * `String`'s options.
+   */
   Uuid: <This = unknown> (args?: StringOptions<This>) => FieldDecorator<string, This>
 }
 
@@ -590,16 +668,9 @@ const schemaField = <S extends StandardSchema> (args: SchemaFieldOptions<S>): Fi
 
 /**
  * @description Field decorators: each declares a field of a class for `Schema.parse`, in both decorator forms, with
- * the options of `FieldOptions` and those of its type. Strings are converted into the field's type before it is
- * checked: `Int` and `Float` from numbers in text, `Boolean` from `'true'`, `'false'`, `'1'` and `'0'`, `Date` from
- * ISO 8601 strings (a time without a zone being UTC) and timestamps, which it also takes as numbers, `Enum` a number
- * from text. `Allow` keeps the value as given.
- *
- * `Array`, `Record` and `Json` take a field or a class as `of`, each element going through that field's options, and
- * compose: `Field.Json({ of: Field.Record({ of: Price }) })`. `Object` takes a class, `OneOf` one of several classes,
- * picked by the value of its `by` key. `Json` parses a string and
- * checks the result, or checks a value already parsed. `Schema` takes a schema of any Standard Schema library; one
- * that validates asynchronously throws `TypeFailure` when used.
+ * the options every field takes (`FieldOptions`) and those of its type. A string is converted into the field's type
+ * before it is checked, unless `coerce: false`. `Array`, `Record` and `Json` take a field or a class as `of`, so they
+ * compose: `Field.Json({ of: Field.Record({ of: Price }) })`. Hover a member for what it takes.
  *
  * @example
  *

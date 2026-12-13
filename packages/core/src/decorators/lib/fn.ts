@@ -20,27 +20,133 @@ import { TraceFn } from './trace'
 import { TryCatchFn } from './try-catch'
 
 type FnDecorators = {
+
+  /**
+   * @description The function form of `Method.Args`: `Fn.Args(args)(fn)` returns a wrapper of `fn`'s type. See
+   * {@link ArgsFn}.
+   */
   Args: typeof ArgsFn
+
+  /**
+   * @description The function form of `Method.Broadcast`: `Fn.Broadcast(args)(fn)` returns a wrapper of `fn`'s type.
+   * See {@link BroadcastFn}.
+   */
   Broadcast: typeof BroadcastFn
+
+  /**
+   * @description The function form of `Method.BroadcastListener`: `Fn.BroadcastListener(args)(fn)` returns a wrapper of
+   * `fn`'s type and name, and `fn` listens until `TsFoundation.dispose(wrapper)`. See {@link BroadcastListenerFn}.
+   */
   BroadcastListener: typeof BroadcastListenerFn
+
+  /**
+   * @description The function form of `Method.Bulk`: `Fn.Bulk(args)(fn)` returns a wrapper of `fn`'s type that owns its
+   * state. See {@link BulkFn}.
+   */
   Bulk: typeof BulkFn
+
+  /**
+   * @description Applies a stack of wrappers to `fn` in one call, the first outermost: `Fn.compose(a, b, fn)` is
+   * `a(b(fn))`. See {@link compose}.
+   */
   compose: typeof compose
+
+  /**
+   * @description The function form of `Method.Concurrency`: `Fn.Concurrency(args)(fn)` returns a wrapper of `fn`'s type
+   * that owns its state. See {@link ConcurrencyFn}.
+   */
   Concurrency: typeof ConcurrencyFn
+
+  /**
+   * @description The function form of `Method.Cron`: `Fn.Cron(args)(fn)` returns a wrapper of `fn`'s type and name, and
+   * `fn` runs at the times of `at` until `TsFoundation.dispose(wrapper)`. See {@link CronFn}.
+   */
   Cron: typeof CronFn
+
+  /**
+   * @description The function form of `Method.Delay`: `Fn.Delay(args)(fn)` returns a wrapper of `fn`'s type that owns
+   * its state. See {@link DelayFn}.
+   */
   Delay: typeof DelayFn
+
+  /**
+   * @description The function form of `Method.Filter`: `Fn.Filter(args)(fn)` returns a wrapper of `fn`'s type. See
+   * {@link FilterFn}.
+   */
   Filter: typeof FilterFn
+
+  /**
+   * @description Drops a cached result of a shared `Instance` or `HashTable` before its `ttl_ms`, in every process. See
+   * {@link forget}.
+   */
   forget: typeof forget
+
+  /**
+   * @description The function form of `Method.HashTable`: `Fn.HashTable(args)(fn)` returns a wrapper of `fn`'s type
+   * that owns its state. See {@link HashTableFn}.
+   */
   HashTable: typeof HashTableFn
+
+  /**
+   * @description The function form of `Method.Instance`: `Fn.Instance(args)(fn)` returns a wrapper of `fn`'s type that
+   * owns its state. See {@link InstanceFn}.
+   */
   Instance: typeof InstanceFn
+
+  /**
+   * @description The function form of `Method.Interval`: `Fn.Interval(args)(fn)` returns a wrapper of `fn`'s type and
+   * name, and `fn` runs every `every_ms` until `TsFoundation.dispose(wrapper)`. See {@link IntervalFn}.
+   */
   Interval: typeof IntervalFn
+
+  /**
+   * @description The function form of `Method.Once`: `Fn.Once(args)(fn)` returns a wrapper of `fn`'s type that owns its
+   * state. See {@link OnceFn}.
+   */
   Once: typeof OnceFn
+
+  /**
+   * @description The function form of `Method.Retry`: `Fn.Retry(args)(fn)` returns a wrapper of `fn`'s type that owns
+   * its state. See {@link RetryFn}.
+   */
   Retry: typeof RetryFn
+
+  /**
+   * @description The function form of `Method.Return`: `Fn.Return(args)(fn)` returns a wrapper of `fn`'s type. See
+   * {@link ReturnFn}.
+   */
   Return: typeof ReturnFn
+
+  /**
+   * @description The function form of `Method.Single`: `Fn.Single(args)(fn)` returns a wrapper of `fn`'s type that owns
+   * its state. See {@link SingleFn}.
+   */
   Single: typeof SingleFn
+
+  /**
+   * @description The function form of `Method.Throttle`: `Fn.Throttle(args)(fn)` returns a wrapper of `fn`'s type that
+   * owns its state. See {@link ThrottleFn}.
+   */
   Throttle: typeof ThrottleFn
+
+  /**
+   * @description The function form of `Method.Timeout`: `Fn.Timeout(args)(fn)` returns a wrapper of `fn`'s type. See
+   * {@link TimeoutFn}.
+   */
   Timeout: typeof TimeoutFn
+
+  /**
+   * @description The function form of `Method.Trace`: `Fn.Trace(args)(fn)` returns a wrapper of `fn`'s type, its spans
+   * named after the function. See {@link TraceFn}.
+   */
   Trace: typeof TraceFn
+
+  /**
+   * @description The function form of `Method.TryCatch`: `Fn.TryCatch(args)(fn)` returns a wrapper of `fn`'s type that
+   * owns its state. See {@link TryCatchFn}.
+   */
   TryCatch: typeof TryCatchFn
+
 }
 
 /**

@@ -70,8 +70,19 @@ export function Active (): <C extends Constructor> (constructor: C, context?: Cl
 }
 
 type ClassDecorators = {
+
+  /**
+   * @description Makes each instance of the class active from its creation, under legacy decorators. See
+   * {@link Active}.
+   */
   Active: typeof Active
+
+  /**
+   * @description Checks at compile time that the class's static side implements `T`; does nothing at runtime. See
+   * {@link StaticInterface}.
+   */
   StaticInterface: typeof StaticInterface
+
 }
 
 /**
