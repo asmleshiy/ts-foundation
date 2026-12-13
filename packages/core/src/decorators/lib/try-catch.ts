@@ -305,7 +305,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
       })
     }
 
-    if (resolve) return resolve(issue)
+    if (resolve) return resolve(issue, ...(params as P))
 
     throw issue
   }
@@ -354,8 +354,8 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * across nested or stacked `TryCatch` decorators and never for a canceled operation; once reported, `issue.reported`
  * is `true`, so a handler skips its own log line. With a telemetry hook in its scope, the issue is also recorded as an
  * exception event on the active span, once, reported or not, and a report carries the span's `trace_id` and
- * `span_id`. With `resolve`, the issue becomes the call's result (or `resolve` throws its own); without it, the issue
- * is thrown.
+ * `span_id`. With `resolve`, the issue becomes the call's result (or `resolve` throws its own); it takes the issue, then
+ * the call's arguments, so a fallback or a failure of the caller's can use them. Without it, the issue is thrown.
  *
  * The logging filters, `resolve` and a decorator stacked above `TryCatch` see the issue, not the original error: match
  * an error no transformer recognises with `if: e => isFailure(e) && e.cause instanceof VendorError`. A `Retry` matching
@@ -395,6 +395,15 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  *     resolve: () => undefined,
  *   })
  *   async avatar (id: string): Promise<Avatar | undefined> { … }
+ *
+ *   @Method.TryCatch({
+ *     resolve: (e, id: string) => {
+ *       if (e instanceof NotFoundFailure) return Settings.defaults(id)
+ *
+ *       throw new UpstreamFailure({ args: { id }, cause: e })
+ *     },
+ *   })
+ *   async settings (id: string): Promise<Settings> { … }
  *
  * }
  * ```

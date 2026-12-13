@@ -232,6 +232,24 @@ describe('Fn', () => {
 
     })
 
+    describe('when TryCatch resolves', () => {
+
+      it('should hand resolve the arguments of the call', async () => {
+        // Given:
+        const find = vi.fn(async (key: string, page: number): Promise<string> => {
+          throw new Error(`${ key }${ page }`)
+        })
+        const sut = Fn.TryCatch({ resolve: (e, key: string, page: number) => `${ key }:${ page }` })(find)
+
+        // When:
+        const result = await sut(value, 2)
+
+        // Then:
+        expect(result).toBe(`${ value }:2`)
+      })
+
+    })
+
     describe('when a shared mode is used', () => {
 
       it('should keep the result in the registered store', async () => {

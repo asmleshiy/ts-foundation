@@ -1024,9 +1024,10 @@ export type TryCatchArgs<P extends unknown[], T> = {
 
   /**
    * Turns the issue into the call's result, or throws its own; without it, the issue is thrown as is, so a resolver
-   * that only rethrows, such as `Resolve.throwIssue`, is not needed.
+   * that only rethrows, such as `Resolve.throwIssue`, is not needed. It takes the issue, then the call's arguments as
+   * the method received them.
    */
-  resolve?: (e: Issue) => T
+  resolve?: (e: Issue, ...params: P) => T
 
   /**
    * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.

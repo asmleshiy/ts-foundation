@@ -518,12 +518,28 @@ const head = Value.first(rows)
 | `asVoid`             | drops a result in a promise chain                                                          |
 
 `toIssue` keeps any issue as it is; `Output.fromError` keeps a cancel as the output's cancel and wraps an issue that
-is not a failure. In `TryCatch`, `resolve` receives the issue already, and leaving it out throws that issue as is.
+is not a failure. In `TryCatch`, `resolve` receives the issue already, then the call's arguments, and leaving it out
+throws that issue as is.
 
 ```ts
 await sync()
   .then(Resolve.asVoid)
   .catch(Resolve.canceledOrThrow)
+```
+
+```ts
+class Profiles {
+
+  @Method.TryCatch({
+    resolve: (e, id: string) => {
+      if (e instanceof NotFoundFailure) return Profile.guest(id)
+
+      throw new UpstreamFailure({ args: { id }, cause: e })
+    },
+  })
+  async find (id: string): Promise<Profile> { … }
+
+}
 ```
 
 ### Output
