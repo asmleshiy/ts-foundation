@@ -237,30 +237,63 @@ export const checkStandard = (schema: StandardSchema, value: unknown, parent: st
  * else throws `TypeFailure`.
  */
 export const specOf = (decorator: string, of: unknown): Spec => {
-  if (typeof of !== 'function') {
-    throw new TypeFailure({ message: `${ decorator } takes a field or a class as of` })
-  }
-
-  const own = (of as Partial<Record<typeof SPEC, Spec>>)[SPEC]
+  const own = typeof of === 'function' ? (of as Partial<Record<typeof SPEC, Spec>>)[SPEC] : undefined
 
   if (own) return own
 
-  if (!isClass(of)) throw new TypeFailure({ message: `${ decorator } takes a field or a class as of` })
+  const source = classSourceOf(decorator, of)
+
+  if (!source) throw new TypeFailure({ message: `${ decorator } takes a field, a class or a function returning one as of` })
 
   return {
-    encode: (value, context) => encodeClass(of, value, context),
-    json: ({ ref }) => ref(of),
+    encode: (value, context) => encodeClass(source(), value, context),
+    json: ({ ref }) => ref(source()),
     options: {},
-    validate: (value, path, { strict }) => checkClass(of, value, path, strict),
+    source,
+    validate: (value, path, { strict }) => checkClass(source(), value, path, strict),
   }
 }
 
 /**
- * @description `true` for a class: a function that is neither a field decorator nor a Standard Schema, as an ArkType
- * type is.
+ * @description A function that is neither a field decorator nor a Standard Schema, as an ArkType type is.
  */
-export const isClass = (of: unknown): of is SchemaClass<unknown> =>
+const isPlainFunction = (of: unknown): of is (...args: never[]) => unknown =>
   typeof of === 'function' && !(SPEC in of) && !isStandardSchema(of)
+
+/**
+ * @description `true` for a class: a plain function with its own `prototype`, which every class has.
+ */
+export const isClass = (of: unknown): of is SchemaClass<unknown> => isPlainFunction(of) && Object.hasOwn(of, 'prototype')
+
+/**
+ * @description `true` for a lazy reference to a class, `() => Class`: a plain function without a `prototype`, as an
+ * arrow function is.
+ */
+const isLazyClass = (of: unknown): of is () => unknown => isPlainFunction(of) && !Object.hasOwn(of, 'prototype')
+
+/**
+ * @description The class `of` names, now or lazily: a class as is, a lazy reference called on first use and kept; it
+ * returning anything but a class throws `TypeFailure` then. `undefined` for anything else.
+ */
+export const classSourceOf = (decorator: string, of: unknown): (() => SchemaClass<unknown>) | undefined => {
+  if (isClass(of)) return () => of
+
+  if (!isLazyClass(of)) return undefined
+
+  let resolved: SchemaClass<unknown> | undefined
+
+  return () => {
+    if (resolved) return resolved
+
+    const Class = of()
+
+    if (!isClass(Class)) throw new TypeFailure({ message: `${ decorator } takes a class from the function given as of` })
+
+    resolved = Class
+
+    return resolved
+  }
+}
 
 /**
  * @description `true` for a Standard Schema, an object or a function carrying `~standard`.

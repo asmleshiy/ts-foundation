@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
-    "typecheck": "tsc && tsc -p examples",
+    "typecheck": "tsc && tsc -p examples && tsc -p packages/schema/standard-decorators",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",

@@ -67,8 +67,8 @@ export type Spec = {
   encode?: (value: unknown, context: EncodeContext) => unknown
   json?: (refs: Refs) => JsonSchema
   kind?: string
-  of?: SchemaClass<unknown>
   options: FieldOptions<any>
+  source?: () => SchemaClass<unknown>
   validate: (value: unknown, path: string, context: Context) => Checked
 }
 

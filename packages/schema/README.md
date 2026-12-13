@@ -66,6 +66,36 @@ has none.
 `Field.Json({ of: Field.Record({ of: Price }) })`. `Schema` takes a schema of any Standard Schema library (zod,
 valibot, arktype); one that validates asynchronously throws `TypeFailure`.
 
+Where a field takes a class as `of`, it also takes an arrow function returning one, for a class that refers to itself
+or to one declared below it:
+
+```ts
+class Category {
+
+  @Field.String()
+  name: string
+
+  @Field.Array({ of: () => Category })
+  children: Category[]
+
+  @Field.Object({ of: () => Owner, optional: true })
+  owner?: Owner
+
+}
+
+class Owner {
+
+  @Field.Array({ of: () => Category })
+  categories: Category[]
+
+}
+```
+
+Under standard decorators, `of: Category` inside `Category` does not compile (TS2449, the class is read while it is
+being defined), and in either form a class declared below is not there yet. The function is called on first use and
+its class kept; it returning anything but a class throws `TypeFailure` then. Write an arrow function: a
+`function () { … }` has a `prototype`, as a class does, and is read as one.
+
 - `Email` takes dotted local parts of letters, digits and `_ ' + -`, and a domain ending in a top-level domain of two
   letters or more: no quoted names, IP literals or non-ASCII letters.
 - `Uuid` takes versions 1 to 8 with the RFC 9562 variant, and the nil and max UUIDs, in any letter case.

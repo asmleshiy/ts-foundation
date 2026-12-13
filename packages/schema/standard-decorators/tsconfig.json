@@ -1,0 +1,8 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "experimentalDecorators": false,
+    "lib": ["es2022", "esnext.decorators"]
+  },
+  "include": ["."]
+}

@@ -224,18 +224,22 @@ export interface FieldDecorator<T, This = unknown> {
 }
 
 /**
- * @description What a field holding others takes as `of`: a field (`Field.Int()`) or a class.
+ * @description What a field holding others takes as `of`: a field (`Field.Int()`), a class, or an arrow function
+ * returning a class (`() => Tree`), called on first use.
  */
-export type FieldSource = FieldDecorator<any, any> | SchemaClass<object>
+export type FieldSource = FieldDecorator<any, any> | SchemaClass<object> | (() => SchemaClass<object>)
 
 /**
- * @description The type of the values a `FieldSource` gives.
+ * @description The type of the values a `FieldSource` gives. A lazy reference is matched before a field: a function
+ * without parameters is assignable to a decorator's type.
  */
 export type FieldValue<O> = O extends SchemaClass<infer T>
   ? T
-  : O extends FieldDecorator<infer T, any>
+  : O extends () => SchemaClass<infer T>
     ? T
-    : never
+    : O extends FieldDecorator<infer T, any>
+      ? T
+      : never
 
 export type StandardIssue = {
   readonly code?: string
@@ -298,8 +302,11 @@ export type ObjectOptions<T, This = unknown> = Combine<
   & FieldOptions<T, This>
   & {
 
-    /** @description The class the value is checked as, nested. */
-    of: SchemaClass<T>
+    /**
+     * @description The class the value is checked as, nested; or an arrow function returning it, called on first use,
+     * for a class that refers to itself or to one declared below it.
+     */
+    of: SchemaClass<T> | (() => SchemaClass<T>)
   }
 >
 

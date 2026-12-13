@@ -666,7 +666,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       json: documentElement(spec, refs),
       key,
       kind: spec.kind ?? 'Field',
-      ...spec.of ? { of: spec.of } : {},
+      ...spec.source ? { of: spec.source() } : {},
       options: spec.options,
       serializer: serializerOf(spec),
     }))

@@ -3,8 +3,8 @@ import { TypeFailure } from '@ts-foundation/core/exceptions'
 import {
   checkClass,
   checkStandard,
+  classSourceOf,
   encodeClass,
-  isClass,
   isStandard,
   specOf,
   standardJsonOf,
@@ -274,15 +274,16 @@ const enumField = <const E extends EnumSource> (args: EnumOptions<E>): FieldDeco
 
 const objectField = <T> (args: ObjectOptions<T>): FieldDecorator<T> => {
   const { of } = args || {}
+  const source = classSourceOf('Field.Object', of)
 
-  if (!isClass(of)) throw new TypeFailure({ message: 'Field.Object takes a class as of' })
+  if (!source) throw new TypeFailure({ message: 'Field.Object takes a class or a function returning one as of' })
 
   return fieldDecorator('Field.Object', {
-    encode: (value, context) => encodeClass(of, value, context),
-    of,
-    json: ({ ref }) => ref(of),
+    encode: (value, context) => encodeClass(source(), value, context),
+    json: ({ ref }) => ref(source()),
     options: args,
-    validate: (value, path, { strict }) => checkClass(of, value, path, strict),
+    source,
+    validate: (value, path, { strict }) => checkClass(source(), value, path, strict),
   })
 }
 
