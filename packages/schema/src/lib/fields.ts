@@ -29,13 +29,14 @@ import {
   isDefinitionName,
   refersToItself,
 } from './definitions'
-import { fieldDecorator } from './registry'
+import { fieldDecorator, fieldsOf } from './registry'
 import {
   Checked,
   documentElement,
   elementCheckOf,
   encodeElement,
   indexPathOf,
+  inputKeyOf,
   isInput,
   issue,
   kindOf,
@@ -58,7 +59,11 @@ import {
   JsonSchema,
   NumberOptions,
   ObjectOptions,
+  OneOfOptions,
+  OneOfSource,
+  OneOfValue,
   RecordOptions,
+  SchemaClass,
   SchemaFieldOptions,
   SchemaIssue,
   StandardOutput,
@@ -81,6 +86,7 @@ type FieldFactories = {
   Int: <This = unknown> (args?: NumberOptions<This>) => FieldDecorator<number, This>
   Json: <O extends FieldSource, This = unknown> (args: JsonOptions<O, This>) => FieldDecorator<FieldValue<O>, This>
   Object: <T, This = unknown> (args: ObjectOptions<T, This>) => FieldDecorator<T, This>
+  OneOf: <const M extends OneOfSource, This = unknown> (args: OneOfOptions<M, This>) => FieldDecorator<OneOfValue<M>, This>
   Record: <O extends FieldSource, K extends string = string, This = unknown> (
     args: RecordOptions<O, K, This>,
   ) => FieldDecorator<Record<K, FieldValue<O>>, This>
@@ -288,6 +294,122 @@ const objectField = <T> (args: ObjectOptions<T>): FieldDecorator<T> => {
 }
 
 /**
+ * @description One class of a `Field.OneOf`: the value of `by` choosing it as `tag`, and the property of its field read
+ * under `by` as `key`.
+ */
+type Variant = {
+  Class: SchemaClass<unknown>
+  key: string
+  tag: string
+}
+
+/**
+ * @description The variants of a `Field.OneOf`, resolved on first call and kept: each class's lazy reference called,
+ * and its field read under `by` found; a class without one throws `TypeFailure` then.
+ */
+const variantsOf = (by: string, sources: readonly (readonly [tag: string, source: () => SchemaClass<unknown>])[]): () => ReadonlyMap<string, Variant> => {
+  let resolved: ReadonlyMap<string, Variant> | undefined
+
+  return () => {
+    if (resolved) return resolved
+
+    resolved = new Map(sources.map(([tag, source]) => {
+      const Class = source()
+      const declared = [...fieldsOf(Class)].find(([key, { options }]) => inputKeyOf({
+        key,
+        options,
+      }) === by)
+
+      if (!declared) throw new TypeFailure({ message: `Field.OneOf takes classes declaring ${ by }; ${ Class.name } does not` })
+
+      return [tag, {
+        Class,
+        key: declared[0],
+        tag,
+      }]
+    }))
+
+    return resolved
+  }
+}
+
+/**
+ * @description The variant an instance is written by: the one whose class made it, else one it is an instance of,
+ * else the one its `by` field names.
+ */
+const variantOfInstance = (variants: ReadonlyMap<string, Variant>, value: Readonly<Record<string, unknown>>): Variant | undefined => {
+  const all = [...variants.values()]
+  const prototype: unknown = Object.getPrototypeOf(value)
+
+  return all.find(({ Class }) => Class.prototype === prototype)
+    ?? all.find(({ Class }) => value instanceof Class)
+    ?? all.find(({ key, tag }) => {
+      const held = value[key]
+
+      return (typeof held === 'string' || typeof held === 'number') && String(held) === tag
+    })
+}
+
+const oneOfField = <M extends OneOfSource> (args: OneOfOptions<M>): FieldDecorator<OneOfValue<M>> => {
+  const { by, of } = args || {}
+
+  if (typeof by !== 'string' || by === '') throw new TypeFailure({ message: 'Field.OneOf takes an input key as by' })
+  if (!isInput(of) || Object.keys(of).length === 0) {
+    throw new TypeFailure({ message: 'Field.OneOf takes a map of its by values to classes as of' })
+  }
+
+  const sources = Object.entries(of).map(([tag, given]) => {
+    const source = classSourceOf('Field.OneOf', given)
+
+    if (!source) throw new TypeFailure({ message: `Field.OneOf takes a class or a function returning one for ${ tag }` })
+
+    return [tag, source] as const
+  })
+  const variants = variantsOf(by, sources)
+  const expected = sources.map(([tag]) => JSON.stringify(tag)).join('|')
+
+  return fieldDecorator('Field.OneOf', {
+    encode: (value, context) => {
+      if (!isInput(value)) return value
+
+      const variant = variantOfInstance(variants(), value)
+
+      if (!variant) throw new TypeFailure({ message: `Field.OneOf: the value is of none of its classes, nor names one by ${ by }` })
+
+      return encodeClass(variant.Class, value, context)
+    },
+    json: refs => {
+      const written = [...variants().values()].map(({ Class, tag }) => [tag, refs.ref(Class)] as const)
+      const schema: JsonSchema = { oneOf: written.map(([, ref]) => ref) }
+
+      if (!refs.discriminator) return schema
+
+      return {
+        ...schema,
+        discriminator: {
+          mapping: Object.fromEntries(written.map(([tag, ref]) => [tag, ref.$ref])),
+          propertyName: by,
+        },
+      }
+    },
+    options: args,
+    validate: (value, path, { strict }) => {
+      const resolved = variants()
+
+      if (!isInput(value)) return issue('invalid_type', `Invalid input: expected object, received ${ kindOf(value) }`, path)
+
+      const chosen = value[by]
+      const variant = typeof chosen === 'string' || typeof chosen === 'number' ? resolved.get(String(chosen)) : undefined
+
+      if (!variant) return issue('invalid_union', `Invalid option: expected ${ by } to be one of ${ expected }`, pathOf(path, by))
+
+      return checkClass(variant.Class, value, path, strict)
+    },
+    variants: () => Object.fromEntries([...variants().values()].map(({ Class, tag }) => [tag, Class])),
+  })
+}
+
+/**
  * @description What tells items apart for `unique`: a primitive itself, an object or a date by its JSON.
  */
 const uniqueKeyOf = (value: unknown): unknown =>
@@ -474,7 +596,8 @@ const schemaField = <S extends StandardSchema> (args: SchemaFieldOptions<S>): Fi
  * from text. `Allow` keeps the value as given.
  *
  * `Array`, `Record` and `Json` take a field or a class as `of`, each element going through that field's options, and
- * compose: `Field.Json({ of: Field.Record({ of: Price }) })`. `Object` takes a class. `Json` parses a string and
+ * compose: `Field.Json({ of: Field.Record({ of: Price }) })`. `Object` takes a class, `OneOf` one of several classes,
+ * picked by the value of its `by` key. `Json` parses a string and
  * checks the result, or checks a value already parsed. `Schema` takes a schema of any Standard Schema library; one
  * that validates asynchronously throws `TypeFailure` when used.
  *
@@ -529,6 +652,7 @@ export const Field: Readonly<FieldFactories> = Object.freeze({
   }),
   Json: jsonField,
   Object: objectField,
+  OneOf: oneOfField,
   Record: recordField,
   Schema: schemaField,
   String: stringField,

@@ -42,3 +42,36 @@ export class Mistyped {
   owners: Owner[]
 
 }
+
+export class CardPayment {
+
+  @Field.Enum({ of: ['card'] })
+  kind: 'card'
+
+}
+
+export class BankPayment {
+
+  @Field.Enum({ of: ['bank'] })
+  kind: 'bank'
+
+}
+
+export class Order {
+
+  // `CashPayment` is declared below: a function is the only way to name it here
+  @Field.OneOf({ by: 'kind', of: { bank: BankPayment, cash: () => CashPayment } })
+  payment: BankPayment | CashPayment
+
+  // @ts-expect-error the field holds categories, `of` gives payments
+  @Field.OneOf({ by: 'kind', of: { bank: BankPayment, card: CardPayment } })
+  refund: Category
+
+}
+
+export class CashPayment {
+
+  @Field.Enum({ of: ['cash'] })
+  kind: 'cash'
+
+}

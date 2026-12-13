@@ -355,9 +355,9 @@ const safeParse = <T> ({ of, strict = false, value }: ParseArgs<T>): SchemaResul
 /**
  * @description The definitions of the classes a schema refers to, each under its name made of letters, digits, `_`,
  * `.` and `-`, referred to as `prefix` and the name; `root` is referred to as `#`. A class without a name, or two
- * classes of one name, throw `TypeFailure`.
+ * classes of one name, throw `TypeFailure`. `discriminator` for OpenAPI, whose `Field.OneOf` fields add one.
  */
-const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>): Collected => {
+const collect = (decorator: string, prefix: string, discriminator: boolean, root?: SchemaClass<unknown>): Collected => {
   const defs: Record<string, JsonSchema> = {}
   const names = new Map<SchemaClass<unknown>, string>()
   const owners = new Map<string, SchemaClass<unknown>>()
@@ -382,6 +382,7 @@ const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>)
 
       return { $ref: `${ prefix }${ name }` }
     },
+    discriminator,
     ref: Class => {
       if (Class === root) return { $ref: '#' }
 
@@ -463,6 +464,7 @@ const inlined = (): Refs => {
 
       return write(name)
     },
+    discriminator: false,
     ref: Class => {
       if (open.has(Class)) return {}
 
@@ -596,10 +598,12 @@ function encode ({
  * Schemas by name. A field is documented with its constraints and `description`, `example`, `default` and
  * `deprecated`, a `hidden` one is left out, and those without `optional`, `default`, `fallback` or `when` are
  * required. A `Schema` field is documented with `json_schema`, or what its library gives as Standard JSON Schema; one
- * with a `name` as a definition of that name.
+ * with a `name` as a definition of that name. A `OneOf` field is documented as `oneOf` its classes, and in `openapi`
+ * with a `discriminator` naming its `by` key and the component of each value.
  *
  * `describe` lists the fields of a class in order: their key, decorator, options, for an `Object` field its class,
- * the JSON Schema of their values (nested classes inlined) and their serializer.
+ * for a `OneOf` field its classes as `variants`, the JSON Schema of their values (nested classes inlined) and their
+ * serializer.
  *
  * `serializer` gives the `decode` and `encode` of a class or a field, to spread into the `shared` of `Method.Instance`
  * and `Method.HashTable` so a cached result keeps its type: `encode` as `encode` does, `decode` by checking the value
@@ -669,11 +673,12 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       ...spec.source ? { of: spec.source() } : {},
       options: spec.options,
       serializer: serializerOf(spec),
+      ...spec.variants ? { variants: spec.variants() } : {},
     }))
   },
   json: ({ of }: ClassArgs<unknown>): JsonSchema => {
     const source = sourceOf('Schema.json', of)
-    const { defs, refs } = collect('Schema.json', '#/$defs/', source)
+    const { defs, refs } = collect('Schema.json', '#/$defs/', false, source)
 
     return {
       $schema: DIALECT,
@@ -689,7 +694,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       throw new TypeFailure({ message: 'Schema.openapi takes a list of classes as schemas' })
     }
 
-    const { defs, refs } = collect('Schema.openapi', '#/components/schemas/')
+    const { defs, refs } = collect('Schema.openapi', '#/components/schemas/', true)
 
     schemas.forEach(Class => refs.ref(sourceOf('Schema.openapi', Class)))
     named.forEach(([name, json]) => {

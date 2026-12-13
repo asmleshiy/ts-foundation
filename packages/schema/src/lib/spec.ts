@@ -27,10 +27,12 @@ export type Context = {
 
 /**
  * @description How a JSON Schema refers to a class or to named definitions: `ref` returns the `$ref` to a class,
- * defining it once; `define` writes definitions (`Definitions`) and returns the `$ref` to the one under `name`.
+ * defining it once; `define` writes definitions (`Definitions`) and returns the `$ref` to the one under `name`;
+ * `discriminator` whether a `Field.OneOf` adds OpenAPI's `discriminator` to its `oneOf`.
  */
 export type Refs = {
   define: (name: string, definitions: Definitions) => JsonSchema
+  discriminator: boolean
   ref: (Class: SchemaClass<unknown>) => JsonSchema
 }
 
@@ -60,7 +62,8 @@ export const PLAIN_ENCODE: Readonly<EncodeContext> = Object.freeze({
  * @description What a field does with a value once present: `coerce` turns a string into the field's type (the string
  * itself when it cannot), `validate` checks the value and returns it, converted, or its issues; `encode` turns a
  * checked value back into plain JSON, the value itself when left out, nested values written by the same context;
- * `json` gives the JSON Schema of its values, any value when left out.
+ * `json` gives the JSON Schema of its values, any value when left out. `source` is the class a `Field.Object` holds,
+ * `variants` the classes of a `Field.OneOf` by the values of its key, both resolved on first call.
  */
 export type Spec = {
   coerce?: (text: string) => unknown
@@ -70,6 +73,7 @@ export type Spec = {
   options: FieldOptions<any>
   source?: () => SchemaClass<unknown>
   validate: (value: unknown, path: string, context: Context) => Checked
+  variants?: () => Readonly<Record<string, SchemaClass<unknown>>>
 }
 
 type InputKeyArgs = {

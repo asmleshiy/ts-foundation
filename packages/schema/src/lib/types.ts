@@ -12,9 +12,9 @@ export type JsonSchema = {
 
 /**
  * @description A field of a class as `Schema.describe` gives it: its property `key`, the decorator declaring it as
- * `kind` (`Field.Int`), its options, for a `Field.Object` field the class it holds as `of`, the JSON Schema of its
- * values with nested classes inlined as `json`, and the `serializer` that checks a value (`decode`) and turns it into
- * plain JSON (`encode`).
+ * `kind` (`Field.Int`), its options, for a `Field.Object` field the class it holds as `of`, for a `Field.OneOf` field
+ * its classes by the values of its `by` key as `variants`, the JSON Schema of its values with nested classes inlined as
+ * `json`, and the `serializer` that checks a value (`decode`) and turns it into plain JSON (`encode`).
  */
 export type FieldInfo = {
   json: JsonSchema
@@ -26,6 +26,7 @@ export type FieldInfo = {
     decode: (value: unknown) => unknown
     encode: (value: unknown) => unknown
   }
+  variants?: Readonly<Record<string, SchemaClass<unknown>>>
 }
 
 /**
@@ -307,6 +308,34 @@ export type ObjectOptions<T, This = unknown> = Combine<
      * for a class that refers to itself or to one declared below it.
      */
     of: SchemaClass<T> | (() => SchemaClass<T>)
+  }
+>
+
+/**
+ * @description What `Field.OneOf` takes as `of`: each value of its `by` key mapped to a class, or to an arrow function
+ * returning one.
+ */
+export type OneOfSource = Readonly<Record<string, SchemaClass<object> | (() => SchemaClass<object>)>>
+
+/**
+ * @description The value of a `Field.OneOf` field: an instance of one of its classes.
+ */
+export type OneOfValue<M extends OneOfSource> = { [K in keyof M]: FieldValue<M[K]> }[keyof M]
+
+export type OneOfOptions<M extends OneOfSource, This = unknown> = Combine<
+  & FieldOptions<OneOfValue<M>, This>
+  & {
+
+    /**
+     * @description The input key whose value picks the class; every class of `of` declares a field read under it.
+     */
+    by: string
+
+    /**
+     * @description Each value of `by` mapped to the class the value is checked as, or to an arrow function returning
+     * it, called on first use.
+     */
+    of: M
   }
 >
 

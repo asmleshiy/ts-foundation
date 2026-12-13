@@ -56,6 +56,7 @@ has none.
 | `Date`    | `Date`                        | `max`, `min`                                                |
 | `Enum`    | one of `of`'s values          | `of`: an enum object or a list                              |
 | `Object`  | an instance of the class `of` | `of`                                                        |
+| `OneOf`   | an instance of one of `of`    | `by` (the input key choosing), `of` (its values to classes) |
 | `Array`   | a list of `of`                | `of`, `max`, `min`, `unique`                                |
 | `Record`  | an object of `of` values      | `of`, `key` (a field every key is checked by), `max`, `min` |
 | `Json`    | `of`, parsed from JSON text   | `of`                                                        |
@@ -102,6 +103,47 @@ Under standard decorators, `of: Category` inside `Category` does not compile (TS
 being defined), and in either form a class declared below is not there yet. The function is called on first use and
 its class kept; it returning anything but a class throws `TypeFailure` then. Write an arrow function: a
 `function () { … }` has a `prototype`, as a class does, and is read as one.
+
+`OneOf` holds one of several classes, chosen by the value of one input key, `by` (a discriminated union):
+
+```ts
+class CardPayment {
+
+  @Field.Enum({ of: ['card'] })
+  kind: 'card'
+
+  @Field.String({ secret: true })
+  card_token: string
+
+}
+
+class BankPayment {
+
+  @Field.Enum({ of: ['bank'] })
+  kind: 'bank'
+
+  @Field.String()
+  iban: string
+
+}
+
+class Order {
+
+  @Field.OneOf({ by: 'kind', of: { bank: BankPayment, card: CardPayment } })
+  payment: BankPayment | CardPayment
+
+}
+```
+
+The value is parsed as the class its `by` value names: an instance of it, its issues under the field's path
+(`payment.iban`), `strict` passed on. A value that is not an object is one issue at the field; a missing or unknown
+`by` value one issue at `payment.kind`, code `invalid_union`, listing the values taken. Every class declares a field
+read under `by`, else the first use throws `TypeFailure`; typing it as a literal (`kind: 'card'`) lets
+`payment.kind === 'card'` narrow the union. `encode` writes the value by the class it was parsed as, or the one its
+`by` value names; an object matching neither throws `TypeFailure`. The docs give `oneOf` the classes, and
+`Schema.openapi` a `discriminator` mapping each value to its component. A class in `of` may be an arrow function
+returning one, and `OneOf` composes like any field: `Field.Array({ of: Field.OneOf({ … }) })`. A union without such
+a key (`string | number`) is a job for `Field.Schema`.
 
 - `Email` takes dotted local parts of letters, digits and `_ ' + -`, and a domain ending in a top-level domain of two
   letters or more: no quoted names, IP literals or non-ASCII letters.
