@@ -9,7 +9,7 @@ import {
   vi,
 } from 'vitest'
 
-import { Method } from '..'
+import { Fn, Method } from '..'
 import {
   ConnectionFailure,
   isFailure,
@@ -105,7 +105,107 @@ describe('Method.TryCatch transform and logging', () => {
         await rejected(new Target().fetch())
 
         // Then:
-        expect(transformer).toHaveBeenCalledExactlyOnceWith(error)
+        expect(transformer).toHaveBeenCalledExactlyOnceWith(error, { method: 'fetch', params: [], sender: 'Target' })
+      })
+
+      it('should hand it the call\'s arguments, so its issue can carry them', async () => {
+        // Given:
+        const storeIssueOf: IssueTransformer<[{ bucket: string, key: string }]> = (e, { method, params: [{ bucket, key }], sender }) =>
+          e instanceof VendorError
+            ? new NotFoundFailure({
+              args: { bucket, key },
+              cause: e,
+              method,
+              sender,
+            })
+            : undefined
+
+        class Bucket {
+
+          @Method.TryCatch({ transform: [storeIssueOf] })
+          async read (args: { bucket: string, key: string }): Promise<string> {
+            return body(args)
+          }
+
+        }
+
+        body.mockRejectedValue(error)
+
+        // When:
+        const sut = await rejected(new Bucket().read({ bucket: 'media', key: id }))
+
+        // Then:
+        expect(sut).toBeInstanceOf(NotFoundFailure)
+        expect(sut).toEqual(expect.objectContaining({
+          args: { bucket: 'media', key: id },
+          cause: error,
+          method: 'read',
+          sender: 'Bucket',
+        }))
+      })
+
+      it('should hand it the arguments of a sync call', () => {
+        // Given:
+        const transformer = vi.fn()
+
+        class Target {
+
+          @Method.TryCatch({ transform: [transformer] })
+          read (id: string, page: number): string {
+            body(id, page)
+
+            throw error
+          }
+
+        }
+
+        // When:
+        try {
+          new Target().read(id, 2)
+        }
+        catch {
+          // the RuntimeFailure is not under test
+        }
+
+        // Then:
+        expect(transformer).toHaveBeenCalledExactlyOnceWith(error, { method: 'read', params: [id, 2], sender: 'Target' })
+      })
+
+      it('should hand it the arguments as TryCatch received them, a decorator below not changing them', async () => {
+        // Given:
+        const transformer = vi.fn()
+
+        class Target {
+
+          @Method.TryCatch({ transform: [transformer] })
+          @Method.Args({ of: [(value: unknown) => String(value).toUpperCase()] })
+          async fetch (name: string): Promise<string> {
+            return body(name)
+          }
+
+        }
+
+        body.mockRejectedValue(error)
+
+        // When:
+        await rejected(new Target().fetch('ada'))
+
+        // Then:
+        expect(transformer).toHaveBeenCalledExactlyOnceWith(error, expect.objectContaining({ params: ['ada'] }))
+      })
+
+      it('should hand Fn.TryCatch\'s transformers the wrapper\'s arguments', async () => {
+        // Given:
+        const transformer = vi.fn()
+        const fetch = Fn.TryCatch({ transform: [transformer] })(async (key: string): Promise<string> => body(key))
+
+        body.mockRejectedValue(error)
+
+        // When:
+        await rejected(fetch(id))
+
+        // Then:
+        expect(transformer).toHaveBeenCalledExactlyOnceWith(error, expect.objectContaining({ params: [id] }))
       })
 
     })
@@ -154,6 +254,29 @@ describe('Method.TryCatch transform and logging', () => {
 
         // Then:
         await expect(sut).rejects.toBe(own)
+      })
+
+      it('should hand the scope\'s transformers the same context', async () => {
+        // Given:
+        const transformer = vi.fn()
+
+        class Target {
+
+          @Method.TryCatch()
+          async fetch (key: string): Promise<string> {
+            return body(key)
+          }
+
+        }
+
+        TsFoundation.setTransformers({ transformers: [transformer] })
+        body.mockRejectedValue(error)
+
+        // When:
+        await rejected(new Target().fetch(id))
+
+        // Then:
+        expect(transformer).toHaveBeenCalledExactlyOnceWith(error, { method: 'fetch', params: [id], sender: 'Target' })
       })
 
     })

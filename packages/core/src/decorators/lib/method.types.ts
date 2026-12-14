@@ -1036,14 +1036,15 @@ export type TryCatchArgs<P extends unknown[], T> = {
 
   /**
    * Turn an error into an issue of the library, in order, before the scope's transformers; the first issue returned
-   * wins.
+   * wins. Each takes the error and `{ method, params, sender }`, `params` the call's arguments as the method received
+   * them.
    */
-  transform?: readonly IssueTransformer[]
+  transform?: readonly IssueTransformer<P>[]
 }
 
 /**
- * @description Rejects a method whose arguments `logging.args` cannot take, or whose result `resolve` cannot give (the
- * awaited result for a method returning a promise).
+ * @description Rejects a method whose arguments `logging.args`, `resolve` or `transform` cannot take, or whose result
+ * `resolve` cannot give (the awaited result for a method returning a promise).
  */
 export type Catchable<F extends AnyMethod, P extends unknown[], T> = [(...params: P) => unknown] extends [
   (...params: Parameters<F>) => unknown
@@ -1055,10 +1056,11 @@ export type Catchable<F extends AnyMethod, P extends unknown[], T> = [(...params
     : [T] extends [ReturnType<F>]
       ? unknown
       : { 'resolve must return the result type of the method': never }
-  : { 'logging.args must take the arguments of the method': never }
+  : { 'logging.args, resolve and transform must take the arguments of the method': never }
 
 /**
- * @description `Method.TryCatch()`: `logging.args` takes the method's arguments and `resolve` returns its result type.
+ * @description `Method.TryCatch()`: `logging.args`, `resolve` and `transform` take the method's arguments and `resolve`
+ * returns its result type.
  */
 export interface TryCatchDecorator<P extends unknown[], T> {
   <F extends AnyMethod>(
@@ -1417,6 +1419,7 @@ export type TraceFnDecorator<P extends unknown[]> = <F extends AnyMethod>(fn: F 
 export type FilterFnDecorator<P extends unknown[]> = <F extends AsyncMethod>(fn: F & Filterable<F, P>) => F
 
 /**
- * @description `Fn.TryCatch()`: `logging.args` takes the function's arguments and `resolve` returns its result type.
+ * @description `Fn.TryCatch()`: `logging.args`, `resolve` and `transform` take the function's arguments and `resolve`
+ * returns its result type.
  */
 export type TryCatchFnDecorator<P extends unknown[], T> = <F extends AnyMethod>(fn: F & Catchable<F, P, T>) => F

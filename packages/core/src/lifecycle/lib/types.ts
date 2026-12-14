@@ -145,7 +145,8 @@ export type TsFoundationTransformersArgs = {
 
   /**
    * Turn the errors they recognise into issues of the library for `Method.TryCatch`, tried in order; `[]` uses none;
-   * `undefined` uses the parent scope's, none for the global scope.
+   * `undefined` uses the parent scope's, none for the global scope. They serve every method, so each reads the call's
+   * `{ method, params, sender }` with `params` as `unknown[]`.
    */
   transformers: readonly IssueTransformer[] | undefined
 }

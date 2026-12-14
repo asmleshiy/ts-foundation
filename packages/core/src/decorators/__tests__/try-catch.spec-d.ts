@@ -1,13 +1,16 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
-import { Method } from '..'
+import { Method, TryCatchDecorator } from '..'
 import {
   ConflictFailure,
   ConnectionFailure,
   isFailure,
   Issue,
+  IssueContext,
+  IssueTransformer,
   NotFoundFailure,
 } from '../../exceptions'
+import { TsFoundation } from '../../lifecycle'
 import { Http } from '../../operators'
 
 describe('Method.TryCatch', () => {
@@ -261,6 +264,62 @@ describe('Method.TryCatch', () => {
 
     // @ts-expect-error a transformer returns an issue or undefined
     Method.TryCatch({ transform: [(e: unknown) => String(e)] })
+  })
+
+  it('should type a transformer\'s context by the method\'s arguments, inferred from a typed transformer', () => {
+    const byId: IssueTransformer<[string]> = (e, { params: [id] }) => new NotFoundFailure({ args: { id }, cause: e })
+
+    expectTypeOf(Method.TryCatch({ transform: [byId] })).toEqualTypeOf<TryCatchDecorator<[string], never>>()
+
+    class Target {
+
+      @Method.TryCatch({ transform: [byId, Http.issueOf] })
+      async find (id: string): Promise<string> {
+        return id
+      }
+
+      // an untyped transformer reads the arguments as unknown[], as an untyped resolve does
+      @Method.TryCatch({
+        transform: [
+          (_e, context) => {
+            expectTypeOf(context).toEqualTypeOf<IssueContext>()
+
+            return undefined
+          },
+        ],
+      })
+      async page (id: string, page: number): Promise<string> {
+        return `${ id }${ page }`
+      }
+
+    }
+
+    expectTypeOf(Target).toBeConstructibleWith()
+  })
+
+  it('should reject a transformer not taking the arguments of the method', () => {
+    const byPage: IssueTransformer<[number]> = () => undefined
+
+    class Target {
+
+      // @ts-expect-error the transformer takes a number, the method a string
+      @Method.TryCatch({ transform: [byPage] })
+      async find (id: string): Promise<string> {
+        return id
+      }
+
+    }
+
+    expectTypeOf(Target).toBeConstructibleWith()
+  })
+
+  it('should keep the scope\'s transformers for every method, their params unknown[]', () => {
+    const byId: IssueTransformer<[string]> = () => undefined
+
+    TsFoundation.setTransformers({ transformers: [Http.issueOf, (_e, { params }) => params.length > 0 ? undefined : undefined] })
+
+    // @ts-expect-error a scope's transformer serves every method, so it cannot require a string
+    TsFoundation.setTransformers({ transformers: [byId] })
   })
 
 })
