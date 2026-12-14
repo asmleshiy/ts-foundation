@@ -1,11 +1,15 @@
 import type { ApiError, ApiResponse } from '@examples/core'
 import { AppEnv } from '@examples/core'
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common'
-import { Catch, HttpException, Inject } from '@nestjs/common'
+import {
+  Catch,
+  HttpException,
+  Inject,
+  Logger,
+} from '@nestjs/common'
 import type { ConfService } from '@packages/conf'
 import { CONF_SERVICE } from '@packages/conf'
-import type { DebugService } from '@packages/debug'
-import { DEBUG_SERVICE } from '@packages/debug'
+import type { DebugMsg } from '@packages/debug'
 import type { ValidationIssue } from '@ts-foundation/core/exceptions'
 import {
   HttpStatus,
@@ -130,11 +134,11 @@ const publicErrorOf = ({ error, http_status }: ExceptionReport): ApiError => {
 @Catch()
 export class ExceptionsFilter implements ExceptionFilter {
 
+  private readonly logger = new Logger(ExceptionsFilter.name)
+
   constructor (
     @Inject(CONF_SERVICE)
     private readonly confService: ConfService,
-    @Inject(DEBUG_SERVICE)
-    private readonly debugService: DebugService,
   ) {}
 
   private get config (): ProjectConfig {
@@ -165,7 +169,7 @@ export class ExceptionsFilter implements ExceptionFilter {
     const { code, message } = error
     const failure = isFailure(exception) ? exception : undefined
     const entry = {
-      sender: failure?.sender ?? ExceptionsFilter.name,
+      sender: failure?.sender,
       method: failure?.method,
       code,
       message,
@@ -176,15 +180,15 @@ export class ExceptionsFilter implements ExceptionFilter {
         url: `${ request.method } ${ request.url }`,
       },
       stack: http_status >= HttpStatus.InternalServerError && exception instanceof Error ? exception.stack : undefined,
-    }
+    } satisfies DebugMsg
 
     if (http_status >= HttpStatus.InternalServerError) {
-      this.debugService.error(entry)
+      this.logger.error(entry)
 
       return
     }
 
-    this.debugService.debug(entry)
+    this.logger.debug(entry)
   }
 
 }

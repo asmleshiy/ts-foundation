@@ -25,9 +25,11 @@ enum Level {
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
-  @Field.String({ optional: true }) zip?: string
+  @Field.String({ optional: true })
+  zip?: string
 
 }
 
@@ -347,6 +349,36 @@ describe('the composite fields', () => {
 
     it('should throw TypeFailure for a schema that is not one', () => {
       expect(() => Reflect.apply(Field.Schema, undefined, [{ schema: {} }])).toThrow(TypeFailure)
+    })
+
+    it('should throw TypeFailure naming json_schema for a schema its library cannot document', () => {
+      // Given:
+      const schema = z.object({ at: z.coerce.date() })
+
+      // When:
+      const call = (): unknown => Field.Schema({ schema })
+
+      // Then:
+      expect(call).toThrow(TypeFailure)
+      expect(call).toThrow(/^Field\.Schema: its library cannot write the schema's JSON Schema \(.*Date.*\); document it with json_schema$/)
+      expect(() => call()).toThrow(expect.objectContaining({ cause: expect.any(Error) }))
+    })
+
+    it('should take such a schema with json_schema, documented by it', () => {
+      // Given:
+      const decorator = Field.Schema({
+        json_schema: { properties: { at: { format: 'date-time', type: 'string' } }, type: 'object' },
+        schema: z.object({ at: z.coerce.date() }),
+      })
+
+      // When:
+      const result = parsed(decorator, { at: '2026-01-01T00:00:00.000Z' })
+
+      // Then:
+      expect(result).toEqual({ success: true, value: { value: { at: new Date('2026-01-01T00:00:00.000Z') } } })
+      expect(Schema.json({ of: holderOf(decorator) }).properties).toEqual({
+        value: { properties: { at: { format: 'date-time', type: 'string' } }, type: 'object' },
+      })
     })
 
   })

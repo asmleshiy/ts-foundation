@@ -6,13 +6,15 @@ import { UUID } from '../lib/checks'
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
 }
 
 class Base {
 
-  @Field.Uuid() id: string
+  @Field.Uuid()
+  id: string
 
 }
 
@@ -21,9 +23,11 @@ class User extends Base {
   @Field.String({
     alias: 'full-name',
     optional: true,
-  }) name?: string
+  })
+  name?: string
 
-  @Field.Object({ of: Address }) address: Address
+  @Field.Object({ of: Address })
+  address: Address
 
 }
 
@@ -73,9 +77,11 @@ describe('Schema.describe', () => {
     // Given:
     class Route {
 
-      @Field.Object({ of: Address }) from: Address
+      @Field.Object({ of: Address })
+      from: Address
 
-      @Field.Object({ of: Address }) to: Address
+      @Field.Object({ of: Address })
+      to: Address
 
     }
 
@@ -91,7 +97,8 @@ describe('Schema.describe', () => {
     // Given:
     class Tree {
 
-      @Field.Array({ of: Tree }) children: Tree[]
+      @Field.Array({ of: Tree })
+      children: Tree[]
 
     }
 
@@ -113,7 +120,8 @@ describe('Schema.describe', () => {
     // Given:
     class Event {
 
-      @Field.Date() at: Date
+      @Field.Date()
+      at: Date
 
     }
 

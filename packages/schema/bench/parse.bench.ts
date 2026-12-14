@@ -7,29 +7,39 @@ const BENCH_TIMEOUT_MS = 60_000
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
-  @Field.String() street: string
+  @Field.String()
+  street: string
 
 }
 
 class Order {
 
-  @Field.Object({ of: Address }) address: Address
+  @Field.Object({ of: Address })
+  address: Address
 
-  @Field.Date() created_at: Date
+  @Field.Date()
+  created_at: Date
 
-  @Field.Email() email: string
+  @Field.Email()
+  email: string
 
-  @Field.Uuid() id: string
+  @Field.Uuid()
+  id: string
 
-  @Field.Boolean() paid: boolean
+  @Field.Boolean()
+  paid: boolean
 
-  @Field.Int({ min: 0 }) quantity: number
+  @Field.Int({ min: 0 })
+  quantity: number
 
-  @Field.Enum({ of: ['new', 'sent'] }) status: string
+  @Field.Enum({ of: ['new', 'sent'] })
+  status: string
 
-  @Field.Array({ of: Field.String() }) tags: string[]
+  @Field.Array({ of: Field.String() })
+  tags: string[]
 
 }
 
@@ -46,6 +56,49 @@ const ORDER = z.object({
   status: z.enum(['new', 'sent']),
   tags: z.array(z.string()),
 })
+
+const HELD = z.object({ order: ORDER })
+
+/**
+ * @description The whole zod order as one field of a class; `json_schema` given, as zod cannot document a date.
+ */
+class OrderHolder {
+
+  @Field.Schema({ json_schema: { type: 'object' }, schema: ORDER })
+  order: z.output<typeof ORDER>
+
+}
+
+/**
+ * @description `Order`'s fields, each a zod schema through `Field.Schema` instead of the schema layer's own field.
+ */
+class ZodFieldsOrder {
+
+  @Field.Schema({ schema: ORDER.shape.address })
+  address: Address
+
+  @Field.Schema({ json_schema: { format: 'date-time', type: 'string' }, schema: ORDER.shape.created_at })
+  created_at: Date
+
+  @Field.Schema({ schema: ORDER.shape.email })
+  email: string
+
+  @Field.Schema({ schema: ORDER.shape.id })
+  id: string
+
+  @Field.Schema({ schema: ORDER.shape.paid })
+  paid: boolean
+
+  @Field.Schema({ schema: ORDER.shape.quantity })
+  quantity: number
+
+  @Field.Schema({ schema: ORDER.shape.status })
+  status: string
+
+  @Field.Schema({ schema: ORDER.shape.tags })
+  tags: string[]
+
+}
 
 const VALID = {
   address: {
@@ -90,6 +143,27 @@ describe('the schema layer', () => {
         value: VALID,
       })),
       bench('Schema.standard', () => ORDER_STANDARD['~standard'].validate(VALID)),
+    )
+  })
+
+  test('validating a zod schema through Field.Schema', { timeout: BENCH_TIMEOUT_MS }, async ({ bench }) => {
+    const held = { order: VALID }
+
+    await bench.compare(
+      bench('zod, the order', () => ORDER.parse(VALID)),
+      bench('zod, the order as a key', () => HELD.parse(held)),
+      bench('Schema.parse, the order as one Field.Schema', () => Schema.parse({
+        of: OrderHolder,
+        value: held,
+      })),
+      bench('Schema.parse, each field a Field.Schema', () => Schema.parse({
+        of: ZodFieldsOrder,
+        value: VALID,
+      })),
+      bench('Schema.parse, each field its own Field', () => Schema.parse({
+        of: Order,
+        value: VALID,
+      })),
     )
   })
 

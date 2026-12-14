@@ -1,4 +1,8 @@
-import { INestApplication, INestApplicationContext } from '@nestjs/common'
+import {
+  INestApplication,
+  INestApplicationContext,
+  Logger,
+} from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import { BOOTSTRAP_MANAGER, BootstrapManager } from '@packages/bootstrap'
@@ -35,6 +39,8 @@ import { foundationLoggerOf } from '../utils/foundation-logger'
 
 import { ProjectTelemetry } from './project-telemetry'
 
+const logger = new Logger('Project')
+
 type CreatedArgs<T extends INestApplicationContext> = {
   app: T
   scopes: readonly TsFoundationScope[]
@@ -42,7 +48,6 @@ type CreatedArgs<T extends INestApplicationContext> = {
 
 type CreatedApp<T extends INestApplicationContext> = {
   app: T
-  debugService: DebugService
   manager: BootstrapManager
   settings: ProjectConfig
 }
@@ -100,7 +105,6 @@ const created = async <T extends INestApplicationContext> ({
 
   return {
     app,
-    debugService,
     manager,
     settings,
   }
@@ -137,7 +141,6 @@ const create = async ({
 const bootstrap = async ({ module, scopes }: ProjectBootstrapArgs): Promise<INestApplication | never> => {
   const {
     app,
-    debugService,
     manager,
     settings,
   } = await create({ module, scopes })
@@ -149,11 +152,7 @@ const bootstrap = async ({ module, scopes }: ProjectBootstrapArgs): Promise<INes
     .get<ConfManager>(CONF_MANAGER)
     .envInfo()
 
-  debugService.info({
-    args: { missings, state, version },
-    message: `${ settings.project } (${ env }) listening on ${ await app.getUrl() }`,
-    sender: 'Project',
-  })
+  logger.log(`${ settings.project } (${ env }) listening on ${ await app.getUrl() }`, { missings, state, version })
 
   await manager.running({ app, settings })
 
@@ -171,7 +170,7 @@ const rethrow = (error: Error): never => {
 /**
  * @description Runs the app's CLI: `ProjectCliModule` around `module`, which holds the commands, created without the
  * HTTP server, the configs checked and the create hooks run as for the served app, then the command the arguments
- * name. A command that fails is reported through the debug service and sets the exit code to 1; the context is closed
+ * name. A command that fails is reported through Nest's `Logger` and sets the exit code to 1; the context is closed
  * after, whether the command resolves or fails. `scopes` as for `bootstrap`.
  */
 const cli = async ({ module, scopes = [] }: ProjectBootstrapArgs): Promise<void | never> => {
@@ -183,7 +182,8 @@ const cli = async ({ module, scopes = [] }: ProjectBootstrapArgs): Promise<void 
     bufferLogs: true,
     serviceErrorHandler: rethrow,
   })
-  const { debugService } = await created({ app, scopes })
+
+  await created({ app, scopes })
 
   try {
     await CommandFactory.runApplication(app)
@@ -192,7 +192,6 @@ const cli = async ({ module, scopes = [] }: ProjectBootstrapArgs): Promise<void 
     reportCliFailure({
       command: process.argv[2],
       error: e,
-      service: debugService,
     })
   }
   finally {

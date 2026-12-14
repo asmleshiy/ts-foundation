@@ -7,12 +7,23 @@ import { FieldDecorator, SchemaClass } from './types'
 
 const FIELDS: unique symbol = Symbol.for('@ts-foundation/schema/fields')
 
+const RULES: unique symbol = Symbol.for('@ts-foundation/schema/rules')
+
 export const SPEC: unique symbol = Symbol.for('@ts-foundation/schema/spec')
 
 type Fields = Map<string, Spec>
 
+/**
+ * @description A class's own `Schema.Check` rules, in the order written: the instance in, the issue's input key out.
+ */
+export type ClassRule = {
+  check: (instance: unknown) => boolean | string
+  path?: string
+}
+
 type Holder = {
   [FIELDS]?: Fields
+  [RULES]?: ClassRule[]
 }
 
 type FieldContext = {
@@ -71,6 +82,10 @@ const register = (holder: Holder, key: string | symbol, spec: Spec, decorator: s
  * A static or private field throws `TypeFailure`.
  */
 export const fieldDecorator = <T> (decorator: string, given: Spec): FieldDecorator<T> => {
+  if (given.options.verify !== undefined && typeof given.options.verify !== 'function') {
+    throw new TypeFailure({ message: `${ decorator } takes a function as verify` })
+  }
+
   const spec: Spec = {
     ...given,
     kind: decorator,
@@ -97,6 +112,30 @@ export const fieldDecorator = <T> (decorator: string, given: Spec): FieldDecorat
   return Object.defineProperty(decorate, SPEC, { value: spec })
 }
 
+/**
+ * @description A class decorator adding `rule` to the class's own rules, in both forms; decorators apply bottom-up, so
+ * each is put first to keep the order written. Anything but a class throws `TypeFailure`.
+ */
+export const ruleDecorator = (decorator: string, rule: ClassRule) => (target: unknown, context?: unknown): void => {
+  if (isFieldContext(context)) {
+    if (context.kind !== 'class') throw new TypeFailure({ message: `${ decorator } takes a class` })
+
+    ownRules(context.metadata).unshift(rule)
+
+    return
+  }
+
+  if (typeof target !== 'function' || context !== undefined) throw new TypeFailure({ message: `${ decorator } takes a class` })
+
+  ownRules(target as Holder).unshift(rule)
+}
+
+const ownRules = (holder: Holder): ClassRule[] => {
+  if (!Object.hasOwn(holder, RULES)) holder[RULES] = []
+
+  return holder[RULES] as ClassRule[]
+}
+
 const metadataOf = (constructor: object): Holder | undefined => {
   const key = (Symbol as MetadataHolder).metadata
 
@@ -111,6 +150,43 @@ export const defineFields = (Class: object, fields: Iterable<[string, Spec]>): v
 
   for (const [key, spec] of fields)
     own.set(key, spec)
+}
+
+const knownRules = new WeakMap<object, readonly ClassRule[]>()
+
+/**
+ * @description The chain of a class, its farthest parent first.
+ */
+const chainOf = (Class: SchemaClass<unknown>): object[] => {
+  const chain: object[] = []
+
+  for (let current: unknown = Class; typeof current === 'function' && current !== Function.prototype; current = Object.getPrototypeOf(current)) {
+    chain.unshift(current)
+  }
+
+  return chain
+}
+
+/**
+ * @description The `Schema.Check` rules of a class: its parents' first, then its own, each in the order written.
+ */
+export const rulesOf = (Class: SchemaClass<unknown>): readonly ClassRule[] => {
+  const cached = knownRules.get(Class)
+
+  if (cached) return cached
+
+  const rules = chainOf(Class).flatMap(constructor => {
+    const metadata = metadataOf(constructor)
+
+    return [
+      ...Object.hasOwn(constructor, RULES) ? (constructor as Holder)[RULES] as ClassRule[] : [],
+      ...metadata && Object.hasOwn(metadata, RULES) ? metadata[RULES] as ClassRule[] : [],
+    ]
+  })
+
+  knownRules.set(Class, rules)
+
+  return rules
 }
 
 const ownOf = (constructor: object): Fields[] => {
@@ -131,15 +207,9 @@ export const fieldsOf = (Class: SchemaClass<unknown>): ReadonlyMap<string, Spec>
 
   if (cached) return cached
 
-  const chain: object[] = []
-
-  for (let current: unknown = Class; typeof current === 'function' && current !== Function.prototype; current = Object.getPrototypeOf(current)) {
-    chain.unshift(current)
-  }
-
   const fields = new Map<string, Spec>()
 
-  chain
+  chainOf(Class)
     .flatMap(ownOf)
     .forEach(own => own.forEach((spec, key) => fields.set(key, spec)))
 

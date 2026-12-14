@@ -8,21 +8,27 @@ import {
 
 class Address {
 
-  @Field.String() street: string
+  @Field.String()
+  street: string
 
 }
 
 class Customer {
 
-  @Field.String() customer_id: string
+  @Field.String()
+  customer_id: string
 
-  @Field.Date() created_at: Date
+  @Field.Date()
+  created_at: Date
 
-  @Field.String({ optional: true }) nick_name?: string
+  @Field.String({ optional: true })
+  nick_name?: string
 
-  @Field.Array({ of: Field.Date() }) visits: Date[]
+  @Field.Array({ of: Field.Date() })
+  visits: Date[]
 
-  @Field.Object({ of: Address }) home_address: Address
+  @Field.Object({ of: Address })
+  home_address: Address
 
 }
 

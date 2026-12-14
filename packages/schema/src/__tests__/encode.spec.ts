@@ -9,42 +9,57 @@ const LATER = '2026-02-03T04:05:06.000Z'
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
-  @Field.Date({ optional: true }) since?: Date
+  @Field.Date({ optional: true })
+  since?: Date
 
 }
 
 class Order {
 
-  @Field.String({ alias: 'order-id' }) id: string
+  @Field.String({ alias: 'order-id' })
+  id: string
 
-  @Field.Int() count: number
+  @Field.Int()
+  count: number
 
-  @Field.Date() created_at: Date
+  @Field.Date()
+  created_at: Date
 
-  @Field.Object({ of: Address }) address: Address
+  @Field.Object({ of: Address })
+  address: Address
 
-  @Field.Array({ of: Field.Date() }) dates: Date[]
+  @Field.Array({ of: Field.Date() })
+  dates: Date[]
 
-  @Field.Array({ of: Address }) stops: Address[]
+  @Field.Array({ of: Address })
+  stops: Address[]
 
-  @Field.Record({ of: Field.Date() }) deadlines: Record<string, Date>
+  @Field.Record({ of: Field.Date() })
+  deadlines: Record<string, Date>
 
-  @Field.Json({ of: Field.Record({ of: Field.Date() }) }) json: Record<string, Date>
+  @Field.Json({ of: Field.Record({ of: Field.Date() }) })
+  json: Record<string, Date>
 
-  @Field.String({ nullable: true }) note: string | null
+  @Field.String({ nullable: true })
+  note: string | null
 
-  @Field.String({ optional: true }) comment?: string
+  @Field.String({ optional: true })
+  comment?: string
 
-  @Field.Allow() extra: unknown
+  @Field.Allow()
+  extra: unknown
 
   @Field.Json({
     nullable: true,
     of: Address,
-  }) profile: Address | null
+  })
+  profile: Address | null
 
-  @Field.Schema({ schema: z.string().transform(text => text.length) }) size: number
+  @Field.Schema({ schema: z.string().transform(text => text.length) })
+  size: number
 
 }
 

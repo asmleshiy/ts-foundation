@@ -82,13 +82,13 @@ describe('Method.TryCatch', () => {
 
     @Method.TryCatch({
       logging: true,
-      resolve: (e: Issue): string => fallback(e),
+      resolve: (e: Issue, key: string): string => fallback(e, key),
     })
     async recover (key: string): Promise<string> {
       return body(key)
     }
 
-    @Method.TryCatch({ resolve: (e: Issue): string => fallback(e) })
+    @Method.TryCatch({ resolve: (e: Issue, key: string): string => fallback(e, key) })
     readOrRecover (key: string): string {
       return body(key)
     }
@@ -379,8 +379,30 @@ describe('Method.TryCatch', () => {
         await new Target().recover(id)
 
         // Then:
-        expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: error }))
+        expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: error }), id)
         expect(fallback.mock.calls[0]?.[0]).toBeInstanceOf(RuntimeFailure)
+      })
+
+      it('should hand it the arguments of an async call after the issue', async () => {
+        // Given:
+        body.mockRejectedValue(error)
+
+        // When:
+        await new Target().recover(id)
+
+        // Then:
+        expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.any(RuntimeFailure), id)
+      })
+
+      it('should hand it the arguments of a sync call after the issue', () => {
+        // Given:
+        body.mockImplementation(thrown(error))
+
+        // When:
+        new Target().readOrRecover(id)
+
+        // Then:
+        expect(fallback).toHaveBeenCalledExactlyOnceWith(expect.any(RuntimeFailure), id)
       })
 
       it('should still report the issue', async () => {

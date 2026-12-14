@@ -15,9 +15,17 @@ export type FieldAliasRule<N extends string> = symbol & {
 }
 
 export type FieldAliases = {
+
+  /** @description Names a field in camel case: `user_id` → `userId`. */
   readonly CamelCase: FieldAliasRule<'camelCase'>
+
+  /** @description Names a field in kebab case: `request_id` → `request-id`. */
   readonly KebabCase: FieldAliasRule<'kebab-case'>
+
+  /** @description Names a field in snake case: `userId` → `user_id`. */
   readonly SnakeCase: FieldAliasRule<'snake_case'>
+
+  /** @description Names a field in upper snake case, as environment variables are: `dbHost` → `DB_HOST`. */
   readonly UpperSnakeCase: FieldAliasRule<'UPPER_SNAKE_CASE'>
 }
 

@@ -1,7 +1,7 @@
 import { LoggerService } from '@nestjs/common'
 
 import type { DebugService } from '../interfaces/debug.interfaces'
-import { DebugEntry } from '../types/debug.types'
+import { debugEntryOf } from '../utils/debug-entry'
 
 type NestLevel = keyof DebugService
 
@@ -17,17 +17,10 @@ type WriteArgs = {
 
 const NEST_SENDER = 'Nest'
 
-const STACK = /\n\s+at /
-
-const isStack = (param: unknown): param is string => typeof param === 'string' && STACK.test(param)
-
-const isContext = (param: unknown): param is string => typeof param === 'string' && !isStack(param)
-
-const isRecord = (message: unknown): message is Partial<DebugEntry> => typeof message === 'object' && message !== null
-
 /**
- * @description Nest's logger on `DebugService`: Nest's last string argument is the sender, a stack among them is
- * kept, and a message given as an object keeps its fields.
+ * @description Nest's logger on `DebugService`: every form of a `Logger` call, `(message, fields)`, `(record)`,
+ * `(error, fields?)` and Nest's own, becomes one record (`debugEntryOf`), Nest's context its `sender`, `'Nest'` when
+ * there is none.
  */
 export class DebugNestLoggerProvider implements LoggerService {
 
@@ -86,17 +79,11 @@ export class DebugNestLoggerProvider implements LoggerService {
   }
 
   private write ({ level, message, params }: WriteArgs): void {
-    const context = [...params]
-      .reverse()
-      .find(isContext)
-    const fields = isRecord(message) ? message : {}
-
-    this.service[level]({
-      ...fields,
-      message: isRecord(message) ? String(message.message ?? '') : String(message),
-      sender: context ?? NEST_SENDER,
-      stack: params.find(isStack),
-    })
+    this.service[level](debugEntryOf({
+      head: message,
+      params,
+      sender: NEST_SENDER,
+    }))
   }
 
 }

@@ -1,6 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common'
-import type { DebugService } from '@packages/debug'
-import { DEBUG_SERVICE } from '@packages/debug'
+import { Injectable, Logger } from '@nestjs/common'
 import { Class, Method } from '@ts-foundation/core/decorators'
 
 import type { SessionSignedInMessage } from '../../sessions'
@@ -16,10 +14,7 @@ import { AUDIT_GROUP } from '../const/audit.const'
 @Class.Active()
 export class AuditProvider {
 
-  constructor (
-    @Inject(DEBUG_SERVICE)
-    private readonly debugService: DebugService,
-  ) {}
+  private readonly logger = new Logger(AuditProvider.name)
 
   @Method.BroadcastListener({
     channel: SESSION_SIGNED_IN,
@@ -30,13 +25,7 @@ export class AuditProvider {
     ip,
     session_id,
   }: SessionSignedInMessage): void {
-    this.debugService
-      .info({
-        sender: AuditProvider.name,
-        method: this.signedIn.name,
-        message: 'A user logged in',
-        args: { ip, session_id, user_id },
-      })
+    this.logger.log('A user logged in', { ip, session_id, user_id })
   }
 
   @Method.BroadcastListener({
@@ -48,13 +37,7 @@ export class AuditProvider {
     id: user_id,
     role,
   }: UserCreatedMessage): void {
-    this.debugService
-      .info({
-        sender: AuditProvider.name,
-        method: this.userCreated.name,
-        message: 'A user was created',
-        args: { created_by, role, user_id },
-      })
+    this.logger.log('A user was created', { created_by, role, user_id })
   }
 
 }

@@ -9,7 +9,8 @@ import {
 
 class User {
 
-  @Field.String() name: string
+  @Field.String()
+  name: string
 
 }
 

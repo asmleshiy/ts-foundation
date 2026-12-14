@@ -23,6 +23,21 @@ export type DebugEntry = Combine<
   >
 >
 
+/**
+ * @description A record given to Nest's `Logger` as an object, checked with `satisfies DebugMsg`: the fields a record
+ * writes, `sender` optional since the logger's context gives it.
+ */
+export type DebugMsg = Combine<
+  & Omit<
+    DebugEntry,
+    | 'cause'
+    | 'name'
+    | 'scope'
+    | 'sender'
+  >
+  & Partial<Pick<DebugEntry, 'sender'>>
+>
+
 export type DebugConfig = {
   level?: DebugLevel
 }

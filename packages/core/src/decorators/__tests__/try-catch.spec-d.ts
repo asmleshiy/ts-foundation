@@ -1,13 +1,16 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
-import { Method } from '..'
+import { Method, TryCatchDecorator } from '..'
 import {
   ConflictFailure,
   ConnectionFailure,
   isFailure,
   Issue,
+  IssueContext,
+  IssueTransformer,
   NotFoundFailure,
 } from '../../exceptions'
+import { TsFoundation } from '../../lifecycle'
 import { Http } from '../../operators'
 
 describe('Method.TryCatch', () => {
@@ -134,6 +137,79 @@ describe('Method.TryCatch', () => {
     })
   })
 
+  it('should hand resolve the arguments of the call after the issue', () => {
+    Method.TryCatch({
+      resolve: (e, id: string, page: number) => {
+        expectTypeOf(e).toEqualTypeOf<Issue>()
+        expectTypeOf(id).toEqualTypeOf<string>()
+        expectTypeOf(page).toEqualTypeOf<number>()
+      },
+    })
+  })
+
+  it('should accept a resolve taking the arguments of the method, or fewer', () => {
+    class Target {
+
+      @Method.TryCatch({ resolve: (e, id: string) => id })
+      async fetch (id: string): Promise<string> {
+        return id
+      }
+
+      @Method.TryCatch({ resolve: (e, id: string, page: number) => page })
+      read (id: string, page: number): number {
+        return id.length + page
+      }
+
+      @Method.TryCatch({ resolve: (e): string => e.message })
+      async load (id: string): Promise<string> {
+        return id
+      }
+
+      @Method.TryCatch({
+        logging: {
+          args: (id: string) => ({ id }),
+        },
+        resolve: () => '',
+      })
+      async logged (id: string): Promise<string> {
+        return id
+      }
+
+      @Method.TryCatch({
+        logging: {
+          args: (id: string) => ({ id }),
+        },
+        resolve: (e, id: string) => id,
+      })
+      async both (id: string): Promise<string> {
+        return id
+      }
+
+    }
+
+    expectTypeOf(Target).toBeConstructibleWith()
+  })
+
+  it('should reject a resolve not taking the arguments of the method', () => {
+    class Target {
+
+      // @ts-expect-error resolve takes a number, the method a string
+      @Method.TryCatch({ resolve: (e, page: number) => String(page) })
+      async fetch (id: string): Promise<string> {
+        return id
+      }
+
+      // @ts-expect-error resolve takes a second argument the method does not have
+      @Method.TryCatch({ resolve: (e, id: string, page: number) => `${ id }${ page }` })
+      async load (id: string): Promise<string> {
+        return id
+      }
+
+    }
+
+    expectTypeOf(Target).toBeConstructibleWith()
+  })
+
   it('should reject logging other than true', () => {
     // @ts-expect-error logging takes true or an object
     Method.TryCatch({ logging: false })
@@ -188,6 +264,62 @@ describe('Method.TryCatch', () => {
 
     // @ts-expect-error a transformer returns an issue or undefined
     Method.TryCatch({ transform: [(e: unknown) => String(e)] })
+  })
+
+  it('should type a transformer\'s context by the method\'s arguments, inferred from a typed transformer', () => {
+    const byId: IssueTransformer<[string]> = (e, { params: [id] }) => new NotFoundFailure({ args: { id }, cause: e })
+
+    expectTypeOf(Method.TryCatch({ transform: [byId] })).toEqualTypeOf<TryCatchDecorator<[string], never>>()
+
+    class Target {
+
+      @Method.TryCatch({ transform: [byId, Http.issueOf] })
+      async find (id: string): Promise<string> {
+        return id
+      }
+
+      // an untyped transformer reads the arguments as unknown[], as an untyped resolve does
+      @Method.TryCatch({
+        transform: [
+          (_e, context) => {
+            expectTypeOf(context).toEqualTypeOf<IssueContext>()
+
+            return undefined
+          },
+        ],
+      })
+      async page (id: string, page: number): Promise<string> {
+        return `${ id }${ page }`
+      }
+
+    }
+
+    expectTypeOf(Target).toBeConstructibleWith()
+  })
+
+  it('should reject a transformer not taking the arguments of the method', () => {
+    const byPage: IssueTransformer<[number]> = () => undefined
+
+    class Target {
+
+      // @ts-expect-error the transformer takes a number, the method a string
+      @Method.TryCatch({ transform: [byPage] })
+      async find (id: string): Promise<string> {
+        return id
+      }
+
+    }
+
+    expectTypeOf(Target).toBeConstructibleWith()
+  })
+
+  it('should keep the scope\'s transformers for every method, their params unknown[]', () => {
+    const byId: IssueTransformer<[string]> = () => undefined
+
+    TsFoundation.setTransformers({ transformers: [Http.issueOf, (_e, { params }) => params.length > 0 ? undefined : undefined] })
+
+    // @ts-expect-error a scope's transformer serves every method, so it cannot require a string
+    TsFoundation.setTransformers({ transformers: [byId] })
   })
 
 })

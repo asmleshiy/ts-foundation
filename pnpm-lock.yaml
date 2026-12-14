@@ -534,9 +534,6 @@ importers:
       '@packages/conf':
         specifier: workspace:*
         version: link:../conf
-      '@packages/debug':
-        specifier: workspace:*
-        version: link:../debug
       '@ts-foundation/core':
         specifier: workspace:*
         version: link:../../../../packages/core

@@ -16,53 +16,63 @@ import { registrations } from '../lib/config'
 
 class DbConfig {
 
-  @Field.String({ alias: 'DB_HOST' }) host: string
+  @Field.String({ alias: 'DB_HOST' })
+  host: string
 
   @Field.Int({
     alias: 'DB_PORT',
     default: 5432,
-  }) port: number
+  })
+  port: number
 
 }
 
 class SmtpConfig {
 
-  @Field.String({ alias: 'SMTP_HOST' }) host: string
+  @Field.String({ alias: 'SMTP_HOST' })
+  host: string
 
   @Field.Int({
     alias: 'SMTP_PORT',
     default: 587,
-  }) port: number
+  })
+  port: number
 
 }
 
 class Settings {
 
-  @Field.String() theme: string
+  @Field.String()
+  theme: string
 
 }
 
 class AppConfig {
 
-  @Field.Int({ alias: 'PORT' }) port: number
+  @Field.Int({ alias: 'PORT' })
+  port: number
 
   @Field.Boolean({
     alias: 'DEBUG',
     optional: true,
-  }) debug?: boolean
+  })
+  debug?: boolean
 
-  @Field.Object({ of: DbConfig }) db: DbConfig
+  @Field.Object({ of: DbConfig })
+  db: DbConfig
 
   @Field.Object({
     of: SmtpConfig,
     optional: true,
-  }) smtp?: SmtpConfig
+  })
+  smtp?: SmtpConfig
 
   @Field.Json({
     alias: 'SETTINGS',
     optional: true,
     of: Settings,
-  }) settings?: Settings
+  })
+  settings?: Settings
 
 }
 
@@ -197,7 +207,8 @@ describe('Config', () => {
         // Given:
         class Storage {
 
-          @Field.Object({ of: DbConfig }) db: DbConfig
+          @Field.Object({ of: DbConfig })
+          db: DbConfig
 
         }
 
@@ -206,7 +217,8 @@ describe('Config', () => {
           @Field.Object({
             of: Storage,
             optional: true,
-          }) storage?: Storage
+          })
+          storage?: Storage
 
         }
 
@@ -228,9 +240,11 @@ describe('Config', () => {
         // Given:
         class Reader {
 
-          @Field.String({ alias: 'DB_HOST' }) host: string
+          @Field.String({ alias: 'DB_HOST' })
+          host: string
 
-          @Field.Object({ of: DbConfig }) db: DbConfig
+          @Field.Object({ of: DbConfig })
+          db: DbConfig
 
         }
 
@@ -409,7 +423,8 @@ describe('Config', () => {
         ['a value field without an alias', () => {
           class Bad {
 
-            @Field.String() host: string
+            @Field.String()
+            host: string
 
           }
 
@@ -418,7 +433,8 @@ describe('Config', () => {
         ['an empty alias', () => {
           class Bad {
 
-            @Field.String({ alias: '' }) host: string
+            @Field.String({ alias: '' })
+            host: string
 
           }
 
@@ -427,9 +443,11 @@ describe('Config', () => {
         ['a variable read twice in one class', () => {
           class Bad {
 
-            @Field.String({ alias: 'HOST' }) host: string
+            @Field.String({ alias: 'HOST' })
+            host: string
 
-            @Field.String({ alias: 'HOST' }) name: string
+            @Field.String({ alias: 'HOST' })
+            name: string
 
           }
 
@@ -441,7 +459,8 @@ describe('Config', () => {
             @Field.Object({
               alias: 'DB',
               of: DbConfig,
-            }) db: DbConfig
+            })
+            db: DbConfig
 
           }
 
@@ -450,7 +469,8 @@ describe('Config', () => {
         ['a class holding itself', () => {
           class Bad {
 
-            @Field.Object({ of: Bad }) self: Bad
+            @Field.Object({ of: Bad })
+            self: Bad
 
           }
 

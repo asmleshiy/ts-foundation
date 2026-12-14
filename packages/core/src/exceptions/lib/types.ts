@@ -133,7 +133,39 @@ export type IssueReasonCode =
 export type IssueReasonDecode = [scope: number, code: number, subCode?: number]
 
 /**
- * @description Turns an error it recognises into an issue of the library, and returns `undefined` for any other, as
- * `Method.TryCatch` tries its transformers in order.
+ * @description What `Method.TryCatch` hands a transformer beside the error.
  */
-export type IssueTransformer = (e: unknown) => Issue | undefined
+export type IssueContext<P extends unknown[] = unknown[]> = {
+
+  /**
+   * The method's name, as the `RuntimeFailure` of an error no transformer recognises carries it.
+   */
+  method: string
+
+  /**
+   * The call's arguments as `Method.TryCatch` received them, before a decorator stacked below it maps them.
+   */
+  params: P
+
+  /**
+   * The class's name, as the `RuntimeFailure` of an error no transformer recognises carries it.
+   */
+  sender: string
+}
+
+/**
+ * @description Turns an error it recognises into an issue of the library, and returns `undefined` for any other, as
+ * `Method.TryCatch` tries its transformers in order. It also takes the call's context, so the issue it builds can
+ * carry the input the failure happened with: `P` types the arguments, `unknown[]` for a transformer serving every
+ * method, as the scope's do. A transformer taking the error alone is one too.
+ *
+ * @example
+ *
+ * ```ts
+ * const storeIssueOf: IssueTransformer<[SendArgs]> = (e, { method, params: [{ bucket, key }], sender }) =>
+ *   e instanceof NoSuchKey
+ *     ? new NotFoundFailure({ args: { bucket, key }, cause: e, method, sender })
+ *     : undefined
+ * ```
+ */
+export type IssueTransformer<P extends unknown[] = unknown[]> = (e: unknown, context: IssueContext<P>) => Issue | undefined

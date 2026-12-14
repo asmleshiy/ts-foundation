@@ -5,11 +5,14 @@ import { Field, Schema } from '..'
 
 class User {
 
-  @Field.Uuid() id: string
+  @Field.Uuid()
+  id: string
 
-  @Field.String() name: string
+  @Field.String()
+  name: string
 
-  @Field.Int({ min: 0 }) age: number
+  @Field.Int({ min: 0 })
+  age: number
 
   greet (): string {
     return `hi ${ this.name }`
@@ -19,9 +22,11 @@ class User {
 
 class Contact {
 
-  @Field.Email() email: string
+  @Field.Email()
+  email: string
 
-  @Field.String() name: string
+  @Field.String()
+  name: string
 
 }
 
@@ -38,7 +43,8 @@ describe('the mapped classes', () => {
         of: User,
       }) {
 
-        @Field.Int() id: number
+        @Field.Int()
+        id: number
 
       }
 

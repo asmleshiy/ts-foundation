@@ -14,15 +14,18 @@ enum Role {
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
 }
 
 class User {
 
-  @Field.Uuid() id: string
+  @Field.Uuid()
+  id: string
 
-  @Field.String() name: string
+  @Field.String()
+  name: string
 
   greet (): string {
     return this.name
@@ -32,9 +35,11 @@ class User {
 
 class Contact {
 
-  @Field.Email() email: string
+  @Field.Email()
+  email: string
 
-  @Field.Int() name: number
+  @Field.Int()
+  name: number
 
 }
 

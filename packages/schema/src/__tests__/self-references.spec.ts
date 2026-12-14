@@ -399,13 +399,15 @@ describe('Field.Schema referring to itself', () => {
       ['a schema named as a class defined before it', () => {
         class Item {
 
-          @Field.String() name: string
+          @Field.String()
+          name: string
 
         }
 
         class Shop {
 
-          @Field.Object({ of: Item }) first: Item
+          @Field.Object({ of: Item })
+          first: Item
 
           @Field.Schema({
             name: 'Item',
@@ -420,7 +422,8 @@ describe('Field.Schema referring to itself', () => {
       ['a class named as a schema defined before it', () => {
         class Item {
 
-          @Field.String() name: string
+          @Field.String()
+          name: string
 
         }
 
@@ -432,7 +435,8 @@ describe('Field.Schema referring to itself', () => {
           })
           first: string
 
-          @Field.Object({ of: Item }) second: Item
+          @Field.Object({ of: Item })
+          second: Item
 
         }
 

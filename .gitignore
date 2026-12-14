@@ -24,6 +24,8 @@ tmp/
 # OS / IDE
 .DS_Store
 .idea/
+.vscode/settings.json
 
 # Agent scratch
 .tmp/
+.scratch/

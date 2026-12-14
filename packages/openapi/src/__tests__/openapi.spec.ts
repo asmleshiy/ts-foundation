@@ -66,6 +66,49 @@ class SomeParams {
 
 }
 
+class SomeCard {
+
+  @Field.Enum({ of: ['card'] })
+  kind: 'card'
+
+  @Field.String({ secret: true })
+  token: string
+
+}
+
+class SomeBank {
+
+  @Field.Enum({ of: ['bank'] })
+  kind: 'bank'
+
+  @Field.String()
+  iban: string
+
+}
+
+class SomePayment {
+
+  @Field.OneOf({ by: 'kind', of: { bank: SomeBank, card: SomeCard } })
+  method: SomeBank | SomeCard
+
+}
+
+/**
+ * @description Every `$ref` and discriminator mapping in `value`, as written.
+ */
+const refsIn = (value: unknown): string[] => {
+  if (typeof value !== 'object' || value === null) return []
+
+  const own = Object.entries(value).flatMap(([key, held]) => {
+    if (key === '$ref' && typeof held === 'string') return [held]
+    if (key === 'mapping' && typeof held === 'object' && held !== null) return Object.values(held).filter(ref => typeof ref === 'string')
+
+    return []
+  })
+
+  return [...own, ...Object.values(value).flatMap(refsIn)]
+}
+
 class SomeHeaders {
 
   @Field.String({ alias: 'x-tenant' })
@@ -272,6 +315,37 @@ describe('OpenApi', () => {
 
           // Then:
           expect(Object.keys(document.components?.schemas ?? {})).toEqual(['SomeBody'])
+        })
+
+        it('should document a Field.OneOf in it with a discriminator, each class a component', () => {
+          // When:
+          const document = documentOf({
+            operations: [
+              {
+                body: SomePayment,
+                method: 'post',
+                path: '/payments',
+                responses: { 201: {} },
+              },
+            ],
+          })
+
+          // Then:
+          const schemas = document.components?.schemas ?? {}
+
+          expect(Object.keys(schemas).sort()).toEqual(['SomeBank', 'SomeCard', 'SomePayment'])
+          expect(schemas.SomePayment).toEqual(expect.objectContaining({
+            properties: {
+              method: {
+                discriminator: {
+                  mapping: { bank: '#/components/schemas/SomeBank', card: '#/components/schemas/SomeCard' },
+                  propertyName: 'kind',
+                },
+                oneOf: [{ $ref: '#/components/schemas/SomeBank' }, { $ref: '#/components/schemas/SomeCard' }],
+              },
+            },
+          }))
+          expect(refsIn(document).filter(ref => !(ref.replace('#/components/schemas/', '') in schemas))).toEqual([])
         })
 
       })

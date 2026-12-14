@@ -80,6 +80,11 @@ describe('Fn', () => {
 
     // @ts-expect-error resolve returns a number, the function a string
     Fn.TryCatch({ resolve: () => 1 })(find)
+
+    expectTypeOf(Fn.TryCatch({ resolve: (e, id: string) => id })(find)).toEqualTypeOf<Find>()
+
+    // @ts-expect-error resolve takes a number, the function a string
+    Fn.TryCatch({ resolve: (e, page: number) => String(page) })(find)
   })
 
 })

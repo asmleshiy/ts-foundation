@@ -40,13 +40,15 @@ describe('the field registry', () => {
         // Given:
         class Base {
 
-          @Field.String() id: string
+          @Field.String()
+          id: string
 
         }
 
         class User extends Base {
 
-          @Field.String() name: string
+          @Field.String()
+          name: string
 
         }
 
@@ -67,15 +69,18 @@ describe('the field registry', () => {
         // Given:
         class User {
 
-          @Field.Int({ min: 0 }) age: number
+          @Field.Int({ min: 0 })
+          age: number
 
-          @Field.String() name: string
+          @Field.String()
+          name: string
 
         }
 
         class Adult extends User {
 
-          @Field.Int({ min: 18 }) declare age: number
+          @Field.Int({ min: 18 })
+          declare age: number
 
         }
 
@@ -235,7 +240,8 @@ describe('the field registry', () => {
         // Given:
         class User {
 
-          @Field.String() name: string
+          @Field.String()
+          name: string
 
         }
 

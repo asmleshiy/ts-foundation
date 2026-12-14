@@ -45,11 +45,50 @@ type Holder = {
 }
 
 type ConfigApi = {
+
+  /**
+   * @description Reads every registered config, or those of a `scope`, and throws one `ValidationFailure` for all their
+   * issues, so a process reports every bad variable at startup.
+   */
   check: (args?: ScopeArgs) => void
+
+  /**
+   * @description A `.env` text of the variables: each value the field's `example`, else its default, else one made from
+   * its type; a secret as its `example`, else `<secret>`; optional variables and optional groups commented out.
+   */
   example: (args?: ScopeArgs) => string
+
+  /**
+   * @description The variables as a Markdown table for an application's variables document, the conflicts explained
+   * below it, then an Example section of `example` unless `example: false`.
+   */
   markdown: (args?: MarkdownArgs) => string
+
+  /**
+   * @description Registers a config class, checked at once: a value field without `alias`, aliases not in upper snake
+   * case like `DB_HOST` (all of the class's named at once), an `alias` read twice in one class, a group with an
+   * `alias`, a class holding itself or an `example` the field does not take throw `TypeFailure`. The handle's `get`
+   * reads the config on first use, from `source` or `process.env` as it is then, and keeps it; missing or invalid
+   * variables throw one `ValidationFailure`, each issue's `path` being its variable.
+   *
+   * @example
+   *
+   * ```ts
+   * export const db = Config.register({ of: DbConfig })
+   *
+   * db.get().port
+   * ```
+   */
   register: <T> (args: RegisterArgs<T>) => ConfigHandle<T>
+
+  /** @description Forgets what the registered configs, or those of a `scope`, read. */
   reset: (args?: ScopeArgs) => void
+
+  /**
+   * @description Every variable the registered configs read, or those of a `scope`, each once, sorted: its type,
+   * whether it is required (`with` the variables of its optional group), default, description, secret flag and
+   * readers, a variable its readers type or require differently being a `conflict`.
+   */
   variables: (args?: ScopeArgs) => ConfigVariable[]
 }
 
@@ -121,22 +160,8 @@ const load = (registration: Registration): Loaded => {
  * reads `DB_HOST`); a `Field.Object` field is a group whose class reads its own variables from the same environment, an
  * optional group being left out when none of them is set.
  *
- * `register` checks the class: a value field without `alias`, aliases not in upper snake case like `DB_HOST` (all of
- * the class's named at once), an `alias` read twice in one class, a group with an `alias` or a class holding itself
- * throw `TypeFailure`. It returns a handle whose `get` reads the config on first use, from `source` or `process.env`
- * as it is then, and keeps it; missing or invalid variables throw one
- * `ValidationFailure`, each issue's `path` being its variable. `check` reads every registered config, or those of a
- * `scope`, and throws one `ValidationFailure` for all their issues, so a process reports every bad variable at
- * startup.
- * `reset` forgets what was read.
- *
- * `variables` lists every variable the registered configs read, or those of a `scope`, each once, sorted: its type,
- * whether it is required (`with` the variables of its optional group), default, description, secret flag and readers,
- * a variable its readers type or require differently being a `conflict`. `markdown` writes them as a table for an
- * application's variables document, the conflicts explained below it, then an Example section of `example` unless
- * `example: false`. `example` is a `.env` text of them: each value the field's `example`, else its default, else one
- * made from its type; a secret as its `example`, else `<secret>`; optional variables and optional groups commented
- * out. A field whose `example` it does not take throws `TypeFailure` at `register`.
+ * `register` a class, then `get` it from its handle; `check` reads every config at startup, `variables`, `markdown` and
+ * `example` document them. Hover a member for what it does.
  *
  * @example
  *

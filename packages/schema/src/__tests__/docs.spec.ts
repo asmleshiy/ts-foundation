@@ -37,7 +37,8 @@ enum Level {
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
 }
 
@@ -286,21 +287,29 @@ describe('Schema.json', () => {
         // Given:
         class Order {
 
-          @Field.String({ alias: 'order-id' }) id: string
+          @Field.String({ alias: 'order-id' })
+          id: string
 
-          @Field.Int({ optional: true }) count?: number
+          @Field.Int({ optional: true })
+          count?: number
 
-          @Field.Int({ default: 1 }) page: number
+          @Field.Int({ default: 1 })
+          page: number
 
-          @Field.Int({ fallback: 1 }) size: number
+          @Field.Int({ fallback: 1 })
+          size: number
 
-          @Field.Int({ when: () => true }) limit: number
+          @Field.Int({ when: () => true })
+          limit: number
 
-          @Field.String({ hidden: true }) secret: string
+          @Field.String({ hidden: true })
+          secret: string
 
-          @Field.Object({ of: Address }) address: Address
+          @Field.Object({ of: Address })
+          address: Address
 
-          @Field.Array({ of: Address }) stops: Address[]
+          @Field.Array({ of: Address })
+          stops: Address[]
 
         }
 
@@ -341,7 +350,8 @@ describe('Schema.json', () => {
         // Given:
         class Filter {
 
-          @Field.String({ optional: true }) q?: string
+          @Field.String({ optional: true })
+          q?: string
 
         }
 
@@ -360,9 +370,11 @@ describe('Schema.json', () => {
         // Given:
         class Tree {
 
-          @Field.String() name: string
+          @Field.String()
+          name: string
 
-          @Field.Array({ of: Tree }) children: Tree[]
+          @Field.Array({ of: Tree })
+          children: Tree[]
 
         }
 
@@ -397,7 +409,8 @@ describe('Schema.json', () => {
 
         class Holder {
 
-          @Field.Object({ of: Anonymous }) place: object
+          @Field.Object({ of: Anonymous })
+          place: object
 
         }
 
@@ -419,9 +432,11 @@ describe('Schema.openapi', () => {
       // Given:
       class User {
 
-        @Field.String() name: string
+        @Field.String()
+        name: string
 
-        @Field.Object({ of: Address }) address: Address
+        @Field.Object({ of: Address })
+        address: Address
 
       }
 
@@ -457,9 +472,11 @@ describe('Schema.openapi', () => {
       // Given:
       class Route {
 
-        @Field.Object({ of: Address }) from: Address
+        @Field.Object({ of: Address })
+        from: Address
 
-        @Field.Object({ of: Address }) to: Address
+        @Field.Object({ of: Address })
+        to: Address
 
       }
 

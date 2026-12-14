@@ -5,7 +5,8 @@ import { Config, ConfigHandle } from '..'
 
 class DbConfig {
 
-  @Field.String({ alias: 'DB_HOST' }) host: string
+  @Field.String({ alias: 'DB_HOST' })
+  host: string
 
 }
 

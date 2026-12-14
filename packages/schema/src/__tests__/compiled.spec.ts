@@ -10,7 +10,8 @@ import { parsed } from './holder'
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
 }
 

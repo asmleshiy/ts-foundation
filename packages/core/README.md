@@ -518,12 +518,28 @@ const head = Value.first(rows)
 | `asVoid`             | drops a result in a promise chain                                                          |
 
 `toIssue` keeps any issue as it is; `Output.fromError` keeps a cancel as the output's cancel and wraps an issue that
-is not a failure. In `TryCatch`, `resolve` receives the issue already, and leaving it out throws that issue as is.
+is not a failure. In `TryCatch`, `resolve` receives the issue already, then the call's arguments, and leaving it out
+throws that issue as is.
 
 ```ts
 await sync()
   .then(Resolve.asVoid)
   .catch(Resolve.canceledOrThrow)
+```
+
+```ts
+class Profiles {
+
+  @Method.TryCatch({
+    resolve: (e, id: string) => {
+      if (e instanceof NotFoundFailure) return Profile.guest(id)
+
+      throw new UpstreamFailure({ args: { id }, cause: e })
+    },
+  })
+  async find (id: string): Promise<Profile> { … }
+
+}
 ```
 
 ### Output
@@ -599,6 +615,26 @@ class Users {
 
   @Method.TryCatch({ transform: [Http.issueOf] }) // one method
   async find (id: string): Promise<User> { … }
+
+}
+```
+
+A transformer also takes the call's context, `{ method, params, sender }`, so the issue it builds can carry the input
+the failure happened with: a vendor's "The specified key does not exist" names neither the bucket nor the key.
+`params` are the arguments as `TryCatch` received them; `IssueTransformer<P>` types them, and a transformer typed for
+other arguments than the method's fails to compile. The scope's transformers serve every method, so they read
+`params` as `unknown[]`; one taking the error alone, as `Http.issueOf` does, is a transformer too.
+
+```ts
+const storeIssueOf: IssueTransformer<[SendArgs]> = (e, { method, params: [{ bucket, key }], sender }) =>
+  e instanceof NoSuchKey
+    ? new NotFoundFailure({ args: { bucket, key }, cause: e, method, sender })
+    : undefined
+
+class Bucket {
+
+  @Method.TryCatch({ transform: [storeIssueOf] })
+  private async send (args: SendArgs): Promise<StoredObject> { … }
 
 }
 ```

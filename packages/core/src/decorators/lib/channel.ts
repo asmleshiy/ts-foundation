@@ -11,6 +11,11 @@ export type BroadcastChannel<T> = {
 }
 
 type BroadcastNamespace = {
+
+  /**
+   * @description A channel whose messages are of type `T`, for `Method.Broadcast` and `Method.BroadcastListener`;
+   * services sharing a channel use the same `name`, a non-empty string without `{` or `}`, else `TypeFailure`.
+   */
   channel: <T>(name: string) => BroadcastChannel<T>
 }
 

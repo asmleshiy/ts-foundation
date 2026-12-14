@@ -12,9 +12,9 @@ export type JsonSchema = {
 
 /**
  * @description A field of a class as `Schema.describe` gives it: its property `key`, the decorator declaring it as
- * `kind` (`Field.Int`), its options, for a `Field.Object` field the class it holds as `of`, the JSON Schema of its
- * values with nested classes inlined as `json`, and the `serializer` that checks a value (`decode`) and turns it into
- * plain JSON (`encode`).
+ * `kind` (`Field.Int`), its options, for a `Field.Object` field the class it holds as `of`, for a `Field.OneOf` field
+ * its classes by the values of its `by` key as `variants`, the JSON Schema of its values with nested classes inlined as
+ * `json`, and the `serializer` that checks a value (`decode`) and turns it into plain JSON (`encode`).
  */
 export type FieldInfo = {
   json: JsonSchema
@@ -26,6 +26,7 @@ export type FieldInfo = {
     decode: (value: unknown) => unknown
     encode: (value: unknown) => unknown
   }
+  variants?: Readonly<Record<string, SchemaClass<unknown>>>
 }
 
 /**
@@ -46,6 +47,12 @@ export type SchemaInput = Readonly<Record<string, unknown>>
 export type FieldInput<This = unknown> = unknown extends This
   ? SchemaInput
   : { readonly [K in keyof This as This[K] extends (...args: never[]) => unknown ? never : K]?: unknown }
+
+/**
+ * @description The instance `verify` reads: the class `This` parsed, every field checked. `any` for a field declared
+ * outside a class, whose class is not inferred: a decorator typed for every class must take a rule typed for one.
+ */
+export type FieldInstance<This = unknown> = unknown extends This ? any : Readonly<This>
 
 /**
  * @description One problem with an input, as `ValidationFailure` lists it: `path` is the field it is about, by the
@@ -130,6 +137,13 @@ export type FieldOptions<T, This = unknown> = {
    * encoded otherwise.
    */
   secret?: boolean
+
+  /**
+   * @description A rule run once every field of the class passed, on the field's parsed value and the parsed instance:
+   * `false` or a message fails the field. Not run for a field left out or `null`; a field given as another's `of`
+   * takes none.
+   */
+  verify?: (value: T, instance: FieldInstance<This>) => boolean | string
 
   /**
    * @description Reads the field only when it returns `true` for the input, by property name; otherwise it is skipped
@@ -224,18 +238,43 @@ export interface FieldDecorator<T, This = unknown> {
 }
 
 /**
- * @description What a field holding others takes as `of`: a field (`Field.Int()`) or a class.
+ * @description What a field holding others takes as `of`: a field (`Field.Int()`), a class, or an arrow function
+ * returning a class (`() => Tree`), called on first use.
  */
-export type FieldSource = FieldDecorator<any, any> | SchemaClass<object>
+export type FieldSource = FieldDecorator<any, any> | SchemaClass<object> | (() => SchemaClass<object>)
 
 /**
- * @description The type of the values a `FieldSource` gives.
+ * @description The type of the values a `FieldSource` gives. A lazy reference is matched before a field: a function
+ * without parameters is assignable to a decorator's type.
  */
 export type FieldValue<O> = O extends SchemaClass<infer T>
   ? T
-  : O extends FieldDecorator<infer T, any>
+  : O extends () => SchemaClass<infer T>
     ? T
-    : never
+    : O extends FieldDecorator<infer T, any>
+      ? T
+      : never
+
+/**
+ * @description `Schema.Check` args: `check` reads the parsed instance once every field passed, `false` or a message
+ * failing it; the issue is at the input key `path`, or at the class itself when left out.
+ */
+export type SchemaCheckArgs<T> = {
+
+  /** @description The rule on the parsed instance: `false` or a message fails it. */
+  check: (instance: Readonly<T>) => boolean | string
+
+  /** @description The input key the issue is reported at; the class itself when left out. */
+  path?: string
+}
+
+/**
+ * @description A class decorator in both forms: legacy `(Class)` and standard `(Class, context)`, `T` inferred from
+ * the class decorated.
+ */
+export interface ClassRuleDecorator<T> {
+  (target: SchemaClass<T>, context?: ClassDecoratorContext): void
+}
 
 export type StandardIssue = {
   readonly code?: string
@@ -298,8 +337,39 @@ export type ObjectOptions<T, This = unknown> = Combine<
   & FieldOptions<T, This>
   & {
 
-    /** @description The class the value is checked as, nested. */
-    of: SchemaClass<T>
+    /**
+     * @description The class the value is checked as, nested; or an arrow function returning it, called on first use,
+     * for a class that refers to itself or to one declared below it.
+     */
+    of: SchemaClass<T> | (() => SchemaClass<T>)
+  }
+>
+
+/**
+ * @description What `Field.OneOf` takes as `of`: each value of its `by` key mapped to a class, or to an arrow function
+ * returning one.
+ */
+export type OneOfSource = Readonly<Record<string, SchemaClass<object> | (() => SchemaClass<object>)>>
+
+/**
+ * @description The value of a `Field.OneOf` field: an instance of one of its classes.
+ */
+export type OneOfValue<M extends OneOfSource> = { [K in keyof M]: FieldValue<M[K]> }[keyof M]
+
+export type OneOfOptions<M extends OneOfSource, This = unknown> = Combine<
+  & FieldOptions<OneOfValue<M>, This>
+  & {
+
+    /**
+     * @description The input key whose value picks the class; every class of `of` declares a field read under it.
+     */
+    by: string
+
+    /**
+     * @description Each value of `by` mapped to the class the value is checked as, or to an arrow function returning
+     * it, called on first use.
+     */
+    of: M
   }
 >
 

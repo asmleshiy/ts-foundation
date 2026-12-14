@@ -26,7 +26,7 @@ import {
   isDefinitionName,
   mapRefs,
 } from './definitions'
-import { defineFields, fieldsOf } from './registry'
+import { defineFields, fieldsOf, ruleDecorator } from './registry'
 import {
   documentElement,
   elementCheckOf,
@@ -37,10 +37,12 @@ import {
   Spec,
 } from './spec'
 import {
+  ClassRuleDecorator,
   FieldInfo,
   FieldSource,
   FieldValue,
   JsonSchema,
+  SchemaCheckArgs,
   SchemaClass,
   SchemaResult,
   StandardSchema,
@@ -313,22 +315,134 @@ export type Merged<C extends readonly SchemaClass<object>[]> = C extends readonl
   : Record<never, never>
 
 type SchemaApi = {
+
+  /**
+   * @description A Standard Schema of a class or a field, for `Method.Args` and any library taking one: it validates
+   * as `parse` does, its issues keeping their `code`, and gives its JSON Schema as Standard JSON Schema.
+   */
   standard: <O extends FieldSource> (args: SourceArgs<O>) => StandardSchema<FieldValue<O>>
+
+  /**
+   * @description The class a `Schema.standard` was made from; `undefined` for a field's or another library's schema.
+   */
   classOf: <T> (args: ClassOfArgs<T>) => SchemaClass<T> | undefined
+
+  /**
+   * @description The fields of a class in order: their key, decorator, options, for an `Object` field its class, for a
+   * `OneOf` field its classes as `variants`, the JSON Schema of their values (nested classes inlined) and their
+   * serializer.
+   */
   describe: (args: ClassArgs<unknown>) => FieldInfo[]
+
+  /**
+   * @description A class with copies of the fields of `of`, every one named by the `FieldAlias` rule `alias`,
+   * replacing the aliases they had, a nested class keeping its own. `encode` of it is typed: its keys as the rule
+   * computes them.
+   *
+   * @example
+   *
+   * ```ts
+   * class UserRecord extends Schema.Aliased({ alias: FieldAlias.CamelCase, of: User }) {}
+   * ```
+   */
   Aliased: <T, A extends FieldAlias> (args: AliasedArgs<T, A>) => AliasedClass<T, A>
+
+  /**
+   * @description A class decorator for a rule on the parsed instance, run once every field passed, after the fields'
+   * `verify`, in the order written, a subclass running its parents' first; `false` or a message is an issue at `path`,
+   * or at the class itself. Not copied into classes made from the class. For example `@Schema.Check({ check: ({ email,
+   * phone }) => Boolean(email ?? phone) || 'An email or a phone is required' }) class Contact { … }`.
+   */
+  Check: <T> (args: SchemaCheckArgs<T>) => ClassRuleDecorator<T>
+
+  /**
+   * @description An instance as plain JSON, ready to send or store: a `Date` as an ISO string, a `Json` field as text,
+   * nested classes, arrays and records as plain objects, each field under its `alias`; a field holding `undefined` is
+   * left out, as is anything the class does not declare. The class is the instance's own, or `of`. `mask_secrets`
+   * writes a `secret` value as `SECRET_MASK` and `omit_hidden` leaves a `hidden` field out, at any depth, for an answer
+   * to show a client.
+   */
   encode: {
     <T, A extends FieldAlias> (args: AliasedEncodeArgs<T, A>): AliasedRecord<T, A>
     <T> (args: EncodeArgs<T>): Record<string, unknown>
   }
+
+  /**
+   * @description The JSON Schema (draft 2020-12) of the input a class takes, nested classes under `$defs`. A field is
+   * documented with its constraints and `description`, `example`, `default` and `deprecated`, a `hidden` one is left
+   * out, and those without `optional`, `default`, `fallback` or `when` are required. A `Schema` field is documented
+   * with `json_schema`, or what its library gives as Standard JSON Schema, one with a `name` as a definition of that
+   * name; a `OneOf` field as `oneOf` its classes.
+   */
   json: (args: ClassArgs<unknown>) => JsonSchema
+
+  /**
+   * @description A class with copies of the fields of every class in `of`, a later class winning on a field they
+   * share.
+   *
+   * @example
+   *
+   * ```ts
+   * class Customer extends Schema.Merge({ of: [Contact, Address] }) {}
+   * ```
+   */
   Merge: <const C extends readonly SchemaClass<object>[]> (args: MergeArgs<C>) => MappedClass<Merged<C>>
+
+  /**
+   * @description A class with copies of the fields of `of` but `keys`; a key that is no field throws `TypeFailure`.
+   */
   Omit: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Omit<FieldsOf<T>, K>>
+
+  /**
+   * @description The OpenAPI components of several classes and those they nest, as `components.schemas`, and of
+   * `definitions`, JSON Schemas by name; each class documented as `json` documents it, a `OneOf` field adding a
+   * `discriminator` naming its `by` key and the component of each value.
+   */
   openapi: (args: OpenApiArgs) => OpenApiComponents
+
+  /**
+   * @description `value` as an instance of the class `of`, or throws `ValidationFailure`, or the class given as
+   * `exception`, with every issue in `args.issues`. The instance is made from the class's prototype, without running
+   * its constructor; keys the class does not declare are left out, or reported with `strict: true`, nested classes
+   * included. `of` may also be a Standard Schema, validated synchronously.
+   *
+   * @example
+   *
+   * ```ts
+   * const search = Schema.parse({
+   *   of: Search,
+   *   value: request.query,
+   * })
+   * ```
+   */
   parse: <T> (args: ParseOrThrowArgs<T>) => T | never
+
+  /**
+   * @description A class with copies of the fields of `of`, every one optional.
+   *
+   * @example
+   *
+   * ```ts
+   * class UserPatch extends Schema.Partial({ of: User }) {}
+   * ```
+   */
   Partial: <T> (args: ClassArgs<T>) => MappedClass<Partial<FieldsOf<T>>>
+
+  /**
+   * @description A class with copies of only the fields `keys` of `of`; a key that is no field throws `TypeFailure`.
+   */
   Pick: <T, const K extends keyof FieldsOf<T> & string> (args: KeysArgs<T, K>) => MappedClass<Pick<FieldsOf<T>, K>>
+
+  /**
+   * @description As `parse`, returning the instance or the issues instead of throwing.
+   */
   safeParse: <T> (args: ParseArgs<T>) => SchemaResult<T>
+
+  /**
+   * @description The `decode` and `encode` of a class or a field, to spread into the `shared` of `Method.Instance` and
+   * `Method.HashTable` so a cached result keeps its type: `encode` writes every value as it is, `decode` checks the
+   * value as `parse` does, throwing `ValidationFailure` on one of another shape, which the cache counts as a miss.
+   */
   serializer: <O extends FieldSource> (args: SourceArgs<O>) => SchemaSerializer<FieldValue<O>>
 }
 
@@ -355,9 +469,9 @@ const safeParse = <T> ({ of, strict = false, value }: ParseArgs<T>): SchemaResul
 /**
  * @description The definitions of the classes a schema refers to, each under its name made of letters, digits, `_`,
  * `.` and `-`, referred to as `prefix` and the name; `root` is referred to as `#`. A class without a name, or two
- * classes of one name, throw `TypeFailure`.
+ * classes of one name, throw `TypeFailure`. `discriminator` for OpenAPI, whose `Field.OneOf` fields add one.
  */
-const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>): Collected => {
+const collect = (decorator: string, prefix: string, discriminator: boolean, root?: SchemaClass<unknown>): Collected => {
   const defs: Record<string, JsonSchema> = {}
   const names = new Map<SchemaClass<unknown>, string>()
   const owners = new Map<string, SchemaClass<unknown>>()
@@ -382,6 +496,7 @@ const collect = (decorator: string, prefix: string, root?: SchemaClass<unknown>)
 
       return { $ref: `${ prefix }${ name }` }
     },
+    discriminator,
     ref: Class => {
       if (Class === root) return { $ref: '#' }
 
@@ -463,6 +578,7 @@ const inlined = (): Refs => {
 
       return write(name)
     },
+    discriminator: false,
     ref: Class => {
       if (open.has(Class)) return {}
 
@@ -579,41 +695,11 @@ function encode ({
 }
 
 /**
- * @description `parse` turns `value` into an instance of the class `of`, or throws `ValidationFailure`, or the class
- * given as `exception`, with every issue in `args.issues`; `safeParse` returns the instance or the issues instead of
- * throwing. The instance is made from the class's prototype, without running its constructor; keys the class does not
- * declare are left out, or reported with `strict: true`, nested classes included. `of` may also be a Standard Schema,
- * validated synchronously.
- *
- * `encode` turns an instance back into plain JSON, ready to send or store: a `Date` into an ISO string, a `Json` field
- * into text, nested classes, arrays and records into plain objects, each field under its `alias`; a field holding
- * `undefined` is left out, as is anything the class does not declare. The class is the instance's own, or `of`.
- * `mask_secrets` writes a `secret` value as `SECRET_MASK` and `omit_hidden` leaves a `hidden` field out, at any depth,
- * for an answer to show a client; `serializer` writes every value as it is.
- *
- * `json` gives the JSON Schema (draft 2020-12) of the input a class takes, nested classes under `$defs`; `openapi` gives
- * the OpenAPI components of several classes and those they nest, as `components.schemas`, and of `definitions`, JSON
- * Schemas by name. A field is documented with its constraints and `description`, `example`, `default` and
- * `deprecated`, a `hidden` one is left out, and those without `optional`, `default`, `fallback` or `when` are
- * required. A `Schema` field is documented with `json_schema`, or what its library gives as Standard JSON Schema; one
- * with a `name` as a definition of that name.
- *
- * `describe` lists the fields of a class in order: their key, decorator, options, for an `Object` field its class,
- * the JSON Schema of their values (nested classes inlined) and their serializer.
- *
- * `serializer` gives the `decode` and `encode` of a class or a field, to spread into the `shared` of `Method.Instance`
- * and `Method.HashTable` so a cached result keeps its type: `encode` as `encode` does, `decode` by checking the value
- * as `parse` does, throwing `ValidationFailure` on one of another shape, which the cache counts as a miss.
- *
- * `standard` makes a Standard Schema of a class or a field, for `Method.Args` and any library taking one: it validates
- * as `parse` does, its issues keeping their `code`, and gives its JSON Schema as Standard JSON Schema. `classOf` gives
- * the class a `Schema.standard` was made from, `undefined` for a field's or another library's schema.
- *
- * `Omit`, `Pick`, `Partial`, `Merge` and `Aliased` make classes from classes, with copies of their fields (not their
- * methods), to parse with, extend or nest: `Omit` leaves out `keys`, `Pick` keeps only them, `Partial` makes every
- * field optional, `Merge` joins several, a later class winning on a field they share, `Aliased` names every field by
- * the `FieldAlias` rule `alias`, replacing the aliases they had, a nested class keeping its own. A key that is no field
- * throws `TypeFailure`. `encode` of a class made by `Aliased` is typed: its keys as the rule computes them.
+ * @description Parsing, encoding and docs of classes with `Field` decorators: `parse` and `safeParse` turn input into
+ * an instance, `encode` turns it back into plain JSON, `json` and `openapi` document it, `standard` and `serializer`
+ * hand it to other libraries and caches, `Check` adds a rule on the instance, and `Omit`, `Pick`, `Partial`, `Merge`
+ * and `Aliased` make classes from classes, with copies of their fields (not their methods, nor their `Check` rules), to
+ * parse with, extend or nest. Hover a member for what it does.
  *
  * @example
  *
@@ -623,11 +709,10 @@ function encode ({
  *   value: request.query,
  * })
  *
- * class UserPatch extends Schema.Partial({ of: User }) {}
- *
  * class Customer extends Schema.Merge({ of: [Contact, Address] }) {
  *
- *   @Field.Uuid() id: string
+ *   @Field.Uuid()
+ *   id: string
  *
  * }
  * ```
@@ -651,6 +736,17 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       },
     }]))
   },
+  Check: <T> ({ check, path }: SchemaCheckArgs<T>): ClassRuleDecorator<T> => {
+    if (typeof check !== 'function') throw new TypeFailure({ message: 'Schema.Check takes a function as check' })
+    if (path !== undefined && (typeof path !== 'string' || path === '')) {
+      throw new TypeFailure({ message: 'Schema.Check takes an input key as path' })
+    }
+
+    return ruleDecorator('Schema.Check', {
+      check: check as (instance: unknown) => boolean | string,
+      path,
+    })
+  },
   standard: <O extends FieldSource> ({ of }: SourceArgs<O>): StandardSchema<FieldValue<O>> => {
     const standard = standardOf<FieldValue<O>>(specOf('Schema.standard', of))
 
@@ -666,14 +762,15 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       json: documentElement(spec, refs),
       key,
       kind: spec.kind ?? 'Field',
-      ...spec.of ? { of: spec.of } : {},
+      ...spec.source ? { of: spec.source() } : {},
       options: spec.options,
       serializer: serializerOf(spec),
+      ...spec.variants ? { variants: spec.variants() } : {},
     }))
   },
   json: ({ of }: ClassArgs<unknown>): JsonSchema => {
     const source = sourceOf('Schema.json', of)
-    const { defs, refs } = collect('Schema.json', '#/$defs/', source)
+    const { defs, refs } = collect('Schema.json', '#/$defs/', false, source)
 
     return {
       $schema: DIALECT,
@@ -689,7 +786,7 @@ export const Schema: Readonly<SchemaApi> = Object.freeze({
       throw new TypeFailure({ message: 'Schema.openapi takes a list of classes as schemas' })
     }
 
-    const { defs, refs } = collect('Schema.openapi', '#/components/schemas/')
+    const { defs, refs } = collect('Schema.openapi', '#/components/schemas/', true)
 
     schemas.forEach(Class => refs.ref(sourceOf('Schema.openapi', Class)))
     named.forEach(([name, json]) => {

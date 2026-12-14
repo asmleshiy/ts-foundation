@@ -9,15 +9,18 @@ class UserInputFailure extends ValidationFailure {}
 
 class Address {
 
-  @Field.String() city: string
+  @Field.String()
+  city: string
 
 }
 
 class User {
 
-  @Field.String({ alias: 'full-name' }) name: string
+  @Field.String({ alias: 'full-name' })
+  name: string
 
-  @Field.Object({ of: Address }) address: Address
+  @Field.Object({ of: Address })
+  address: Address
 
 }
 
@@ -58,7 +61,8 @@ describe('Schema.parse', () => {
       // Given:
       class Route {
 
-        @Field.Array({ of: Address }) stops: Address[]
+        @Field.Array({ of: Address })
+        stops: Address[]
 
       }
 

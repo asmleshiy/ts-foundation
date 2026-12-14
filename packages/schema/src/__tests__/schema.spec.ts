@@ -19,9 +19,11 @@ describe('Schema', () => {
 
   class User {
 
-    @Field.String() name: string
+    @Field.String()
+    name: string
 
-    @Field.Int() age: number
+    @Field.Int()
+    age: number
 
     constructor () {
       built()

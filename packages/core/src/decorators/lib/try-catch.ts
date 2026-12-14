@@ -2,6 +2,7 @@ import {
   isFailure,
   isIssue,
   Issue,
+  IssueContext,
   IssueTransformer,
   markReported,
   RuntimeFailure,
@@ -65,11 +66,10 @@ type Report = {
   sender: string
 }
 
-type IssueOfArgs = {
+type IssueOfArgs<P extends unknown[]> = {
   caught: unknown
-  method: string
-  sender: string
-  transform: readonly IssueTransformer[]
+  context: IssueContext<P>
+  transform: readonly IssueTransformer<P>[]
 }
 
 const recorded = (): WeakSet<Issue> => {
@@ -165,13 +165,14 @@ const record = (issue: Issue, fn: string, scope: TsFoundationScope): void => {
 }
 
 /**
- * @description The issue of the first transformer that recognises `caught`, the decorator's before the scope's; a
- * transformer that throws, or returns anything but an issue, counts as not recognising it.
+ * @description The issue of the first transformer that recognises `caught`, the decorator's before the scope's, each
+ * handed the call's `context`; a transformer that throws, or returns anything but an issue, counts as not recognising
+ * it.
  */
-const transformed = (caught: unknown, transformers: readonly IssueTransformer[]): Issue | undefined => {
+const transformed = <P extends unknown[]> (caught: unknown, transformers: readonly IssueTransformer<P>[], context: IssueContext<P>): Issue | undefined => {
   for (const transformer of transformers) {
     try {
-      const issue = transformer(caught)
+      const issue = transformer(caught, context)
 
       if (isIssue(issue)) return issue
     }
@@ -183,14 +184,14 @@ const transformed = (caught: unknown, transformers: readonly IssueTransformer[])
   return undefined
 }
 
-const issueOf = ({ caught, method, sender, transform }: IssueOfArgs): Issue => {
+const issueOf = <P extends unknown[]> ({ caught, context, transform }: IssueOfArgs<P>): Issue => {
   if (isIssue(caught)) return caught
 
-  return transformed(caught, transform) ?? new RuntimeFailure({
+  return transformed(caught, transform, context) ?? new RuntimeFailure({
     cause: caught,
     message: messageOf(caught),
-    method,
-    sender,
+    method: context.method,
+    sender: context.sender,
   })
 }
 
@@ -283,8 +284,11 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
     const sender = senderOf(self)
     const issue = issueOf({
       caught,
-      method,
-      sender,
+      context: {
+        method,
+        params: params as P,
+        sender,
+      },
       transform: [...transform, ...foundationScope.transformers],
     })
 
@@ -305,7 +309,7 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
       })
     }
 
-    if (resolve) return resolve(issue)
+    if (resolve) return resolve(issue, ...(params as P))
 
     throw issue
   }
@@ -341,7 +345,10 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * - an issue of the library is kept as thrown;
  * - anything else goes through `transform`, then the scope's transformers (`TsFoundation.setTransformers`), in order,
  *   and the first issue returned wins (`Http.issueOf` gives an HTTP client's 503 as
- *   `UpstreamUnavailableFailure`); a transformer that throws counts as returning `undefined`;
+ *   `UpstreamUnavailableFailure`); a transformer that throws counts as returning `undefined`. Each takes the error and
+ *   `{ method, params, sender }`, `params` the call's arguments as `TryCatch` received them, so the issue it builds can
+ *   carry the input the failure happened with; `transform` is typed by the method's arguments, the scope's by
+ *   `unknown[]`;
  * - an error no transformer recognises becomes a `RuntimeFailure` with its message, the class and method names as
  *   `sender` and `method` and the caught value as `cause`.
  *
@@ -354,8 +361,8 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * across nested or stacked `TryCatch` decorators and never for a canceled operation; once reported, `issue.reported`
  * is `true`, so a handler skips its own log line. With a telemetry hook in its scope, the issue is also recorded as an
  * exception event on the active span, once, reported or not, and a report carries the span's `trace_id` and
- * `span_id`. With `resolve`, the issue becomes the call's result (or `resolve` throws its own); without it, the issue
- * is thrown.
+ * `span_id`. With `resolve`, the issue becomes the call's result (or `resolve` throws its own); it takes the issue, then
+ * the call's arguments, so a fallback or a failure of the caller's can use them. Without it, the issue is thrown.
  *
  * The logging filters, `resolve` and a decorator stacked above `TryCatch` see the issue, not the original error: match
  * an error no transformer recognises with `if: e => isFailure(e) && e.cause instanceof VendorError`. A `Retry` matching
@@ -395,6 +402,15 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  *     resolve: () => undefined,
  *   })
  *   async avatar (id: string): Promise<Avatar | undefined> { … }
+ *
+ *   @Method.TryCatch({
+ *     resolve: (e, id: string) => {
+ *       if (e instanceof NotFoundFailure) return Settings.defaults(id)
+ *
+ *       throw new UpstreamFailure({ args: { id }, cause: e })
+ *     },
+ *   })
+ *   async settings (id: string): Promise<Settings> { … }
  *
  * }
  * ```
