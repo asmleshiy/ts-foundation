@@ -1,5 +1,16 @@
 # @ts-foundation/openapi
 
+## 0.1.1
+
+### Patch Changes
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`28ec4a2`](https://github.com/asmleshiy/ts-foundation/commit/28ec4a2ecbe3401ea7bb9405166dcb5b21645d6c) Thanks [@asmleshiy](https://github.com/asmleshiy)! - Every member of the public API objects (`Method`, `Fn`, `Class`, `Broadcast`, `Schema`, `Field`, `FieldAlias`,
+  `Config`, `OpenApi`) has a JSDoc of its own, so an editor shows what `Schema.parse` or `Field.OneOf` does on hover;
+  `Method`, `Fn` and `Class` members summarise their decorator and link to its full docs.
+- Updated dependencies [[`28ec4a2`](https://github.com/asmleshiy/ts-foundation/commit/28ec4a2ecbe3401ea7bb9405166dcb5b21645d6c), [`8b85c21`](https://github.com/asmleshiy/ts-foundation/commit/8b85c2196df9f7532ad5f9c689d618924f01e258), [`153ef44`](https://github.com/asmleshiy/ts-foundation/commit/153ef4420e210b5a09d6730f21b2629bbfef891f), [`d86834c`](https://github.com/asmleshiy/ts-foundation/commit/d86834cdab0008da82a351384646c63edb16b95c), [`ed9f3c4`](https://github.com/asmleshiy/ts-foundation/commit/ed9f3c4355bd3a6eed9223ed9751e605f25e1e4b), [`22603b3`](https://github.com/asmleshiy/ts-foundation/commit/22603b3133ac4a7e815d6b70ca60482a032d3fce), [`e597480`](https://github.com/asmleshiy/ts-foundation/commit/e59748063c341e3d4f61de1f588ec5b7593d60ae)]:
+  - @ts-foundation/core@0.2.0
+  - @ts-foundation/schema@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
