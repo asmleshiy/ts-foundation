@@ -1,5 +1,34 @@
 # @ts-foundation/schema
 
+## 0.2.0
+
+### Minor Changes
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`d86834c`](https://github.com/asmleshiy/ts-foundation/commit/d86834cdab0008da82a351384646c63edb16b95c) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Field.OneOf({ by, of })` holds one of several classes, picked by the value of the input key `by`: an instance of the
+  chosen class, its issues under the field's path, encoded by its own rules (secrets masked, hidden fields left out),
+  documented as `oneOf` its classes, with a `discriminator` in `Schema.openapi`. A missing or unknown `by` value is one
+  `invalid_union` issue at `<field>.<by>`. `Schema.describe` lists the classes as `variants`.
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`22603b3`](https://github.com/asmleshiy/ts-foundation/commit/22603b3133ac4a7e815d6b70ca60482a032d3fce) Thanks [@asmleshiy](https://github.com/asmleshiy)! - A field takes a class lazily: wherever a field takes a class as `of`, it also takes an arrow function returning one,
+  `@Field.Array({ of: () => Category })`, called on first use. A class can refer to itself under standard decorators,
+  and classes can refer to ones declared below them in either decorator form.
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`e597480`](https://github.com/asmleshiy/ts-foundation/commit/e59748063c341e3d4f61de1f588ec5b7593d60ae) Thanks [@asmleshiy](https://github.com/asmleshiy)! - Rules run after every field of a class passed, on the parsed, typed instance: `verify: (value, instance)` on a field,
+  its issue at the field, and the class decorator `Schema.Check({ check, path? })`, its issue at `path` or at the class.
+  A rule comparing fields (`date_to` after `date_from`) reads them converted, and is not run when a field already
+  failed. `verify` travels with its field into mapped classes; `Schema.Check` does not.
+
+### Patch Changes
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`28ec4a2`](https://github.com/asmleshiy/ts-foundation/commit/28ec4a2ecbe3401ea7bb9405166dcb5b21645d6c) Thanks [@asmleshiy](https://github.com/asmleshiy)! - Every member of the public API objects (`Method`, `Fn`, `Class`, `Broadcast`, `Schema`, `Field`, `FieldAlias`,
+  `Config`, `OpenApi`) has a JSDoc of its own, so an editor shows what `Schema.parse` or `Field.OneOf` does on hover;
+  `Method`, `Fn` and `Class` members summarise their decorator and link to its full docs.
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`ed9f3c4`](https://github.com/asmleshiy/ts-foundation/commit/ed9f3c4355bd3a6eed9223ed9751e605f25e1e4b) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Field.Schema` throws `TypeFailure` naming `json_schema` when its library cannot write the schema's JSON Schema, such
+  as zod for `z.coerce.date()`, the library's error kept as `cause`, instead of the library's own error.
+- Updated dependencies [[`28ec4a2`](https://github.com/asmleshiy/ts-foundation/commit/28ec4a2ecbe3401ea7bb9405166dcb5b21645d6c), [`8b85c21`](https://github.com/asmleshiy/ts-foundation/commit/8b85c2196df9f7532ad5f9c689d618924f01e258), [`153ef44`](https://github.com/asmleshiy/ts-foundation/commit/153ef4420e210b5a09d6730f21b2629bbfef891f)]:
+  - @ts-foundation/core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
