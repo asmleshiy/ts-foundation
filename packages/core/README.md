@@ -521,6 +521,11 @@ const head = Value.first(rows)
 is not a failure. In `TryCatch`, `resolve` receives the issue already, then the call's arguments, and leaving it out
 throws that issue as is.
 
+`TryCatch` infers the arguments' type from `logging.args`, `resolve` and `transform`, not from the method. When they
+take different arguments, TypeScript can settle on the shorter list and reject the longer one, so a one-argument
+`logging.args` beside a two-argument `resolve` fails on `resolve`. Let each take every argument, or name them:
+`@Method.TryCatch<[LoginArgs, string], Session>({ … })`.
+
 ```ts
 await sync()
   .then(Resolve.asVoid)

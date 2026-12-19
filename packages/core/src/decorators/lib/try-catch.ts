@@ -149,10 +149,11 @@ export const report = ({
 }
 
 /**
- * @description Records an issue as an exception event on the active span, once, never for a canceled operation.
+ * @description Records an issue as an exception event on the active span, once, never for a canceled operation. A
+ * scope without a telemetry hook leaves it unmarked, for an outer `TryCatch` whose scope has one to record.
  */
 const record = (issue: Issue, fn: string, scope: TsFoundationScope): void => {
-  if (isCanceled(issue) || recorded().has(issue)) return
+  if (!scope.telemetry || isCanceled(issue) || recorded().has(issue)) return
 
   recorded().add(issue)
   recordEvent(scope, {
@@ -363,6 +364,12 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  * exception event on the active span, once, reported or not, and a report carries the span's `trace_id` and
  * `span_id`. With `resolve`, the issue becomes the call's result (or `resolve` throws its own); it takes the issue, then
  * the call's arguments, so a fallback or a failure of the caller's can use them. Without it, the issue is thrown.
+ *
+ * TypeScript infers the arguments' type from `logging.args`, `resolve` and `transform`, not from the method. When they
+ * take different arguments, it can settle on the shorter list, whatever the order they are written in, and reject the
+ * longer one: `logging.args: ({ ip }: LoginArgs) => …` beside `resolve: (e, args: LoginArgs, device: string) => …`
+ * fails on `resolve`. Let each take every argument (`({ ip }: LoginArgs, _device: string) => …`), or name them:
+ * `TryCatch<[LoginArgs, string], Session>({ … })`.
  *
  * The logging filters, `resolve` and a decorator stacked above `TryCatch` see the issue, not the original error: match
  * an error no transformer recognises with `if: e => isFailure(e) && e.cause instanceof VendorError`. A `Retry` matching
