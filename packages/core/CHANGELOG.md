@@ -1,5 +1,28 @@
 # @ts-foundation/core
 
+## 0.2.0
+
+### Minor Changes
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`8b85c21`](https://github.com/asmleshiy/ts-foundation/commit/8b85c2196df9f7532ad5f9c689d618924f01e258) Thanks [@asmleshiy](https://github.com/asmleshiy)! - Issue transformers take the call's context beside the error: `IssueTransformer<P> = (e, { method, params, sender })`,
+  `params` the call's arguments as `Method.TryCatch` received them, so the issue a transformer builds can carry the
+  input the failure happened with. `transform` is typed by the method's arguments, a typed transformer inferring them
+  and one of other arguments failing to compile; the scope's transformers read `params` as `unknown[]`. A transformer
+  taking the error alone, such as `Http.issueOf`, still fits and runs as before. `Fn.TryCatch` passes the wrapper's
+  arguments.
+  
+  Code that calls an `IssueTransformer` itself, `transformer(e)`, now passes the context too:
+  `transformer(e, { method, params, sender })`.
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`153ef44`](https://github.com/asmleshiy/ts-foundation/commit/153ef4420e210b5a09d6730f21b2629bbfef891f) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Method.TryCatch` and `Fn.TryCatch`: `resolve` takes the call's arguments after the issue, `resolve: (e, id: string) => …`,
+  so a fallback or a failure of the caller's can use them. A resolver taking the issue alone works as before.
+
+### Patch Changes
+
+- [#5](https://github.com/asmleshiy/ts-foundation/pull/5) [`28ec4a2`](https://github.com/asmleshiy/ts-foundation/commit/28ec4a2ecbe3401ea7bb9405166dcb5b21645d6c) Thanks [@asmleshiy](https://github.com/asmleshiy)! - Every member of the public API objects (`Method`, `Fn`, `Class`, `Broadcast`, `Schema`, `Field`, `FieldAlias`,
+  `Config`, `OpenApi`) has a JSDoc of its own, so an editor shows what `Schema.parse` or `Field.OneOf` does on hover;
+  `Method`, `Fn` and `Class` members summarise their decorator and link to its full docs.
+
 ## 0.1.0
 
 ### Minor Changes

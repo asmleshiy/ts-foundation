@@ -1,5 +1,12 @@
 # @ts-foundation/redis
 
+## 0.1.1
+
+### Patch Changes
+
+- Updated dependencies [[`28ec4a2`](https://github.com/asmleshiy/ts-foundation/commit/28ec4a2ecbe3401ea7bb9405166dcb5b21645d6c), [`8b85c21`](https://github.com/asmleshiy/ts-foundation/commit/8b85c2196df9f7532ad5f9c689d618924f01e258), [`153ef44`](https://github.com/asmleshiy/ts-foundation/commit/153ef4420e210b5a09d6730f21b2629bbfef891f)]:
+  - @ts-foundation/core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
