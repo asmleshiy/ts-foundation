@@ -260,6 +260,22 @@ describe(otelTelemetry.name, () => {
           error: 'refused',
         }, 'ts_foundation.retry.attempts', { 'error.type': '_OTHER' }, 1],
         ['skipped', 'skipped', {}, 'ts_foundation.lock.skipped', {}, 1],
+        ['split', 'split', {
+          error: new RangeError(),
+          reason: 'halved',
+          size: 4,
+        }, 'ts_foundation.split.resends', {
+          'error.type': 'RangeError',
+          'ts_foundation.split.reason': 'halved',
+        }, 1],
+        ['split.rejected', 'split.rejected', {
+          error: new RangeError(),
+          reason: 'max_calls',
+          size: 3,
+        }, 'ts_foundation.split.rejected', {
+          'error.type': 'RangeError',
+          'ts_foundation.split.reason': 'max_calls',
+        }, 3],
         ['throttled', 'throttled', { wait_ms: 1_500 }, 'ts_foundation.throttle.wait.duration', {}, 1.5],
         ['timeout', 'timeout', { timeout_ms: 100 }, 'ts_foundation.timeouts', {}, 1],
       ])('should measure %s', async (_case, name, fields, metric, attributes, measured) => {
@@ -322,6 +338,24 @@ describe(otelTelemetry.name, () => {
         }, {
           'error.type': 'TypeError',
           'ts_foundation.retry.attempt': 2,
+        }],
+        ['split', {
+          error: new TypeError(),
+          reason: 'retried',
+          size: 2,
+        }, {
+          'error.type': 'TypeError',
+          'ts_foundation.split.reason': 'retried',
+          'ts_foundation.split.size': 2,
+        }],
+        ['split.rejected', {
+          error: new TypeError(),
+          reason: 'failed',
+          size: 1,
+        }, {
+          'error.type': 'TypeError',
+          'ts_foundation.split.reason': 'failed',
+          'ts_foundation.split.size': 1,
         }],
         ['throttled', { wait_ms: 1_500 }, { 'ts_foundation.wait.duration': 1.5 }],
         ['timeout', { timeout_ms: 100 }, { 'ts_foundation.timeout': 0.1 }],

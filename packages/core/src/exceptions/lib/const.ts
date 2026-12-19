@@ -132,6 +132,7 @@ export const IssueCode = {
   Empty: '2.6',
   Runtime: '2.7',
   Type: '2.7.1',
+  Bulk: '2.8',
   // Http
   Unauthorized: '3.1',
   Forbidden: '3.2',

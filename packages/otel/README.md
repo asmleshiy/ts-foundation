@@ -88,6 +88,8 @@ milliseconds. A view of the application's own replaces them.
 | `ts_foundation.filter.skipped`            | counter   | `Filter`                | —                                |
 | `ts_foundation.bulk.batch.size`           | histogram | `Bulk`                  | `error.type` on a failed send    |
 | `ts_foundation.bulk.send.duration`        | histogram | `Bulk`                  | `error.type` on a failed send    |
+| `ts_foundation.split.resends`             | counter   | `Split`                 | see below                        |
+| `ts_foundation.split.rejected`            | counter   | `Split`                 | see below                        |
 | `ts_foundation.timeouts`                  | counter   | `Timeout`               | —                                |
 | `ts_foundation.broadcast.published`       | counter   | `Broadcast`             | —                                |
 | `ts_foundation.broadcast.received`        | counter   | `BroadcastListener`     | —                                |
@@ -98,6 +100,10 @@ milliseconds. A view of the application's own replaces them.
 
 `ts_foundation.cache.result` is `hit`, `miss` or `shared`; `ts_foundation.interval.result` and
 `ts_foundation.cron.result` are `ok`, `error` or `skipped`; `ts_foundation.broadcast.result` is `ok` or `error`.
+
+`ts_foundation.split.resends` counts the parts `Split` sends again, `ts_foundation.split.rejected` the entries it
+rejects. Both carry `error.type`, the error behind them, and `ts_foundation.split.reason`: `halved` or `retried` for
+a part sent again, `failed` or `max_calls` for entries rejected.
 
 `ts_foundation.issues.reported` counts each issue reported, once, logged or not: by `TryCatch` with `logging`, a
 failed `Interval` or `Cron` run, a `BroadcastListener` rejection, or a failing bus. It carries `error.type`, the
@@ -148,7 +154,7 @@ The package ships Grafana dashboards on its metrics, and alert rules, in `dashbo
 | `broadcast.json`        | published, received, handled per channel; listener error ratio; in flight; fan-out |
 | `scheduled-runs.json`   | `Interval` and `Cron` runs by result; who takes a shared run; `Single` locks       |
 | `cache-and-limits.json` | cache hit ratio; `Throttle`, `Concurrency` and `Single` waits; `Filter` skips      |
-| `bulk.json`             | batches sent and failed; batch size and send duration                              |
+| `bulk.json`             | batches sent and failed; batch size and send duration; `Split` resends, rejections |
 | `alerts.yaml`           | alert rules for Grafana's file provisioning, opt-in                                |
 
 Each dashboard filters by data source, service, scope and function (and channel on `broadcast.json`), links to the
@@ -188,6 +194,7 @@ place:
 | Scheduled function without an ok run  | it ran in the last 2 hours, with no `ok` run in the last hour      |
 | Spike of error-level issues           | `error` issues at triple the rate of a week earlier, for 5 minutes |
 | Throttle wait p95 over 1 second       | a function's `Throttle` wait p95 over 1 second, for 10 minutes     |
+| Split rejected entries at max_calls   | `Split` left entries unsent at `max_calls` in the last 10 minutes  |
 
 The scheduled rule counts runs across every instance of a service, so a shared run another instance took is not
 missing; set its windows to twice the longest period of the service's `Interval` and `Cron` methods. A message whose

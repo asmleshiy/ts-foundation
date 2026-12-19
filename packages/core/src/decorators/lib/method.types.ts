@@ -976,6 +976,42 @@ export interface BulkDecorator<T> {
 }
 
 /**
+ * @description `Method.Split` args, beside the filter (`where`, `where_not` or `if`) of the errors that fail a whole
+ * batch because of its entries, so it is halved.
+ */
+export type SplitArgs<T> = {
+
+  /**
+   * Calls of the method per batch at most, parts and resends included; the entries not taken once it is reached are
+   * rejected with the last issue of each. Twice the batch's size when left out, enough to isolate every entry.
+   */
+  max_calls?: number
+
+  /**
+   * Takes the entries that keep failing, each group with the issue they failed with, once they are known; the call
+   * then resolves. A rejection of it is thrown once the batch is done. Without it, the call rejects with a
+   * `BulkFailure` of the rejected entries.
+   */
+  rejected?: (entries: T[], issue: Issue) => unknown
+
+  /**
+   * The issues, in a `BulkFailure`, of the entries sent again, together, in a call of their own; the other failed
+   * entries are rejected. None when left out.
+   */
+  retry?: ErrorFilter
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+}
+
+/**
+ * @description `Method.Split()`: the method takes the entries array and returns `Promise<void>`.
+ */
+export type SplitDecorator<T> = BulkDecorator<T>
+
+/**
  * @description What `Method.TryCatch` reports: the levels, each matching the issues of its filter (`true` or an empty
  * filter: every issue), and `args`, picking what of the arguments goes into the report. One issue gives one report,
  * at the most severe level it matches, `error`, `warn`, `info`, `debug` in that order, so a lower level takes the
@@ -1399,6 +1435,11 @@ export type OnceFnDecorator = <F extends AnyMethod>(fn: F & VoidResult<F>) => F
  * @description `Fn.Bulk()`: the function takes the entries array and returns `Promise<void>`.
  */
 export type BulkFnDecorator<T> = <F extends BulkMethod<T>>(fn: F & VoidResult<F>) => F
+
+/**
+ * @description `Fn.Split()`: the function takes the entries array and returns `Promise<void>`.
+ */
+export type SplitFnDecorator<T> = BulkFnDecorator<T>
 
 /**
  * @description A `Fn` wrapper taking `by`: a function of the kind `M` (async by default) whose arguments `by` takes.

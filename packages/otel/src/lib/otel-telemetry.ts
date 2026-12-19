@@ -80,6 +80,8 @@ type Instruments = {
   received: Counter
   retries: Counter
   send_duration: Histogram
+  split_rejected: Counter
+  split_resends: Counter
   throttle_wait: Histogram
   timeouts: Counter
 }
@@ -150,6 +152,14 @@ const instrumentsOf = (meter: Meter): Instruments => ({
     ...seconds,
     description: 'Time Bulk took to send a batch',
     unit: 's',
+  }),
+  split_rejected: meter.createCounter('ts_foundation.split.rejected', {
+    description: 'Entries Split rejected, by reason',
+    unit: '{entry}',
+  }),
+  split_resends: meter.createCounter('ts_foundation.split.resends', {
+    description: 'Parts Split sent again, by reason',
+    unit: '{part}',
   }),
   throttle_wait: meter.createHistogram('ts_foundation.throttle.wait.duration', {
     ...seconds,
@@ -304,6 +314,14 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
         instruments.lock_skipped.add(1, attributes)
 
         return {}
+      case 'split':
+        instruments.split_resends.add(1, attributes)
+
+        return { 'ts_foundation.split.size': event.size }
+      case 'split.rejected':
+        instruments.split_rejected.add(event.size, attributes)
+
+        return { 'ts_foundation.split.size': event.size }
       case 'throttled':
         instruments.throttle_wait.record(secondsOf(event.wait_ms), attributes)
 
@@ -340,6 +358,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
       attributes['ts_foundation.log.level'] = event.level
     }
     if (event.name === 'retry') attributes['error.type'] = errorTypeOf(event.error)
+    if (event.name === 'split' || event.name === 'split.rejected') {
+      attributes['error.type'] = errorTypeOf(event.error)
+      attributes['ts_foundation.split.reason'] = event.reason
+    }
     if (event.name === 'bulk.sent' && 'error' in event) attributes['error.type'] = errorTypeOf(event.error)
     if (event.name === 'broadcast.handled') attributes['ts_foundation.broadcast.result'] = event.result
     if (

@@ -1,7 +1,13 @@
 import { faker } from '@faker-js/faker'
-import { describe, expect, it } from 'vitest'
+import {
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 
 import {
+  BulkFailure,
   ConditionFailure,
   ConflictFailure,
   ConnectionFailure,
@@ -10,6 +16,7 @@ import {
   FailureInstance,
   ForbiddenFailure,
   HttpStatus,
+  isBulkFailure,
   isFailure,
   isIssue,
   Issue,
@@ -76,6 +83,13 @@ const FAILURES = [
     http_status: HttpStatus.BadRequest,
     key: 'Validation',
     message: 'Validation failed',
+  },
+  {
+    Class: BulkFailure,
+    Parent: FailureInstance,
+    http_status: HttpStatus.InternalServerError,
+    key: 'Bulk',
+    message: 'Bulk failed',
   },
   {
     Class: NilResultFailure,
@@ -223,6 +237,79 @@ describe('exception classes', () => {
     // Then: each code is used once, and none is left without a class
     expect(keys).toHaveLength(Object.keys(IssueCode).length)
     expect(keys).toEqual(expect.arrayContaining(Object.keys(IssueCode)))
+  })
+
+  describe('BulkFailure', () => {
+
+    it('should give the failed entries of its args', () => {
+      // Given:
+      const failed = [{ index: faker.number.int({ max: 99 }), issue: new NotFoundFailure() }]
+
+      // When:
+      const sut = new BulkFailure({ args: { failed } })
+
+      // Then:
+      expect(sut.failed).toBe(failed)
+    })
+
+    it('should give no failed entries without args', () => {
+      expect(new BulkFailure().failed).toEqual([])
+    })
+
+    describe('of', () => {
+
+      it('should list the results given an issue, by index, with the failure\'s own fields', () => {
+        // Given:
+        const issue = new ValidationFailure()
+        const cause = new Error(faker.lorem.sentence())
+        const results = [{ ok: true }, { ok: false }, { ok: true }, { ok: false }]
+
+        // When:
+        const sut = BulkFailure.of({
+          cause,
+          issueOf: ({ ok }) => ok ? undefined : issue,
+          message: faker.lorem.sentence(),
+          results,
+          sender: faker.word.noun(),
+        })
+
+        // Then:
+        expect(sut).toBeInstanceOf(BulkFailure)
+        expect(sut?.failed).toEqual([{ index: 1, issue }, { index: 3, issue }])
+        expect(sut?.cause).toBe(cause)
+      })
+
+      it('should hand issueOf each result with its index', () => {
+        // Given:
+        const results = faker.helpers.multiple(() => faker.lorem.word(), { count: 3 })
+        const issueOf = vi.fn(() => undefined)
+
+        // When:
+        BulkFailure.of({ issueOf, results })
+
+        // Then:
+        expect(issueOf.mock.calls).toEqual(results.map((result, index) => [result, index]))
+      })
+
+      it('should give undefined when every result was taken', () => {
+        expect(BulkFailure.of({ issueOf: () => undefined, results: [1, 2] })).toBeUndefined()
+      })
+
+    })
+
+    describe('isBulkFailure', () => {
+
+      it.each([
+        ['a BulkFailure', new BulkFailure(), true],
+        ['another failure', new NotFoundFailure(), false],
+        ['an error', new Error(), false],
+        ['undefined', undefined, false],
+      ])('should tell %s', (_, value, expected) => {
+        expect(isBulkFailure(value)).toBe(expected)
+      })
+
+    })
+
   })
 
   describe('ValidationFailure', () => {

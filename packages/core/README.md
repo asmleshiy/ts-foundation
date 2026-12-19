@@ -332,6 +332,7 @@ Each class answers with the status right for the caller, so a handler answers `i
 | `NotFoundFailure`                                      | `2.4`               | 404      | what the caller asked for does not exist             |
 | `ConflictFailure`                                      | `2.5`               | 409      | it conflicts with the current state                  |
 | `RuntimeFailure`, `TypeFailure`                        | `2.7`, `2.7.1`      | 500      | a failure of the code, a value of the wrong type     |
+| `BulkFailure`                                          | `2.8`               | 500      | a batch's entries that failed, listed in `failed`    |
 | `UnauthorizedFailure`, `ForbiddenFailure`              | `3.1`, `3.2`        | 401, 403 | not authenticated, not allowed                       |
 | `UpstreamFailure`                                      | `3.3`               | 502      | a service this one calls answered with an error      |
 | `UpstreamUnavailableFailure`, `UpstreamTimeoutFailure` | `3.3.1`, `3.3.2`    | 503, 504 | it is unavailable or rate limits, it timed out       |
@@ -692,6 +693,7 @@ class Client {
 | `Retry()`                        | async      | calls again after a failure; a cancel is never retried              |
 | `Return({ of })`                 | any        | validates or maps the result; issues in one `RuntimeFailure`        |
 | `Single()`                       | async      | one run at a time; a call made meanwhile resolves `undefined`       |
+| `Split()`                        | async      | sends a failed batch again in parts; the bad entries to `rejected`  |
 | `Throttle()`                     | async      | at most `limit` starts per `per_ms` window; the others wait         |
 | `Timeout({ timeout_ms })`        | async      | rejects with `OperationTimedOutIssue` and aborts its signal         |
 | `Trace()`                        | any        | runs each call in a span of the scope's telemetry hook              |
@@ -754,6 +756,61 @@ An `AbortSignal` among a call's arguments, bare or as `{ signal }`, cancels it: 
 `OperationCanceledIssue` instead of waiting in a `Throttle` or `Concurrency` queue, a `Delay`, a `Retry` backoff or a
 shared run, and a signal aborted before the call rejects without running the method. `Timeout` passes down a signal
 that also aborts at its deadline.
+
+### Batches with a bad entry
+
+An API refusing one entry often fails its whole batch, and `Retry` only sends the same batch again. `Method.Split`,
+under `Bulk` and above `Retry`, sends it again in parts:
+
+- an error matching its filter (`where`, `where_not` or `if`) failed the batch as a whole, so it is halved, and halved
+  again while it fails, until a single entry still failing is rejected: about 14 calls for one bad entry in 100;
+- a `BulkFailure` says which entries failed, each with an issue: one matching `retry` is sent again, any other is
+  rejected. `BulkFailure.of({ results, issueOf })` builds one from an API's per-entry results;
+- rejected entries go to `rejected(entries, issue)`, and the call resolves; without it, the call rejects with a
+  `BulkFailure` listing them. `max_calls` caps the calls per batch, twice its size unless set.
+
+```ts
+import { Broadcast, Fn, Method } from '@ts-foundation/core/decorators'
+
+// a 4xx: the API refused what it was sent
+const isRefusedByData = (e: unknown): boolean =>
+  e instanceof UpstreamFailure && Number((e.args as { status?: number } | undefined)?.status) < 500
+
+const DeadLetters = Broadcast.channel<DeadLetter<Event>>('analytics.dead-letters')
+
+const deadLetters = Fn.compose(
+  Fn.TryCatch({ logging: { args: (entries: Event[]) => ({ count: entries.length }) } }),
+  Fn.Broadcast({ channel: DeadLetters }),
+  async (entries: Event[], issue: Issue): Promise<DeadLetter<Event>> => ({
+    code: issue.code,
+    entries,
+    message: issue.message,
+  }),
+)
+
+class Analytics {
+
+  @Method.Bulk<Event>({ amount: 100, shared: 'analytics.events' })
+  @Method.TryCatch({ logging: true })
+  @Method.Split<Event>({
+    if: isRefusedByData,
+    rejected: deadLetters,
+    retry: { where: [UpstreamUnavailableFailure] },
+  })
+  @Method.Retry({ where: [ConnectionFailure, UpstreamUnavailableFailure] })
+  @Method.TryCatch({ transform: [esBulkIssueOf] })
+  async send (events: Event[]): Promise<void> { … }
+
+}
+```
+
+- Parts go one after another, in the batch's order. A part sent again assumes the failed call took none of it, so the
+  API must accept a repeated entry, as `Bulk` delivers at least once already.
+- `rejected` is a function of its own, not a method: decorator args are read when the class is defined, so `this` in
+  them is not an instance. A `BroadcastListener` with a `group` gets each dead letter at least once, even while down.
+- The message carries the issue's `code` and `message`: messages are JSON, and an issue's `message` is not enumerable.
+- If `rejected` throws, the rest of the batch is still sent, then the call rejects with its error; a shared `Bulk`
+  removes the entries all the same.
 
 ### Calls one at a time
 

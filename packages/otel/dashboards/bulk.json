@@ -1,7 +1,7 @@
 {
   "uid": "ts-foundation-bulk",
   "title": "ts-foundation / Bulk",
-  "description": "Batches Bulk sends: their size, send time and failures.",
+  "description": "Batches Bulk sends: their size, send time and failures; parts Split sends again and entries it rejects.",
   "tags": [
     "ts-foundation"
   ],
@@ -50,10 +50,10 @@
         },
         "query": {
           "qryType": 1,
-          "query": "label_values({__name__=~\"ts_foundation_bulk_.+\"}, service_name)",
+          "query": "label_values({__name__=~\"ts_foundation_(bulk|split)_.+\"}, service_name)",
           "refId": "service_name-variable"
         },
-        "definition": "label_values({__name__=~\"ts_foundation_bulk_.+\"}, service_name)",
+        "definition": "label_values({__name__=~\"ts_foundation_(bulk|split)_.+\"}, service_name)",
         "refresh": 2,
         "includeAll": true,
         "multi": true,
@@ -79,10 +79,10 @@
         },
         "query": {
           "qryType": 1,
-          "query": "label_values({__name__=~\"ts_foundation_bulk_.+\", service_name=~\"$service_name\"}, ts_foundation_scope)",
+          "query": "label_values({__name__=~\"ts_foundation_(bulk|split)_.+\", service_name=~\"$service_name\"}, ts_foundation_scope)",
           "refId": "scope-variable"
         },
-        "definition": "label_values({__name__=~\"ts_foundation_bulk_.+\", service_name=~\"$service_name\"}, ts_foundation_scope)",
+        "definition": "label_values({__name__=~\"ts_foundation_(bulk|split)_.+\", service_name=~\"$service_name\"}, ts_foundation_scope)",
         "refresh": 2,
         "includeAll": true,
         "multi": true,
@@ -108,10 +108,10 @@
         },
         "query": {
           "qryType": 1,
-          "query": "label_values({__name__=~\"ts_foundation_bulk_.+\", service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\"}, code_function_name)",
+          "query": "label_values({__name__=~\"ts_foundation_(bulk|split)_.+\", service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\"}, code_function_name)",
           "refId": "function-variable"
         },
-        "definition": "label_values({__name__=~\"ts_foundation_bulk_.+\", service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\"}, code_function_name)",
+        "definition": "label_values({__name__=~\"ts_foundation_(bulk|split)_.+\", service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\"}, code_function_name)",
         "refresh": 2,
         "includeAll": true,
         "multi": true,
@@ -395,6 +395,128 @@
         "y": 8
       },
       "id": 4
+    },
+    {
+      "type": "timeseries",
+      "title": "Split parts sent again",
+      "description": "Parts Split sent again, per second: halved after a failed send, or retried for the entries a BulkFailure marked.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (code_function_name, ts_foundation_split_reason) (rate(ts_foundation_split_resends_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{code_function_name}} {{ts_foundation_split_reason}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 5
+    },
+    {
+      "type": "timeseries",
+      "title": "Split entries rejected",
+      "description": "Entries Split rejected, per second, by issue: failed on their own, or left unsent at max_calls.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (code_function_name, ts_foundation_split_reason, error_type) (rate(ts_foundation_split_rejected_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{code_function_name}} {{ts_foundation_split_reason}} {{error_type}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 6
     }
   ]
 }

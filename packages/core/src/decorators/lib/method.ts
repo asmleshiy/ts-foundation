@@ -13,6 +13,7 @@ import { Once } from './once'
 import { Retry } from './retry'
 import { Return } from './return'
 import { Single } from './single'
+import { Split } from './split'
 import { Throttle } from './throttle'
 import { Timeout } from './timeout'
 import { Trace } from './trace'
@@ -88,6 +89,12 @@ type MethodDecorators = {
   Single: typeof Single
 
   /**
+   * @description Sends a failed batch again in parts, so the entries that make it fail no longer cost the others. See
+   * {@link Split}.
+   */
+  Split: typeof Split
+
+  /**
    * @description Starts at most `limit` calls of the method in any `per_ms` window, shared by every instance. See
    * {@link Throttle}.
    */
@@ -147,6 +154,7 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Retry,
   Return,
   Single,
+  Split,
   Throttle,
   Timeout,
   Trace,
