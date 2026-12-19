@@ -15,6 +15,7 @@ import { RetryFn } from './retry'
 import { ReturnFn } from './return'
 import { SingleFn } from './single'
 import { SplitFn } from './split'
+import { TapFn } from './tap'
 import { ThrottleFn } from './throttle'
 import { TimeoutFn } from './timeout'
 import { TraceFn } from './trace'
@@ -131,6 +132,12 @@ type FnDecorators = {
   Split: typeof SplitFn
 
   /**
+   * @description The function form of `Method.Tap`: `Fn.Tap(args)(fn)` returns a wrapper of `fn`'s type. See
+   * {@link TapFn}.
+   */
+  Tap: typeof TapFn
+
+  /**
    * @description The function form of `Method.Throttle`: `Fn.Throttle(args)(fn)` returns a wrapper of `fn`'s type that
    * owns its state. See {@link ThrottleFn}.
    */
@@ -205,6 +212,7 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   Return: ReturnFn,
   Single: SingleFn,
   Split: SplitFn,
+  Tap: TapFn,
   Throttle: ThrottleFn,
   Timeout: TimeoutFn,
   Trace: TraceFn,

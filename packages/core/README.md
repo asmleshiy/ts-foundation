@@ -694,6 +694,7 @@ class Client {
 | `Return({ of })`                 | any        | validates or maps the result; issues in one `RuntimeFailure`        |
 | `Single()`                       | async      | one run at a time; a call made meanwhile resolves `undefined`       |
 | `Split()`                        | async      | sends a failed batch again in parts; the bad entries to `rejected`  |
+| `Tap({ channel \| sink })`       | async      | sends entries picked from the arguments, result or issue; unchanged |
 | `Throttle()`                     | async      | at most `limit` starts per `per_ms` window; the others wait         |
 | `Timeout({ timeout_ms })`        | async      | rejects with `OperationTimedOutIssue` and aborts its signal         |
 | `Trace()`                        | any        | runs each call in a span of the scope's telemetry hook              |
@@ -811,6 +812,45 @@ class Analytics {
 - The message carries the issue's `code` and `message`: messages are JSON, and an issue's `message` is not enumerable.
 - If `rejected` throws, the rest of the batch is still sent, then the call rejects with its error; a shared `Bulk`
   removes the entries all the same.
+
+### Entries for analytics
+
+`Method.Tap` sends what you pick from each call to a channel or a sink, leaving the call as it is: `in` picks from the
+arguments before the method runs, `out` from the result once it resolves, `error` from the issue once it rejects.
+Each entry is `{ kind, data, call_id, sender, method }`, `call_id` pairing a call's `in` with its `out` or `error`.
+
+```ts
+import { Broadcast, Method, TapEntry } from '@ts-foundation/core/decorators'
+
+type OrderIn = { sku: string; user_id: string }
+type OrderOut = { order_id: string; total: number }
+type OrderError = { code: string }
+
+const OrderJournal = Broadcast.channel<TapEntry<OrderIn, OrderOut, OrderError>>('orders.journal')
+
+class Orders {
+
+  @Method.Tap({
+    channel: OrderJournal,
+    error: (issue: Issue): OrderError => ({ code: issue.code }),
+    in: (input: OrderInput, user: User): OrderIn => ({ sku: input.sku, user_id: user.id }),
+    out: (order: Order): OrderOut => ({ order_id: order.id, total: order.total }),
+  })
+  async place (input: OrderInput, user: User): Promise<Order> { … }
+
+}
+```
+
+- A pick returning `undefined` sends nothing, so a pick also samples or filters. Nothing is sent for a canceled call.
+- `channel` publishes each entry as `Broadcast` does, as JSON: picks return plain data. A listener with a `group` may
+  get an entry twice; `call_id` with `kind` is what it dedupes on. `sink` takes each entry for anything else.
+- A failing pick, sink or publish is reported at `error` and never fails the call.
+- Entries go in the background, adding no latency; `TsFoundation.dispose()` waits for those in flight. With
+  `await: true`, the method waits for the `in` entry and the call for the `out` or `error` one.
+- Name the picks' parameter types: the entry's type is then inferred from what they return, and a channel that
+  cannot take those entries does not compile. `Method.Tap<[OrderInput, User], Order>({ … })` types the picks'
+  arguments but leaves the entries unchecked; `Method.Tap<[OrderInput, User], Order, OrderIn, OrderOut, OrderError>`
+  checks them too.
 
 ### Calls one at a time
 

@@ -1011,6 +1011,146 @@ export type SplitArgs<T> = {
  */
 export type SplitDecorator<T> = BulkDecorator<T>
 
+type TapEntryOf<K extends string, D> = {
+
+  /**
+   * One per call, the same on its `in` entry and its `out` or `error` one: what pairs them, and, with `kind`, what a
+   * listener receiving an entry more than once dedupes on.
+   */
+  call_id: string
+
+  /**
+   * What the pick of `kind` returned.
+   */
+  data: D
+
+  /**
+   * Which pick made it: `in` before the call, `out` once it resolved, `error` once it rejected.
+   */
+  kind: K
+
+  /**
+   * The method's name, the function's for `Fn.Tap`.
+   */
+  method: string
+
+  /**
+   * The class of the call, as an issue names it; `unknown` for `Fn.Tap`.
+   */
+  sender: string
+}
+
+/**
+ * @description An entry `Method.Tap` sends: the data a pick returned, with the call it comes from. A union on `kind`.
+ */
+export type TapEntry<In = unknown, Out = unknown, Err = unknown> =
+  | TapEntryOf<'error', Err>
+  | TapEntryOf<'in', In>
+  | TapEntryOf<'out', Out>
+
+/**
+ * @description What a pick returns: its entry's data or `undefined`; anything when the data's type is left out
+ * (`never`), as with the arguments' types named and the entry's not.
+ */
+type Picked<T> = [T] extends [never] ? unknown : T | undefined
+
+type TapPicks<PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R, In, Out, Err> = {
+
+  /**
+   * Waits for each entry to be handed over: the method runs once the `in` entry is, the call settles once the `out`
+   * or `error` one is. Off, the entries are sent in the background, adding no latency, and `TsFoundation.dispose`
+   * waits for those in flight. A failing entry never fails the call either way.
+   * @default false
+   */
+  await?: boolean
+
+  /**
+   * Picks the `error` entry's data once the method rejects, from the issue (an error that is not one as a
+   * `RuntimeFailure`) and the call's arguments; `undefined` sends nothing. Nothing for a canceled call.
+   */
+  error?: (issue: Issue, ...params: PErr) => Picked<Err>
+
+  /**
+   * Picks the `in` entry's data before the method runs, from the call's arguments; `undefined` sends nothing.
+   */
+  in?: (...params: PIn) => Picked<In>
+
+  /**
+   * Picks the `out` entry's data once the method resolves, from its result and the call's arguments; `undefined`
+   * sends nothing.
+   */
+  out?: (result: R, ...params: POut) => Picked<Out>
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+}
+
+/**
+ * @description Rejects a channel whose messages cannot hold the entries the picks make.
+ */
+type Publishable<E, M> = [E] extends [M] ? unknown : { 'the channel must take the entries the picks make': never }
+
+type TapChannel<In, Out, Err, M> = {
+
+  /**
+   * The channel each entry is published on, through the scope's bus store, as `Method.Broadcast` publishes. Its
+   * messages hold at least the entries the picks make.
+   */
+  channel: BroadcastChannel<M> & Publishable<TapEntry<NoInfer<In>, NoInfer<Out>, NoInfer<Err>>, M>
+  sink?: never
+}
+
+type TapSink<In, Out, Err> = {
+  channel?: never
+
+  /**
+   * Takes each entry, for anything but a channel: a logger, a batched writer, a metric.
+   */
+  sink: (entry: TapEntry<NoInfer<In>, NoInfer<Out>, NoInfer<Err>>) => unknown
+}
+
+/**
+ * @description `Method.Tap` args: at least one pick of `in`, `out` and `error`, and either `channel` or `sink`. Each pick
+ * has arguments of its own, `PIn`, `POut` and `PErr`, so a pick of fewer arguments does not narrow the others'.
+ */
+export type TapArgs<PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R, In, Out, Err, M = unknown> =
+  & TapPicks<PIn, POut, PErr, R, In, Out, Err>
+  & (TapChannel<In, Out, Err, M> | TapSink<In, Out, Err>)
+
+/**
+ * @description Rejects a method whose arguments the picks cannot take, or whose awaited result `out` cannot take.
+ */
+export type Tappable<F extends AnyMethod, PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R> = [
+  (...params: PIn) => unknown,
+  (...params: POut) => unknown,
+  (...params: PErr) => unknown
+] extends [
+  (...params: Parameters<F>) => unknown,
+  (...params: Parameters<F>) => unknown,
+  (...params: Parameters<F>) => unknown
+]
+  ? [Awaited<ReturnType<F>>] extends [R]
+    ? unknown
+    : { 'out must take the awaited result type of the method': never }
+  : { 'in, out and error must take the arguments of the method': never }
+
+/**
+ * @description `Method.Tap()`: an async method, whose arguments the picks take and whose awaited result `out` takes.
+ */
+export interface TapDecorator<PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R> {
+  <F extends AsyncMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Tappable<F, PIn, POut, PErr, R>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AsyncMethod>(
+    method: F & Tappable<F, PIn, POut, PErr, R>,
+    context: ClassMethodDecoratorContext<This, F>,
+  ): F
+}
+
 /**
  * @description What `Method.TryCatch` reports: the levels, each matching the issues of its filter (`true` or an empty
  * filter: every issue), and `args`, picking what of the arguments goes into the report. One issue gives one report,
@@ -1440,6 +1580,13 @@ export type BulkFnDecorator<T> = <F extends BulkMethod<T>>(fn: F & VoidResult<F>
  * @description `Fn.Split()`: the function takes the entries array and returns `Promise<void>`.
  */
 export type SplitFnDecorator<T> = BulkFnDecorator<T>
+
+/**
+ * @description `Fn.Tap()`: an async function, whose arguments the picks take and whose awaited result `out` takes.
+ */
+export type TapFnDecorator<PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R> = <
+  F extends AsyncMethod
+>(fn: F & Tappable<F, PIn, POut, PErr, R>) => F
 
 /**
  * @description A `Fn` wrapper taking `by`: a function of the kind `M` (async by default) whose arguments `by` takes.
