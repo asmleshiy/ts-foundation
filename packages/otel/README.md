@@ -99,7 +99,11 @@ milliseconds. A view of the application's own replaces them.
 | `ts_foundation.issues.reported`           | counter   | `TryCatch` and others   | see below                        |
 
 `ts_foundation.cache.result` is `hit`, `miss` or `shared`; `ts_foundation.interval.result` and
-`ts_foundation.cron.result` are `ok`, `error` or `skipped`; `ts_foundation.broadcast.result` is `ok` or `error`.
+`ts_foundation.cron.result` are `ok`, `error` or `skipped`, `ts_foundation.cron.result` also `missed` for matches
+older than `catch_up_ms`; `ts_foundation.broadcast.result` is `ok` or `error`. `ts_foundation.cron.runs` also carries
+`ts_foundation.cron.caught_up: true` on a run made up for a missed match. The expression that matched,
+`ts_foundation.cron.at`, is on the run's span event only, so a function `at` returning new expressions adds no
+metric series.
 
 `ts_foundation.split.resends` counts the parts `Split` sends again, `ts_foundation.split.rejected` the entries it
 rejects. Both carry `error.type`, the error behind them, and `ts_foundation.split.reason`: `halved` or `retried` for

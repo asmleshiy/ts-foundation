@@ -242,7 +242,26 @@ describe(otelTelemetry.name, () => {
           size: 3,
         }, 'ts_foundation.bulk.batch.size', { 'error.type': 'RangeError' }, 3],
         ['cache', 'cache', { result: 'hit' }, 'ts_foundation.cache.requests', { 'ts_foundation.cache.result': 'hit' }, 1],
-        ['cron.run', 'cron.run', { result: 'error' }, 'ts_foundation.cron.runs', { 'ts_foundation.cron.result': 'error' }, 1],
+        ['cron.run', 'cron.run', {
+          at: '0 * * * *',
+          result: 'error',
+        }, 'ts_foundation.cron.runs', {
+          'ts_foundation.cron.result': 'error',
+        }, 1],
+        ['a caught-up cron.run', 'cron.run', {
+          at: '0 * * * *',
+          caught_up: true,
+          result: 'ok',
+        }, 'ts_foundation.cron.runs', {
+          'ts_foundation.cron.caught_up': true,
+          'ts_foundation.cron.result': 'ok',
+        }, 1],
+        ['a missed cron.run', 'cron.run', {
+          at: '0 3 * * *',
+          result: 'missed',
+        }, 'ts_foundation.cron.runs', {
+          'ts_foundation.cron.result': 'missed',
+        }, 1],
         ['filtered', 'filtered', {}, 'ts_foundation.filter.skipped', {}, 1],
         ['issue.reported', 'issue.reported', {
           code: '2.7',
@@ -330,6 +349,13 @@ describe(otelTelemetry.name, () => {
         }, {
           'ts_foundation.bulk.duration': 0.2,
           'ts_foundation.bulk.size': 3,
+        }],
+        ['cron.run', {
+          at: '0 3 * * *',
+          result: 'ok',
+        }, {
+          'ts_foundation.cron.at': '0 3 * * *',
+          'ts_foundation.cron.result': 'ok',
         }],
         ['locked', { wait_ms: 250 }, { 'ts_foundation.wait.duration': 0.25 }],
         ['retry', {

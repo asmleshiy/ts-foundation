@@ -62,4 +62,27 @@ describe('Method.Cron', () => {
     })
   })
 
+  it('should take a list, a function or a schedule with its zone as at', () => {
+    expectTypeOf(Fn.Cron).toBeCallableWith({ at: ['0 9 * * MON-FRI', '0 11 * * SAT,SUN'] })
+    expectTypeOf(Fn.Cron).toBeCallableWith({ at: () => '0 9 * * *' })
+    expectTypeOf(Fn.Cron).toBeCallableWith({ at: () => [] })
+    expectTypeOf(Fn.Cron).toBeCallableWith({
+      at: () => ({
+        at: ['0 9 * * *'],
+        tz: 'Europe/Kyiv',
+      }),
+    })
+  })
+
+  it('should take catch_up_ms with shared only', () => {
+    expectTypeOf(Fn.Cron).toBeCallableWith({
+      at: '0 3 * * *',
+      catch_up_ms: 3_600_000,
+      shared: 'reports.nightly',
+    })
+
+    // @ts-expect-error catch_up_ms takes shared
+    Fn.Cron({ at: '0 3 * * *', catch_up_ms: 3_600_000 })
+  })
+
 })

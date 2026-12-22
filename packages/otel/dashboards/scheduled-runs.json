@@ -194,7 +194,7 @@
     {
       "type": "timeseries",
       "title": "Cron runs",
-      "description": "Cron runs by result per function, per interval.",
+      "description": "Cron runs by result per function, per interval; caught up marks a run made up for a missed match, missed the matches older than catch_up_ms.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -207,9 +207,9 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum by (code_function_name, ts_foundation_cron_result) (increase(ts_foundation_cron_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
+          "expr": "sum by (code_function_name, ts_foundation_cron_result, ts_foundation_cron_caught_up) (increase(ts_foundation_cron_runs_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
           "refId": "A",
-          "legendFormat": "{{code_function_name}} {{ts_foundation_cron_result}}",
+          "legendFormat": "{{code_function_name}} {{ts_foundation_cron_result}} {{ts_foundation_cron_caught_up}}",
           "range": true
         }
       ],

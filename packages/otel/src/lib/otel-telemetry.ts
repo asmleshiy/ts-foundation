@@ -287,7 +287,7 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
       case 'cron.run':
         instruments.cron_runs.add(1, attributes)
 
-        return {}
+        return { 'ts_foundation.cron.at': event.at }
       case 'exception':
         return {}
       case 'filtered':
@@ -350,7 +350,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
     }
 
     if (event.name === 'cache') attributes['ts_foundation.cache.result'] = event.result
-    if (event.name === 'cron.run') attributes['ts_foundation.cron.result'] = event.result
+    if (event.name === 'cron.run') {
+      attributes['ts_foundation.cron.result'] = event.result
+      if (event.caught_up) attributes['ts_foundation.cron.caught_up'] = true
+    }
     if (event.name === 'interval.run') attributes['ts_foundation.interval.result'] = event.result
     if (event.name === 'issue.reported') {
       attributes['error.type'] = event.error

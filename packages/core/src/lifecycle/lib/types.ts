@@ -270,7 +270,8 @@ type TelemetryEventBase = {
  * entries `Split` rejects with the issue in `error`, `failed` or left unsent at `max_calls`; `timeout` a `Timeout` deadline reached; `broadcast.published` and
  * `broadcast.received` a message on a channel, `broadcast.handled` a listener settled on one, `ok` or `error`;
  * `interval.run` an `Interval` run and `cron.run` a `Cron` run, `ok`, `error`, or `skipped` when another process
- * holds the shared lock; `issue.reported` an issue reported, once, logged or not (`TryCatch` with `logging`, a failed
+ * holds the shared lock, `cron.run` also `missed` for a match older than `catch_up_ms`, with the expression `at` that
+ * matched and `caught_up: true` on a run made up for a missed match; `issue.reported` an issue reported, once, logged or not (`TryCatch` with `logging`, a failed
  * `Interval` or `Cron` run, a `BroadcastListener` rejection, a bus failure), its `code`, class name and `level`.
  * Durations are in milliseconds.
  */
@@ -316,7 +317,13 @@ export type TelemetryEvent = Combine<
       name: 'retry'
     }
     | {
-      name: 'cron.run' | 'interval.run'
+      at: string
+      caught_up?: boolean
+      name: 'cron.run'
+      result: 'error' | 'missed' | 'ok' | 'skipped'
+    }
+    | {
+      name: 'interval.run'
       result: 'error' | 'ok' | 'skipped'
     }
     | { name: 'filtered' }

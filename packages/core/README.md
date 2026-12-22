@@ -744,6 +744,7 @@ key sees it. Only async methods can use it.
 |----------------------------------|--------------|---------------------------------|
 | `Instance`, `HashTable`          | `CacheStore` | results, for `ttl_ms`           |
 | `Single`, `Interval`, `Cron`     | `LockStore`  | a lease, renewed while running  |
+| `Cron` with `catch_up_ms`        | `CacheStore` | the last match taken            |
 | `Throttle`                       | `RateStore`  | the window of starts            |
 | `Bulk`                           | `QueueStore` | the entries, claimed while sent |
 | `Broadcast`, `BroadcastListener` | `BusStore`   | the messages (always shared)    |
@@ -851,6 +852,48 @@ class Orders {
   cannot take those entries does not compile. `Method.Tap<[OrderInput, User], Order>({ … })` types the picks'
   arguments but leaves the entries unchecked; `Method.Tap<[OrderInput, User], Order, OrderIn, OrderOut, OrderError>`
   checks them too.
+
+### Scheduled runs
+
+`Method.Cron` runs a method at the times of a five-field cron expression. `at` may also be a list, one timeline
+running at the earliest match of any, or a function read while it runs, so a schedule from config or a flag changes
+without a restart.
+
+```ts
+import { Method } from '@ts-foundation/core/decorators'
+
+class Reports {
+
+  @Method.Cron({
+    at: '0 3 * * *',
+    catch_up_ms: 6 * 3_600_000,
+    shared: 'reports.nightly',
+    tz: 'UTC',
+  })
+  static async nightly (signal?: AbortSignal): Promise<void> { … }
+
+  @Method.Cron({ at: ['0 9 * * MON-FRI', '0 11 * * SAT,SUN'] })
+  static async digest (): Promise<void> { … }
+
+  @Method.Cron({ at: () => ({ at: config.sweep.at, tz: config.sweep.tz }) })
+  @Method.Filter({ if: () => !holidays.has(today()) })
+  static async sweep (): Promise<void> { … }
+
+}
+```
+
+- `catch_up_ms` (with `shared`) makes up a missed run: the match a run takes is recorded in the scope's `CacheStore`,
+  and on start, or after a run that outlasted later matches, the latest match passed since runs once, at once, when
+  it is within `catch_up_ms` of now. Older matches are recorded as a `missed` run instead. A failed run counts as
+  taken; with no record yet, or after renaming `shared`, nothing is caught up.
+- A window longer than the gap between matches always catches up, still once; one under half the gap keeps a
+  caught-up run from landing just before the next match. Processes' clocks should agree within the window.
+- A list runs a moment two expressions share once. A function returns an expression, a list, or `{ at, tz }` with
+  one zone for the whole list; it is read before each wait and at least once a minute. An invalid value is reported
+  and the last valid schedule kept; an empty list pauses the method. During a rolling deploy, processes may briefly
+  read different schedules.
+- `Method.Filter` under `Cron` skips runs, on holidays say; `Method.Delay({ delay_ms, max_delay_ms })` under it
+  spreads jobs that share a time.
 
 ### Calls one at a time
 

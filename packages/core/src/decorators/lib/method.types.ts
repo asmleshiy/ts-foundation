@@ -1,6 +1,7 @@
 import { Issue, IssueTransformer, ValidationArgs } from '../../exceptions'
 import { TsFoundationScope } from '../../lifecycle/lib/scope'
 import { TelemetryAttributes } from '../../lifecycle/lib/types'
+import { Combine } from '../../types'
 
 import { BroadcastChannel } from './channel'
 
@@ -290,13 +291,36 @@ export type IntervalMethod = (signal: AbortSignal) => unknown
 /**
  * @description `Method.Cron` args.
  */
-export type CronArgs = {
+/**
+ * @description One or more five-field cron expressions, one timeline: the next run is the earliest match of any.
+ */
+export type CronAt = string | readonly string[]
+
+/**
+ * @description What a function `at` of `Method.Cron` may return with its time zone: one zone for every expression.
+ */
+export type CronSchedule = {
+
+  /**
+   * The expressions, as `at` takes them; an empty list pauses the method.
+   */
+  at: CronAt
+
+  /**
+   * The IANA time zone every expression is read in; the `tz` option's when left out.
+   */
+  tz?: string
+}
+
+type CronBaseArgs = {
 
   /**
    * When the method runs: a five-field cron expression, minute, hour, day of month, month and day of week, read in
-   * `tz`; such as `'0 9 * * MON-FRI'`.
+   * `tz`, such as `'0 9 * * MON-FRI'`; a list of them, one timeline running at the earliest match of any; or a
+   * function returning either, or a `CronSchedule`, read when the method starts and at least once a minute after,
+   * so a schedule from config or a flag changes without a restart, an empty list pausing it.
    */
-  at: string
+  at: CronAt | (() => CronAt | CronSchedule)
 
   /**
    * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
@@ -304,15 +328,46 @@ export type CronArgs = {
   scope?: TsFoundationScope
 
   /**
-   * The `LockStore` key that lets one process run each match, held per match for a minute.
-   */
-  shared?: string
-
-  /**
    * The IANA time zone `at` is read in, such as `'Europe/Kyiv'` or `'UTC'`; the process's own when left out.
    */
   tz?: string
 }
+
+/**
+ * @description `Method.Cron` args: `catch_up_ms` takes `shared`, the key its record of the last match lives under.
+ */
+export type CronArgs = Combine<
+  & CronBaseArgs
+  & (
+    | {
+
+      /**
+       * How old a missed match may be and still run, in milliseconds: the latest match passed since the last one
+       * any process took runs once, at once, when within it; an older one is recorded as `missed`. The last match
+       * taken is kept in the scope's `CacheStore`; without one, nothing is caught up.
+       */
+      catch_up_ms: number
+
+      /**
+       * The `LockStore` key that lets one process run each match, held per match for a minute, and the
+       * `CacheStore` key of the last match taken.
+       */
+      shared: string
+    }
+    | {
+
+      /**
+       * Takes `shared`: without it, nothing is caught up.
+       */
+      catch_up_ms?: undefined
+
+      /**
+       * The `LockStore` key that lets one process run each match, held per match for a minute.
+       */
+      shared?: string
+    }
+  )
+>
 
 export type TimeoutArgs = {
 
