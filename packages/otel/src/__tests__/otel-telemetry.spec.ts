@@ -262,6 +262,7 @@ describe(otelTelemetry.name, () => {
         }, 'ts_foundation.cron.runs', {
           'ts_foundation.cron.result': 'missed',
         }, 1],
+        ['deduped', 'deduped', { size: 3 }, 'ts_foundation.dedupe.skipped', {}, 3],
         ['filtered', 'filtered', {}, 'ts_foundation.filter.skipped', {}, 1],
         ['issue.reported', 'issue.reported', {
           code: '2.7',
@@ -357,6 +358,7 @@ describe(otelTelemetry.name, () => {
           'ts_foundation.cron.at': '0 3 * * *',
           'ts_foundation.cron.result': 'ok',
         }],
+        ['deduped', { size: 3 }, { 'ts_foundation.dedupe.size': 3 }],
         ['locked', { wait_ms: 250 }, { 'ts_foundation.wait.duration': 0.25 }],
         ['retry', {
           attempt: 2,

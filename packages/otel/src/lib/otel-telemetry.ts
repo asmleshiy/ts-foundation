@@ -70,6 +70,7 @@ type Instruments = {
   cache_requests: Counter
   concurrency_wait: Histogram
   cron_runs: Counter
+  deduped: Counter
   filter_skipped: Counter
   handled: Counter
   interval_runs: Counter
@@ -110,6 +111,10 @@ const instrumentsOf = (meter: Meter): Instruments => ({
   cron_runs: meter.createCounter('ts_foundation.cron.runs', {
     description: 'Runs Cron made, by result',
     unit: '{run}',
+  }),
+  deduped: meter.createCounter('ts_foundation.dedupe.skipped', {
+    description: 'Calls and batch entries Dedupe skipped as repeats',
+    unit: '{entry}',
   }),
   filter_skipped: meter.createCounter('ts_foundation.filter.skipped', {
     description: 'Calls Filter skipped',
@@ -288,6 +293,10 @@ export const otelTelemetry = (args?: OtelTelemetryArgs): Telemetry => {
         instruments.cron_runs.add(1, attributes)
 
         return { 'ts_foundation.cron.at': event.at }
+      case 'deduped':
+        instruments.deduped.add(event.size, attributes)
+
+        return { 'ts_foundation.dedupe.size': event.size }
       case 'exception':
         return {}
       case 'filtered':

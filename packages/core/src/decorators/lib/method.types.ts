@@ -1339,6 +1339,175 @@ export interface TraceDecorator<P extends unknown[]> {
   <This, F extends AnyMethod>(method: F & Traceable<F, P>, context: ClassMethodDecoratorContext<This, F>): F
 }
 
+type DedupeBaseArgs = {
+
+  /**
+   * `true` rejects a skipped call with `OperationAbortedIssue` instead of resolving to `undefined`.
+   * @default false
+   */
+  error?: boolean
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * How long a key counts as seen, in milliseconds, from the moment a call takes it; positive.
+   */
+  ttl_ms: number
+}
+
+type DedupeStoreArgs =
+  | {
+
+    /**
+     * Local mode only: the most keys held at once, the oldest evicted first; no cap when left out.
+     */
+    max_keys?: number
+
+    /**
+     * Takes `max_keys` only without it.
+     */
+    shared?: undefined
+  }
+  | {
+
+    /**
+     * Takes `shared` only without it.
+     */
+    max_keys?: undefined
+
+    /**
+     * The `LockStore` key the seen keys live under, `{ name: shared, id: 'dedupe:<key>' }`, so the window holds
+     * across processes.
+     */
+    shared: string
+  }
+
+/**
+ * @description `Method.Dedupe` args deduping a whole call: `key` takes the method's arguments.
+ */
+export type DedupeKeyArgs<P extends unknown[] = unknown[]> = Combine<
+  & DedupeBaseArgs
+  & DedupeStoreArgs
+  & {
+
+    /**
+     * Takes `key` only without it.
+     */
+    entries?: undefined
+
+    /**
+     * The call's key: takes the method's arguments and returns a non-empty string. A call whose key was taken within
+     * `ttl_ms` is skipped.
+     */
+    key: (...params: P) => string
+  }
+>
+
+/**
+ * @description `Method.Dedupe` args deduping the entries of the first parameter, an array: `entries` takes one entry.
+ */
+export type DedupeEntriesArgs<E = unknown> = Combine<
+  & DedupeBaseArgs
+  & DedupeStoreArgs
+  & {
+
+    /**
+     * Each entry's key: takes one entry of the first parameter and returns a non-empty string. The method gets the
+     * entries whose key was not taken within `ttl_ms`.
+     */
+    entries: (entry: E) => string
+
+    /**
+     * Takes `entries` only without it.
+     */
+    key?: undefined
+  }
+>
+
+/**
+ * @description `Method.Dedupe` args: `key` for a whole call or `entries` for the entries of a batch.
+ */
+export type DedupeArgs = DedupeKeyArgs | DedupeEntriesArgs
+
+/**
+ * @description What a `Dedupe` checks on the method: the arguments `key` takes or the entry `entries` takes, and
+ * whether a skipped call rejects.
+ */
+export type DedupeCheck =
+  | {
+    by: 'entries'
+    entry: unknown
+    error: boolean
+  }
+  | {
+    by: 'key'
+    error: boolean
+    params: unknown[]
+  }
+
+type DedupeTakes<F extends AsyncMethod, C extends DedupeCheck> = C extends { by: 'key'; params: infer P extends unknown[] }
+  ? [(...params: P) => unknown] extends [(...params: Parameters<F>) => unknown]
+    ? unknown
+    : { 'key must take the arguments of the method': never }
+  : C extends { entry: infer E }
+    ? Parameters<F> extends [infer A, ...unknown[]]
+      ? [A] extends [readonly E[]]
+        ? [E[]] extends [A]
+          ? unknown
+          : { 'the first parameter must take an array of the entries entries reads': never }
+        : { 'entries must take the items of the first parameter, an array': never }
+      : { 'entries needs a method whose first parameter is an array': never }
+    : unknown
+
+/**
+ * @description An async method `Dedupe` can wrap: what `key` or `entries` takes matches it, and, without
+ * `error: true`, its promise can resolve to `undefined`, the result of a skipped call.
+ */
+export type Dedupable<F extends AsyncMethod, C extends DedupeCheck> = DedupeTakes<F, C> & (C['error'] extends true
+  ? unknown
+  : Skippable<F>)
+
+/**
+ * @description `Method.Dedupe()`.
+ */
+export interface DedupeDecorator<C extends DedupeCheck> {
+  <F extends AsyncMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Dedupable<F, C>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AsyncMethod>(method: F & Dedupable<F, C>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
+ * @description `Fn.Dedupe()`.
+ */
+export type DedupeFnDecorator<C extends DedupeCheck> = <F extends AsyncMethod>(fn: F & Dedupable<F, C>) => F
+
+/**
+ * @description `Dedupe.forget` args: the key, as `key` or `entries` returns it, and the `shared` name it lives under.
+ */
+export type DedupeForgetArgs = {
+
+  /**
+   * The key to free, as `key` or `entries` returned it.
+   */
+  key: string
+
+  /**
+   * The scope whose lock store holds it; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * The `shared` name of the `Dedupe` that took it.
+   */
+  shared: string
+}
+
 /**
  * @description `Method.Filter` args: `if` decides from the arguments whether a call runs.
  */

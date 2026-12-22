@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import {
   LockAcquireArgs,
+  LockDeleteArgs,
   LockExtendArgs,
   LockReleaseArgs,
   LockStore,
@@ -42,6 +43,10 @@ export class RedisLockStore extends RedisStore implements LockStore {
     const set = await this.client.set(this.keyOf(key), token, 'PX', pxOf(ttl_ms), 'NX')
 
     return set === 'OK' ? token : undefined
+  }
+
+  async delete ({ key }: LockDeleteArgs): Promise<void> {
+    await this.client.del(this.keyOf(key))
   }
 
   async extend ({ key, token, ttl_ms }: LockExtendArgs): Promise<boolean> {

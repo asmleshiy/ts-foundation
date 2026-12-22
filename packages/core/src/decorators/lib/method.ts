@@ -3,6 +3,7 @@ import { Broadcast, BroadcastListener } from './broadcast'
 import { Bulk } from './bulk'
 import { Concurrency } from './concurrency'
 import { Cron } from './cron'
+import { Dedupe } from './dedupe'
 import { Delay } from './delay'
 import { Filter } from './filter'
 import { forget } from './forget'
@@ -49,6 +50,11 @@ type MethodDecorators = {
 
   /** @description Runs the method at the times of the cron expression `at`. See {@link Cron}. */
   Cron: typeof Cron
+
+  /**
+   * @description Skips a call, or the entries of a batch, already handled within `ttl_ms`. See {@link Dedupe}.
+   */
+  Dedupe: typeof Dedupe
 
   /** @description Waits `delay_ms`, or a random time up to `max_delay_ms`, before each call. See {@link Delay}. */
   Delay: typeof Delay
@@ -151,6 +157,7 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Bulk,
   Concurrency,
   Cron,
+  Dedupe,
   Delay,
   Filter,
   forget,

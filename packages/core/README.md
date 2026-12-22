@@ -684,6 +684,7 @@ class Client {
 | `Bulk()`                         | async      | batches the entries of every call; one call per batch               |
 | `Concurrency({ limit })`         | async      | at most `limit` calls at once; the others wait, first in first out  |
 | `Cron({ at })`                   | `(signal)` | runs the method at the times of a cron expression                   |
+| `Dedupe({ key \| entries })`    | async      | skips a call, or batch entries, already handled within `ttl_ms`     |
 | `Delay()`                        | async      | waits a fixed or random time before each call                       |
 | `Filter({ if })`                 | async      | runs the method only when `if` is `true`, else resolves `undefined` |
 | `HashTable()`                    | any        | caches results by the arguments, compared by value                  |
@@ -744,6 +745,7 @@ key sees it. Only async methods can use it.
 |----------------------------------|--------------|---------------------------------|
 | `Instance`, `HashTable`          | `CacheStore` | results, for `ttl_ms`           |
 | `Single`, `Interval`, `Cron`     | `LockStore`  | a lease, renewed while running  |
+| `Dedupe`                         | `LockStore`  | the keys seen, for `ttl_ms`     |
 | `Cron` with `catch_up_ms`        | `CacheStore` | the last match taken            |
 | `Throttle`                       | `RateStore`  | the window of starts            |
 | `Bulk`                           | `QueueStore` | the entries, claimed while sent |
@@ -895,6 +897,52 @@ class Reports {
 - `Method.Filter` under `Cron` skips runs, on holidays say; `Method.Delay({ delay_ms, max_delay_ms })` under it
   spreads jobs that share a time.
 
+### Repeats skipped
+
+`Method.Dedupe` skips what was already handled within `ttl_ms`: a message a `BroadcastListener` with a `group` gets
+twice, a redelivered webhook, a retried queue entry. `key` dedupes a whole call; `entries` the entries of a batch,
+the first parameter, the method getting only those not seen.
+
+```ts
+import { Method } from '@ts-foundation/core/decorators'
+
+class Billing {
+
+  @Method.BroadcastListener({
+    channel: OrderPlaced,
+    group: 'billing',
+  })
+  @Method.Dedupe({
+    key: (message: OrderPlacedMessage) => message.order_id,
+    shared: 'orders.placed',
+    ttl_ms: 86_400_000,
+  })
+  async onPlaced (message: OrderPlacedMessage): Promise<void> { … }
+
+  @Method.Dedupe({
+    entries: (event: AnalyticsEvent) => event.id,
+    shared: 'analytics.sent',
+    ttl_ms: 86_400_000,
+  })
+  async send (events: AnalyticsEvent[]): Promise<void> { … }
+
+}
+```
+
+- A repeat resolves to `undefined` without running, or with `error: true` rejects with `OperationAbortedIssue`; a
+  batch with no entry left does the same. A repeat made while the first call still runs is skipped too.
+- A call that fails or is canceled frees its keys, so a retry runs; a successful one keeps them for `ttl_ms` from
+  when it took them, so make the window well over a call's length.
+- With `shared`, keys live in the `LockStore`, stored as `{ name: shared, id: 'dedupe:<key>' }`: the first process
+  to take a key handles it. Without it, they live in the process, per instance; `max_keys` caps them.
+- `Dedupe.forget({ key, shared })` frees a shared key before its `ttl_ms`, so the next call or entry with it runs: a
+  message to handle again by hand, a call that resolved but must be redone. It takes the plain key and needs a lock
+  store with the optional `delete`, as the memory and Redis stores have.
+- Put it above `Split`, whose parts are not repeats, and above `Retry`. With `Bulk`, `key` on the call feeding it
+  keeps repeats out of the batch.
+- A `shared` name is one piece of state: reuse it only where calls should share it, and give each service its own
+  key prefix on a shared Redis.
+
 ### Calls one at a time
 
 `Method.Concurrency({ limit: 1 })` on a method that takes a function gives one queue, first in first out, to every
@@ -967,13 +1015,13 @@ TsFoundation.setStore({
 })
 ```
 
-| Interface    | Methods                          | Memory store       |
-|--------------|----------------------------------|--------------------|
-| `CacheStore` | `get`, `set`, `delete`           | `MemoryCacheStore` |
-| `LockStore`  | `acquire`, `extend`, `release`   | `MemoryLockStore`  |
-| `RateStore`  | `take`                           | `MemoryRateStore`  |
-| `QueueStore` | `push`, `claim`, `extend`, `ack` | `MemoryQueueStore` |
-| `BusStore`   | `publish`, `subscribe`           | `MemoryBusStore`   |
+| Interface    | Methods                                   | Memory store       |
+|--------------|-------------------------------------------|--------------------|
+| `CacheStore` | `get`, `set`, `delete`                    | `MemoryCacheStore` |
+| `LockStore`  | `acquire`, `extend`, `release`, `delete`? | `MemoryLockStore`  |
+| `RateStore`  | `take`                                    | `MemoryRateStore`  |
+| `QueueStore` | `push`, `claim`, `extend`, `ack`          | `MemoryQueueStore` |
+| `BusStore`   | `publish`, `subscribe`                    | `MemoryBusStore`   |
 
 - Every method takes one args object of its own named type, such as `CacheSetArgs` or `LockAcquireArgs`.
 - A key is `{ name, id? }`: `name` is the decorator's `shared` key, `id` the entry or the `by` group. The adapter
@@ -981,6 +1029,7 @@ TsFoundation.setStore({
 - Values cross the interfaces as strings: core encodes them as JSON, so a cached object is a copy, a `Date` comes
   back as a string, and a value JSON cannot encode is not stored.
 - The application owns the store connections: `TsFoundation.dispose` does not close them.
+- `LockStore.delete` is optional: it frees a lock whoever holds it, and only `Dedupe.forget` needs it.
 - The memory stores keep state in one process; they suit tests and a single-process application.
 
 ## Lifecycle

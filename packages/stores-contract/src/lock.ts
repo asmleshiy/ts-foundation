@@ -169,5 +169,58 @@ export const describeLockStoreContract = (name: string, factory: StoreFactory<Lo
 
     })
 
+    describe('delete (optional)', () => {
+
+      /**
+       * A store without `delete` has nothing to check here.
+       */
+      const remove = async (): Promise<boolean> => {
+        if (!sut.delete) return false
+
+        await sut.delete({ key })
+
+        return true
+      }
+
+      it('should free the key whoever holds it', async () => {
+        // Given:
+        const token = await acquire() ?? ''
+
+        // When:
+        if (!await remove()) return
+
+        // Then:
+        await expect(sut.extend({
+          key,
+          token,
+          ttl_ms: TTL_MS,
+        })).resolves.toBe(false)
+        await expect(acquire()).resolves.toEqual(expect.any(String))
+      })
+
+      it('should NOT let the old holder free the new lock', async () => {
+        // Given:
+        const stale = await acquire() ?? ''
+
+        if (!await remove()) return
+
+        await acquire()
+
+        // When:
+        await sut.release({
+          key,
+          token: stale,
+        })
+
+        // Then:
+        await expect(acquire()).resolves.toBeUndefined()
+      })
+
+      it('should resolve for a missing key', async () => {
+        await expect(remove()).resolves.toBeDefined()
+      })
+
+    })
+
   })
 }

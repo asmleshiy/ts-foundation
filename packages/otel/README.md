@@ -85,6 +85,7 @@ milliseconds. A view of the application's own replaces them.
 | `ts_foundation.concurrency.wait.duration` | histogram | `Concurrency`           | —                                |
 | `ts_foundation.lock.wait.duration`        | histogram | `Single`                | —                                |
 | `ts_foundation.lock.skipped`              | counter   | `Single`                | —                                |
+| `ts_foundation.dedupe.skipped`            | counter   | `Dedupe`                | —                                |
 | `ts_foundation.filter.skipped`            | counter   | `Filter`                | —                                |
 | `ts_foundation.bulk.batch.size`           | histogram | `Bulk`                  | `error.type` on a failed send    |
 | `ts_foundation.bulk.send.duration`        | histogram | `Bulk`                  | `error.type` on a failed send    |
@@ -108,6 +109,9 @@ metric series.
 `ts_foundation.split.resends` counts the parts `Split` sends again, `ts_foundation.split.rejected` the entries it
 rejects. Both carry `error.type`, the error behind them, and `ts_foundation.split.reason`: `halved` or `retried` for
 a part sent again, `failed` or `max_calls` for entries rejected.
+
+`ts_foundation.dedupe.skipped` counts what `Dedupe` skipped as repeats: one per call, or the entries dropped from a
+batch; its span event carries the count as `ts_foundation.dedupe.size`. Keys are never an attribute.
 
 `ts_foundation.issues.reported` counts each issue reported, once, logged or not: by `TryCatch` with `logging`, a
 failed `Interval` or `Cron` run, a `BroadcastListener` rejection, or a failing bus. It carries `error.type`, the
@@ -152,14 +156,14 @@ Prometheus renames metrics on the way in: dots become underscores, counters end 
 The package ships Grafana dashboards on its metrics, and alert rules, in `dashboards/`
 (`node_modules/@ts-foundation/otel/dashboards` once installed):
 
-| File                    | Shows                                                                              |
-|-------------------------|------------------------------------------------------------------------------------|
-| `overview.json`         | issues by type, level and code; timeouts; retries; tiles for the others            |
-| `broadcast.json`        | published, received, handled per channel; listener error ratio; in flight; fan-out |
-| `scheduled-runs.json`   | `Interval` and `Cron` runs by result; who takes a shared run; `Single` locks       |
-| `cache-and-limits.json` | cache hit ratio; `Throttle`, `Concurrency` and `Single` waits; `Filter` skips      |
-| `bulk.json`             | batches sent and failed; batch size and send duration; `Split` resends, rejections |
-| `alerts.yaml`           | alert rules for Grafana's file provisioning, opt-in                                |
+| File                    | Shows                                                                                      |
+|-------------------------|--------------------------------------------------------------------------------------------|
+| `overview.json`         | issues by type, level and code; timeouts; retries; tiles for the others                    |
+| `broadcast.json`        | published, received, handled per channel; listener error ratio; in flight; fan-out         |
+| `scheduled-runs.json`   | `Interval` and `Cron` runs by result; who takes a shared run; `Single` locks               |
+| `cache-and-limits.json` | cache hit ratio; `Throttle`, `Concurrency` and `Single` waits; `Filter` and `Dedupe` skips |
+| `bulk.json`             | batches sent and failed; batch size and send duration; `Split` resends, rejections         |
+| `alerts.yaml`           | alert rules for Grafana's file provisioning, opt-in                                        |
 
 Each dashboard filters by data source, service, scope and function (and channel on `broadcast.json`), links to the
 others, and keeps a fixed `uid`, so importing a newer version replaces it.

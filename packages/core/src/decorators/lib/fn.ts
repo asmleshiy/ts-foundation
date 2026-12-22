@@ -4,6 +4,7 @@ import { BulkFn } from './bulk'
 import { compose } from './compose'
 import { ConcurrencyFn } from './concurrency'
 import { CronFn } from './cron'
+import { DedupeFn } from './dedupe'
 import { DelayFn } from './delay'
 import { FilterFn } from './filter'
 import { forget } from './forget'
@@ -64,6 +65,12 @@ type FnDecorators = {
    * `fn` runs at the times of `at` until `TsFoundation.dispose(wrapper)`. See {@link CronFn}.
    */
   Cron: typeof CronFn
+
+  /**
+   * @description The function form of `Method.Dedupe`: `Fn.Dedupe(args)(fn)` returns a wrapper of `fn`'s type that
+   * owns its keys. See {@link DedupeFn}.
+   */
+  Dedupe: typeof DedupeFn
 
   /**
    * @description The function form of `Method.Delay`: `Fn.Delay(args)(fn)` returns a wrapper of `fn`'s type that owns
@@ -201,6 +208,7 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   compose,
   Concurrency: ConcurrencyFn,
   Cron: CronFn,
+  Dedupe: DedupeFn,
   Delay: DelayFn,
   Filter: FilterFn,
   forget,
