@@ -109,7 +109,9 @@ describe('the trace context across Broadcast and root spans', () => {
         // Then:
         await vi.waitFor(() => expect(harness.spans()).toHaveLength(2))
 
-        const [create, consumer] = harness.spans()
+        // The listener may settle before the publisher's span ends: tell them apart by kind, not by order.
+        const consumer = harness.spans().find(span => span.kind === SpanKind.CONSUMER)
+        const create = harness.spans().find(span => span !== consumer)
 
         expect(consumer).toEqual(expect.objectContaining({
           attributes: {

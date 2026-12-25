@@ -1,5 +1,6 @@
 export * from './lib/channel'
 export * from './lib/class'
+export * from './lib/dedupe-forget'
 export * from './lib/fn'
 export * from './lib/method'
 export * from './lib/method.types'

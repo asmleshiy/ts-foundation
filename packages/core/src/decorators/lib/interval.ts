@@ -1,11 +1,13 @@
 import {
   isIssue,
+  Issue,
   OperationCanceledIssue,
   RuntimeFailure,
   TypeFailure,
 } from '../../exceptions'
 import { registerDisposer } from '../../lifecycle/lib/registry'
 import { scopeOf, TsFoundationScope } from '../../lifecycle/lib/scope'
+import { TelemetryEvent } from '../../lifecycle/lib/types'
 import { isCanceled, messageOf } from '../../operators/lib/caught'
 import { Combine } from '../../types'
 
@@ -33,14 +35,35 @@ import { report } from './try-catch'
 const DECORATOR = 'Method.Interval'
 
 /**
+ * @description What a `cron.run` event adds about its run: the expression that matched, and whether the run makes up
+ * for a missed match.
+ */
+export type RunDetails = {
+  at: string
+  caught_up?: boolean
+}
+
+/**
+ * @description What a timing may do besides timing: report an issue as a failed run is reported, and record a match
+ * it let pass unrun.
+ */
+export type TimingHooks = {
+  missed: (details: RunDetails) => void
+  report: (issue: Issue) => void
+}
+
+/**
  * @description When a scheduled method runs, one per started owner: `delay` gives the time to the next wake, read
- * at the start and after each wake; `due` whether a wake runs the method or waits again; `lock` the shared lock of
- * the run `due` let start.
+ * at the start and after each wake, at once or once a store answers; `due` whether a wake runs the method or waits
+ * again; `lock` the shared lock of the run `due` let start; `taken`, called once that lock is held and before the run;
+ * `details` what the run's event adds.
  */
 export type Timing = {
-  delay: () => number
+  delay: () => number | Promise<number>
+  details?: () => RunDetails
   due: () => boolean
   lock: (shared: string) => SharedLock
+  taken?: () => Promise<void>
 }
 
 type Checked = {
@@ -58,11 +81,16 @@ type Schedule = Combine<
     foundation_scope: TsFoundationScope
     shared?: string | undefined
     span: string
-    timing: Timing
+    timing: (hooks: TimingHooks) => Timing
   }
 >
 
 type Timer = ReturnType<typeof setTimeout>
+
+/**
+ * @description How long a schedule waits before asking its timing again after the timing failed.
+ */
+const RETRY_MS = 60_000 as const
 
 const checkArgs = (args: IntervalArgs | undefined): Checked => {
   const {
@@ -126,18 +154,62 @@ export const schedule = ({
   self,
   shared,
   span,
-  timing,
+  timing: timingOf,
 }: Schedule): void => {
   const controller = new AbortController()
   const sender = classNameOf(self) ?? 'unknown'
   const fn = qualifiedName(self, method.name)
   const invoke = async (): Promise<unknown> => method.call(self, controller.signal)
+
+  let stopped = false
+  let timer: Timer | undefined
+  let running: Promise<void> | undefined
+
+  const record = (result: 'error' | 'missed' | 'ok' | 'skipped', details?: RunDetails): void => recordEvent(
+    foundationScope,
+    {
+      decorator,
+      function: fn,
+      name: event,
+      result,
+      scope: foundationScope.name,
+      ...details,
+    } as TelemetryEvent,
+  )
+
+  const reportIssue = (caught: unknown): void => report({
+    decorator,
+    function: fn,
+    picked: undefined,
+    issue: isIssue(caught)
+      ? caught
+      : new RuntimeFailure({
+        cause: caught,
+        message: messageOf(caught),
+        method: method.name,
+        sender,
+      }),
+    level: 'error',
+    method: method.name,
+    scope: foundationScope,
+    sender,
+  })
+
+  const timing = timingOf({
+    missed: details => record('missed', details),
+    report: reportIssue,
+  })
+
   const sharedAttempt = (key: string): () => Promise<boolean> => {
     const take = sharedRun({
       decorator,
       foundation_scope: foundationScope,
       method: method.name,
-      run: invoke,
+      run: async () => {
+        await timing.taken?.()
+
+        return invoke()
+      },
       shared: key,
     })
 
@@ -151,24 +223,14 @@ export const schedule = ({
     }
     : sharedAttempt(shared)
 
-  let stopped = false
-  let timer: Timer | undefined
-  let running: Promise<void> | undefined
-
-  const record = (result: 'error' | 'ok' | 'skipped'): void => recordEvent(foundationScope, {
-    decorator,
-    function: fn,
-    name: event,
-    result,
-    scope: foundationScope.name,
-  })
-
   const execute = async (): Promise<void> => {
+    const details = timing.details?.()
+
     try {
-      record(await attempt() ? 'ok' : 'skipped')
+      record(await attempt() ? 'ok' : 'skipped', details)
     }
     catch (caught: unknown) {
-      if (!isCanceled(caught)) record('error')
+      if (!isCanceled(caught)) record('error', details)
 
       throw caught
     }
@@ -189,29 +251,30 @@ export const schedule = ({
         : execute())
     }
     catch (caught: unknown) {
-      report({
-        decorator,
-        function: fn,
-        picked: undefined,
-        issue: isIssue(caught)
-          ? caught
-          : new RuntimeFailure({
-            cause: caught,
-            message: messageOf(caught),
-            method: method.name,
-            sender,
-          }),
-        level: 'error',
-        method: method.name,
-        scope: foundationScope,
-        sender,
-      })
+      reportIssue(caught)
     }
   }
 
-  const next = (): void => {
-    timer = setTimeout(tick, timing.delay())
+  const arm = (delay_ms: number): void => {
+    if (stopped) return
+
+    timer = setTimeout(tick, delay_ms)
     unref(timer)
+  }
+
+  const next = (): void => {
+    const delay = timing.delay()
+
+    if (typeof delay === 'number') {
+      arm(delay)
+
+      return
+    }
+
+    void delay.then(arm, (caught: unknown) => {
+      reportIssue(caught)
+      arm(RETRY_MS)
+    })
   }
 
   function tick (): void {
@@ -247,7 +310,7 @@ const intervalOf = (checked: Checked) => (started: Started): void => schedule({
   foundation_scope: checked.foundation_scope,
   shared: checked.shared,
   span: 'interval',
-  timing: intervalTiming(checked),
+  timing: () => intervalTiming(checked),
 })
 
 /**

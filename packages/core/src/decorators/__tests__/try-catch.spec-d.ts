@@ -223,8 +223,8 @@ describe('Method.TryCatch', () => {
       @Method.TryCatch({
         logging: {
           args: (id: string) => ({ id }),
-          debug: true,
-          error: { where_not: [NotFoundFailure] },
+          debug: { where: [NotFoundFailure] },
+          error: true,
           info: { if: isFailure },
           warn: { where: [ConnectionFailure] },
         },

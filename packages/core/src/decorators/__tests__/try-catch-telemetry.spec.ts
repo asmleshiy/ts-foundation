@@ -19,6 +19,10 @@ import {
   recordingTelemetry,
 } from './telemetry'
 
+const untraced = TsFoundation
+  .newScope({ name: 'untraced' })
+  .setTelemetry({ telemetry: null })
+
 describe('Method.TryCatch with a telemetry hook', () => {
 
   let body: Mock
@@ -48,6 +52,16 @@ describe('Method.TryCatch with a telemetry hook', () => {
     @Method.TryCatch({ logging: true })
     async logged (key: string): Promise<string> {
       return this.fetch(key)
+    }
+
+    @Method.TryCatch({ scope: untraced })
+    async untraced (key: string): Promise<string> {
+      return body(key)
+    }
+
+    @Method.TryCatch()
+    async outerOfUntraced (key: string): Promise<string> {
+      return this.untraced(key)
     }
 
     @Method.TryCatch({ resolve: () => undefined })
@@ -214,6 +228,40 @@ describe('Method.TryCatch with a telemetry hook', () => {
         await expect(result).rejects.toMatchObject({ cause: error })
         expect(eventsNamed('issue.reported')).toEqual([reported('Target.fetch')])
         expect(log).not.toHaveBeenCalled()
+      })
+
+    })
+
+    describe('when the scope of the TryCatch records no telemetry', () => {
+
+      it('should record no event', async () => {
+        // Given:
+        const sut = new Target()
+
+        // When:
+        const result = sut.untraced(id)
+
+        // Then:
+        await expect(result).rejects.toMatchObject({ cause: error })
+        expect(recording.events).toEqual([])
+      })
+
+      it('should leave the exception event to an outer TryCatch whose scope has a hook', async () => {
+        // Given:
+        const sut = new Target()
+
+        // When:
+        const result = sut.outerOfUntraced(id)
+
+        // Then:
+        await expect(result).rejects.toMatchObject({ cause: error })
+        expect(eventsNamed('exception')).toEqual([{
+          decorator: 'Method.TryCatch',
+          error: expect.objectContaining({ cause: error }),
+          function: 'Target.outerOfUntraced',
+          name: 'exception',
+          scope: 'global',
+        }])
       })
 
     })

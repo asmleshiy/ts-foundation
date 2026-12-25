@@ -74,7 +74,8 @@ or one holding `{` or `}`, throws `TypeFailure`; so does a `shared` name holding
 - **Cache:** a value expires with its `ttl_ms`. Clearing a name (`Method.forget`) increments its generation, an
   integer without expiry; an eviction policy dropping keys without a TTL (`allkeys-*`) can evict it and let one
   stale write through.
-- **Lock:** a lock is a key set with a random token and `ttl_ms`; it is extended and released only by its holder.
+- **Lock:** a lock is a key set with a random token and `ttl_ms`; it is extended and released only by its holder,
+  and `delete` frees it whoever holds it.
   Replication is asynchronous, so a failover right after a grant can let a second process take the lock: fine for
   "do not do the work twice", not for correctness-critical exclusion. There is no Redlock.
 - **Rate:** a window is a sorted set of start times, counted on the Redis server's clock, one clock for every

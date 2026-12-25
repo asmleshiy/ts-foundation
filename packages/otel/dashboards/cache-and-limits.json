@@ -528,6 +528,67 @@
         "y": 16
       },
       "id": 6
+    },
+    {
+      "type": "timeseries",
+      "title": "Dedupe skips",
+      "description": "Calls and batch entries Dedupe skipped as repeats per function, per second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "interval": "2m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum by (code_function_name) (rate(ts_foundation_dedupe_skipped_total{service_name=~\"$service_name\", ts_foundation_scope=~\"$scope\", code_function_name=~\"$function\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{code_function_name}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "id": 7
     }
   ]
 }

@@ -15,8 +15,14 @@ import {
   Fn,
   Method,
 } from '..'
-import { OperationTimedOutIssue, StoreFailure } from '../../exceptions'
-import { TsFoundation } from '../../lifecycle'
+import {
+  BulkFailure,
+  OperationTimedOutIssue,
+  StoreFailure,
+  UpstreamFailure,
+  UpstreamUnavailableFailure,
+} from '../../exceptions'
+import { TelemetryEvent, TsFoundation } from '../../lifecycle'
 import {
   MemoryBusStore,
   MemoryCacheStore,
@@ -460,6 +466,150 @@ describe('the events of the decorators', () => {
         }])
       })
 
+    })
+
+  })
+
+  describe('Method.Split', () => {
+
+    const BAD = 3
+
+    let send: Mock<(entries: number[]) => Promise<void>>
+    let refused: UpstreamFailure
+
+    class Target {
+
+      @Method.Split<number>({
+        rejected: () => undefined,
+        retry: { where: [UpstreamUnavailableFailure] },
+        where: [UpstreamFailure],
+      })
+      async send (entries: number[]): Promise<void> {
+        await send(entries)
+      }
+
+      @Method.Split<number>({
+        max_calls: 1,
+        rejected: () => undefined,
+        where: [UpstreamFailure],
+      })
+      async capped (entries: number[]): Promise<void> {
+        await send(entries)
+      }
+
+    }
+
+    const split = (reason: 'halved' | 'retried', size: number, e: unknown): TelemetryEvent => ({
+      decorator: 'Method.Split',
+      error: e,
+      function: 'Target.send',
+      name: 'split',
+      reason,
+      scope: 'global',
+      size,
+    })
+
+    const rejectedOf = (
+      fn: string,
+      reason: 'failed' | 'max_calls',
+      size: number,
+      e: unknown,
+    ): TelemetryEvent => ({
+      decorator: 'Method.Split',
+      error: e,
+      function: `Target.${ fn }`,
+      name: 'split.rejected',
+      reason,
+      scope: 'global',
+      size,
+    })
+
+    beforeEach(() => {
+      send = vi.fn()
+      refused = new UpstreamFailure({ args: { status: 400 } })
+      send.mockImplementation(async entries => {
+        if (entries.includes(BAD)) throw refused
+      })
+    })
+
+    it('should record each part halved and the bad entry rejected', async () => {
+      // Given:
+      const sut = new Target()
+
+      // When:
+      await sut.send([0, 1, 2, BAD])
+
+      // Then:
+      expect(recording.events).toEqual([
+        split('halved', 4, refused),
+        split('halved', 2, refused),
+        rejectedOf('send', 'failed', 1, refused),
+      ])
+    })
+
+    it('should record the entries a BulkFailure marks to retry, and those it refuses', async () => {
+      // Given:
+      const busy = new UpstreamUnavailableFailure()
+      const failure = new BulkFailure({
+        args: {
+          failed: [{ index: 0, issue: busy }, { index: 1, issue: busy }, { index: 2, issue: refused }],
+        },
+      })
+
+      send.mockReset()
+      send
+        .mockRejectedValueOnce(failure)
+        .mockResolvedValueOnce(undefined)
+
+      const sut = new Target()
+
+      // When:
+      await sut.send([0, 1, 2, 4])
+
+      // Then:
+      expect(recording.events).toEqual([
+        split('retried', 2, failure),
+        rejectedOf('send', 'failed', 1, refused),
+      ])
+    })
+
+    it('should record each part left unsent at max_calls', async () => {
+      // Given:
+      const sut = new Target()
+
+      // When:
+      await sut.capped([0, 1, 2, BAD])
+
+      // Then:
+      expect(recording.events).toEqual([
+        { ...split('halved', 4, refused), function: 'Target.capped' },
+        rejectedOf('capped', 'max_calls', 2, refused),
+        rejectedOf('capped', 'max_calls', 2, refused),
+      ])
+    })
+
+    it('should record nothing for a batch taken at once', async () => {
+      // Given:
+      const sut = new Target()
+
+      // When:
+      await sut.send([0, 1, 2])
+
+      // Then:
+      expect(recording.events).toEqual([])
+    })
+
+    it('should record nothing in a scope without a telemetry hook', async () => {
+      // Given:
+      TsFoundation.setTelemetry({ telemetry: null })
+
+      const sut = new Target()
+
+      // When:
+      await sut.send([0, 1, 2, BAD])
+
+      // Then:
+      expect(recording.events).toEqual([])
     })
 
   })

@@ -332,6 +332,7 @@ Each class answers with the status right for the caller, so a handler answers `i
 | `NotFoundFailure`                                      | `2.4`               | 404      | what the caller asked for does not exist             |
 | `ConflictFailure`                                      | `2.5`               | 409      | it conflicts with the current state                  |
 | `RuntimeFailure`, `TypeFailure`                        | `2.7`, `2.7.1`      | 500      | a failure of the code, a value of the wrong type     |
+| `BulkFailure`                                          | `2.8`               | 500      | a batch's entries that failed, listed in `failed`    |
 | `UnauthorizedFailure`, `ForbiddenFailure`              | `3.1`, `3.2`        | 401, 403 | not authenticated, not allowed                       |
 | `UpstreamFailure`                                      | `3.3`               | 502      | a service this one calls answered with an error      |
 | `UpstreamUnavailableFailure`, `UpstreamTimeoutFailure` | `3.3.1`, `3.3.2`    | 503, 504 | it is unavailable or rate limits, it timed out       |
@@ -521,6 +522,11 @@ const head = Value.first(rows)
 is not a failure. In `TryCatch`, `resolve` receives the issue already, then the call's arguments, and leaving it out
 throws that issue as is.
 
+`TryCatch` infers the arguments' type from `logging.args`, `resolve` and `transform`, not from the method. When they
+take different arguments, TypeScript can settle on the shorter list and reject the longer one, so a one-argument
+`logging.args` beside a two-argument `resolve` fails on `resolve`. Let each take every argument, or name them:
+`@Method.TryCatch<[LoginArgs, string], Session>({ … })`.
+
 ```ts
 await sync()
   .then(Resolve.asVoid)
@@ -678,6 +684,7 @@ class Client {
 | `Bulk()`                         | async      | batches the entries of every call; one call per batch               |
 | `Concurrency({ limit })`         | async      | at most `limit` calls at once; the others wait, first in first out  |
 | `Cron({ at })`                   | `(signal)` | runs the method at the times of a cron expression                   |
+| `Dedupe({ key \| entries })`    | async      | skips a call, or batch entries, already handled within `ttl_ms`     |
 | `Delay()`                        | async      | waits a fixed or random time before each call                       |
 | `Filter({ if })`                 | async      | runs the method only when `if` is `true`, else resolves `undefined` |
 | `HashTable()`                    | any        | caches results by the arguments, compared by value                  |
@@ -687,6 +694,8 @@ class Client {
 | `Retry()`                        | async      | calls again after a failure; a cancel is never retried              |
 | `Return({ of })`                 | any        | validates or maps the result; issues in one `RuntimeFailure`        |
 | `Single()`                       | async      | one run at a time; a call made meanwhile resolves `undefined`       |
+| `Split()`                        | async      | sends a failed batch again in parts; the bad entries to `rejected`  |
+| `Tap({ channel \| sink })`       | async      | sends entries picked from the arguments, result or issue; unchanged |
 | `Throttle()`                     | async      | at most `limit` starts per `per_ms` window; the others wait         |
 | `Timeout({ timeout_ms })`        | async      | rejects with `OperationTimedOutIssue` and aborts its signal         |
 | `Trace()`                        | any        | runs each call in a span of the scope's telemetry hook              |
@@ -736,6 +745,8 @@ key sees it. Only async methods can use it.
 |----------------------------------|--------------|---------------------------------|
 | `Instance`, `HashTable`          | `CacheStore` | results, for `ttl_ms`           |
 | `Single`, `Interval`, `Cron`     | `LockStore`  | a lease, renewed while running  |
+| `Dedupe`                         | `LockStore`  | the keys seen, for `ttl_ms`     |
+| `Cron` with `catch_up_ms`        | `CacheStore` | the last match taken            |
 | `Throttle`                       | `RateStore`  | the window of starts            |
 | `Bulk`                           | `QueueStore` | the entries, claimed while sent |
 | `Broadcast`, `BroadcastListener` | `BusStore`   | the messages (always shared)    |
@@ -749,6 +760,188 @@ An `AbortSignal` among a call's arguments, bare or as `{ signal }`, cancels it: 
 `OperationCanceledIssue` instead of waiting in a `Throttle` or `Concurrency` queue, a `Delay`, a `Retry` backoff or a
 shared run, and a signal aborted before the call rejects without running the method. `Timeout` passes down a signal
 that also aborts at its deadline.
+
+### Batches with a bad entry
+
+An API refusing one entry often fails its whole batch, and `Retry` only sends the same batch again. `Method.Split`,
+under `Bulk` and above `Retry`, sends it again in parts:
+
+- an error matching its filter (`where`, `where_not` or `if`) failed the batch as a whole, so it is halved, and halved
+  again while it fails, until a single entry still failing is rejected: about 14 calls for one bad entry in 100;
+- a `BulkFailure` says which entries failed, each with an issue: one matching `retry` is sent again, any other is
+  rejected. `BulkFailure.of({ results, issueOf })` builds one from an API's per-entry results;
+- rejected entries go to `rejected(entries, issue)`, and the call resolves; without it, the call rejects with a
+  `BulkFailure` listing them. `max_calls` caps the calls per batch, twice its size unless set.
+
+```ts
+import { Broadcast, Fn, Method } from '@ts-foundation/core/decorators'
+
+// a 4xx: the API refused what it was sent
+const isRefusedByData = (e: unknown): boolean =>
+  e instanceof UpstreamFailure && Number((e.args as { status?: number } | undefined)?.status) < 500
+
+const DeadLetters = Broadcast.channel<DeadLetter<Event>>('analytics.dead-letters')
+
+const deadLetters = Fn.compose(
+  Fn.TryCatch({ logging: { args: (entries: Event[]) => ({ count: entries.length }) } }),
+  Fn.Broadcast({ channel: DeadLetters }),
+  async (entries: Event[], issue: Issue): Promise<DeadLetter<Event>> => ({
+    code: issue.code,
+    entries,
+    message: issue.message,
+  }),
+)
+
+class Analytics {
+
+  @Method.Bulk<Event>({ amount: 100, shared: 'analytics.events' })
+  @Method.TryCatch({ logging: true })
+  @Method.Split<Event>({
+    if: isRefusedByData,
+    rejected: deadLetters,
+    retry: { where: [UpstreamUnavailableFailure] },
+  })
+  @Method.Retry({ where: [ConnectionFailure, UpstreamUnavailableFailure] })
+  @Method.TryCatch({ transform: [esBulkIssueOf] })
+  async send (events: Event[]): Promise<void> { … }
+
+}
+```
+
+- Parts go one after another, in the batch's order. A part sent again assumes the failed call took none of it, so the
+  API must accept a repeated entry, as `Bulk` delivers at least once already.
+- `rejected` is a function of its own, not a method: decorator args are read when the class is defined, so `this` in
+  them is not an instance. A `BroadcastListener` with a `group` gets each dead letter at least once, even while down.
+- The message carries the issue's `code` and `message`: messages are JSON, and an issue's `message` is not enumerable.
+- If `rejected` throws, the rest of the batch is still sent, then the call rejects with its error; a shared `Bulk`
+  removes the entries all the same.
+
+### Entries for analytics
+
+`Method.Tap` sends what you pick from each call to a channel or a sink, leaving the call as it is: `in` picks from the
+arguments before the method runs, `out` from the result once it resolves, `error` from the issue once it rejects.
+Each entry is `{ kind, data, call_id, sender, method }`, `call_id` pairing a call's `in` with its `out` or `error`.
+
+```ts
+import { Broadcast, Method, TapEntry } from '@ts-foundation/core/decorators'
+
+type OrderIn = { sku: string; user_id: string }
+type OrderOut = { order_id: string; total: number }
+type OrderError = { code: string }
+
+const OrderJournal = Broadcast.channel<TapEntry<OrderIn, OrderOut, OrderError>>('orders.journal')
+
+class Orders {
+
+  @Method.Tap({
+    channel: OrderJournal,
+    error: (issue: Issue): OrderError => ({ code: issue.code }),
+    in: (input: OrderInput, user: User): OrderIn => ({ sku: input.sku, user_id: user.id }),
+    out: (order: Order): OrderOut => ({ order_id: order.id, total: order.total }),
+  })
+  async place (input: OrderInput, user: User): Promise<Order> { … }
+
+}
+```
+
+- A pick returning `undefined` sends nothing, so a pick also samples or filters. Nothing is sent for a canceled call.
+- `channel` publishes each entry as `Broadcast` does, as JSON: picks return plain data. A listener with a `group` may
+  get an entry twice; `call_id` with `kind` is what it dedupes on. `sink` takes each entry for anything else.
+- A failing pick, sink or publish is reported at `error` and never fails the call.
+- Entries go in the background, adding no latency; `TsFoundation.dispose()` waits for those in flight. With
+  `await: true`, the method waits for the `in` entry and the call for the `out` or `error` one.
+- Name the picks' parameter types: the entry's type is then inferred from what they return, and a channel that
+  cannot take those entries does not compile. `Method.Tap<[OrderInput, User], Order>({ … })` types the picks'
+  arguments but leaves the entries unchecked; `Method.Tap<[OrderInput, User], Order, OrderIn, OrderOut, OrderError>`
+  checks them too.
+
+### Scheduled runs
+
+`Method.Cron` runs a method at the times of a five-field cron expression. `at` may also be a list, one timeline
+running at the earliest match of any, or a function read while it runs, so a schedule from config or a flag changes
+without a restart.
+
+```ts
+import { Method } from '@ts-foundation/core/decorators'
+
+class Reports {
+
+  @Method.Cron({
+    at: '0 3 * * *',
+    catch_up_ms: 6 * 3_600_000,
+    shared: 'reports.nightly',
+    tz: 'UTC',
+  })
+  static async nightly (signal?: AbortSignal): Promise<void> { … }
+
+  @Method.Cron({ at: ['0 9 * * MON-FRI', '0 11 * * SAT,SUN'] })
+  static async digest (): Promise<void> { … }
+
+  @Method.Cron({ at: () => ({ at: config.sweep.at, tz: config.sweep.tz }) })
+  @Method.Filter({ if: () => !holidays.has(today()) })
+  static async sweep (): Promise<void> { … }
+
+}
+```
+
+- `catch_up_ms` (with `shared`) makes up a missed run: the match a run takes is recorded in the scope's `CacheStore`,
+  and on start, or after a run that outlasted later matches, the latest match passed since runs once, at once, when
+  it is within `catch_up_ms` of now. Older matches are recorded as a `missed` run instead. A failed run counts as
+  taken; with no record yet, or after renaming `shared`, nothing is caught up.
+- A window longer than the gap between matches always catches up, still once; one under half the gap keeps a
+  caught-up run from landing just before the next match. Processes' clocks should agree within the window.
+- A list runs a moment two expressions share once. A function returns an expression, a list, or `{ at, tz }` with
+  one zone for the whole list; it is read before each wait and at least once a minute. An invalid value is reported
+  and the last valid schedule kept; an empty list pauses the method. During a rolling deploy, processes may briefly
+  read different schedules.
+- `Method.Filter` under `Cron` skips runs, on holidays say; `Method.Delay({ delay_ms, max_delay_ms })` under it
+  spreads jobs that share a time.
+
+### Repeats skipped
+
+`Method.Dedupe` skips what was already handled within `ttl_ms`: a message a `BroadcastListener` with a `group` gets
+twice, a redelivered webhook, a retried queue entry. `key` dedupes a whole call; `entries` the entries of a batch,
+the first parameter, the method getting only those not seen.
+
+```ts
+import { Method } from '@ts-foundation/core/decorators'
+
+class Billing {
+
+  @Method.BroadcastListener({
+    channel: OrderPlaced,
+    group: 'billing',
+  })
+  @Method.Dedupe({
+    key: (message: OrderPlacedMessage) => message.order_id,
+    shared: 'orders.placed',
+    ttl_ms: 86_400_000,
+  })
+  async onPlaced (message: OrderPlacedMessage): Promise<void> { … }
+
+  @Method.Dedupe({
+    entries: (event: AnalyticsEvent) => event.id,
+    shared: 'analytics.sent',
+    ttl_ms: 86_400_000,
+  })
+  async send (events: AnalyticsEvent[]): Promise<void> { … }
+
+}
+```
+
+- A repeat resolves to `undefined` without running, or with `error: true` rejects with `OperationAbortedIssue`; a
+  batch with no entry left does the same. A repeat made while the first call still runs is skipped too.
+- A call that fails or is canceled frees its keys, so a retry runs; a successful one keeps them for `ttl_ms` from
+  when it took them, so make the window well over a call's length.
+- With `shared`, keys live in the `LockStore`, stored as `{ name: shared, id: 'dedupe:<key>' }`: the first process
+  to take a key handles it. Without it, they live in the process, per instance; `max_keys` caps them.
+- `Dedupe.forget({ key, shared })` frees a shared key before its `ttl_ms`, so the next call or entry with it runs: a
+  message to handle again by hand, a call that resolved but must be redone. It takes the plain key and needs a lock
+  store with the optional `delete`, as the memory and Redis stores have.
+- Put it above `Split`, whose parts are not repeats, and above `Retry`. With `Bulk`, `key` on the call feeding it
+  keeps repeats out of the batch.
+- A `shared` name is one piece of state: reuse it only where calls should share it, and give each service its own
+  key prefix on a shared Redis.
 
 ### Calls one at a time
 
@@ -822,13 +1015,13 @@ TsFoundation.setStore({
 })
 ```
 
-| Interface    | Methods                          | Memory store       |
-|--------------|----------------------------------|--------------------|
-| `CacheStore` | `get`, `set`, `delete`           | `MemoryCacheStore` |
-| `LockStore`  | `acquire`, `extend`, `release`   | `MemoryLockStore`  |
-| `RateStore`  | `take`                           | `MemoryRateStore`  |
-| `QueueStore` | `push`, `claim`, `extend`, `ack` | `MemoryQueueStore` |
-| `BusStore`   | `publish`, `subscribe`           | `MemoryBusStore`   |
+| Interface    | Methods                                   | Memory store       |
+|--------------|-------------------------------------------|--------------------|
+| `CacheStore` | `get`, `set`, `delete`                    | `MemoryCacheStore` |
+| `LockStore`  | `acquire`, `extend`, `release`, `delete`? | `MemoryLockStore`  |
+| `RateStore`  | `take`                                    | `MemoryRateStore`  |
+| `QueueStore` | `push`, `claim`, `extend`, `ack`          | `MemoryQueueStore` |
+| `BusStore`   | `publish`, `subscribe`                    | `MemoryBusStore`   |
 
 - Every method takes one args object of its own named type, such as `CacheSetArgs` or `LockAcquireArgs`.
 - A key is `{ name, id? }`: `name` is the decorator's `shared` key, `id` the entry or the `by` group. The adapter
@@ -836,6 +1029,7 @@ TsFoundation.setStore({
 - Values cross the interfaces as strings: core encodes them as JSON, so a cached object is a copy, a `Date` comes
   back as a string, and a value JSON cannot encode is not stored.
 - The application owns the store connections: `TsFoundation.dispose` does not close them.
+- `LockStore.delete` is optional: it frees a lock whoever holds it, and only `Dedupe.forget` needs it.
 - The memory stores keep state in one process; they suit tests and a single-process application.
 
 ## Lifecycle

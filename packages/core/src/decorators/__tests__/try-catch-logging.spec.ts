@@ -12,7 +12,6 @@ import {
 import { Fn, Method } from '..'
 import {
   ConnectionFailure,
-  isFailure,
   IssueTransformer,
   NotFoundFailure,
   RejectIssue,
@@ -433,8 +432,8 @@ describe('Method.TryCatch transform and logging', () => {
       @Method.TryCatch({
         logging: {
           args: (key: string) => ({ id: key }),
-          debug: true,
-          error: { where_not: [NotFoundFailure] },
+          debug: { where: [NotFoundFailure] },
+          error: true,
         },
       })
       async fetch (key: string): Promise<string> {
@@ -474,7 +473,7 @@ describe('Method.TryCatch transform and logging', () => {
 
       @Method.TryCatch({
         logging: {
-          info: { if: isFailure },
+          info: { where: [ConnectionFailure] },
           warn: true,
         },
       })
@@ -484,7 +483,7 @@ describe('Method.TryCatch transform and logging', () => {
 
     }
 
-    describe('when an issue matches the most severe level', () => {
+    describe('when an issue matches only the last level tried', () => {
 
       it('should report it once, at that level, with the picked args', async () => {
         // Given:
@@ -503,9 +502,9 @@ describe('Method.TryCatch transform and logging', () => {
 
     })
 
-    describe('when an issue matches a lower level only', () => {
+    describe('when an issue matches a lower level', () => {
 
-      it('should report it once, at that level', async () => {
+      it('should report it once, at that level and not above', async () => {
         // Given:
         body.mockRejectedValue(new NotFoundFailure())
 
@@ -520,9 +519,20 @@ describe('Method.TryCatch transform and logging', () => {
 
     describe('when an issue matches several levels', () => {
 
-      it('should report it once, at the most severe whatever the key order', async () => {
+      it('should report it once, at the least severe whatever the key order', async () => {
         // Given:
         body.mockRejectedValue(new ConnectionFailure())
+
+        // When:
+        await rejected(new Target().both(id))
+
+        // Then:
+        expect(log).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ level: 'info' }))
+      })
+
+      it('should report one the lower level leaves out at the next level up', async () => {
+        // Given:
+        body.mockRejectedValue(new NotFoundFailure())
 
         // When:
         await rejected(new Target().both(id))

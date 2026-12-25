@@ -121,6 +121,58 @@ export type ValidationArgs = {
 }
 
 /**
+ * @description An entry of a batch that failed: its index in the batch the method was called with, and why.
+ */
+export type FailedEntry = {
+
+  /**
+   * The entry's index in the batch.
+   */
+  index: number
+
+  /**
+   * Why the entry failed.
+   */
+  issue: Issue
+}
+
+/**
+ * @description The `args` of a `BulkFailure`: the entries of the batch that failed; the others were taken.
+ */
+export type BulkFailureArgs = {
+
+  /**
+   * The entries that failed, each by its index in the batch.
+   */
+  failed: FailedEntry[]
+}
+
+/**
+ * @description `BulkFailure.of` args: the per-entry results of a batch, in the batch's order, and what tells a failed
+ * one, beside the failure's own `message`, `method`, `sender` and `cause`.
+ */
+export type BulkFailureOfArgs<R> = Combine<
+  & Partial<Pick<TFailure, 'message' | 'method' | 'sender'>>
+  & {
+
+    /**
+     * The error it wraps, kept with its stack.
+     */
+    cause?: unknown
+
+    /**
+     * The issue of a failed result, `undefined` for one that was taken; takes the result and its index.
+     */
+    issueOf: (result: R, index: number) => Issue | undefined
+
+    /**
+     * The results the API gave, one per entry, in the batch's order.
+     */
+    results: readonly R[]
+  }
+>
+
+/**
  * @description The format of an issue code: `scope.code` or `scope.code.sub`.
  */
 export type IssueReasonCode =

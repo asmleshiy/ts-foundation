@@ -187,3 +187,42 @@ groups:
             95% of the {{ $labels.code_function_name }} calls in {{ $labels.service_name }} waited up to
             {{ humanizeDuration $values.A.Value }} for their rate over the last 10 minutes: the rate is near its limit,
             and calls near their timeout_ms fail.
+
+      - uid: ts-foundation-split-max-calls
+        title: Split rejected entries at max_calls
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              editorMode: code
+              instant: true
+              expr: >-
+                sum by (service_name, code_function_name)
+                (increase(ts_foundation_split_rejected_total{ts_foundation_split_reason="max_calls"}[10m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.code_function_name }} ran out of calls splitting its batches'
+          description: >-
+            {{ $labels.code_function_name }} in {{ $labels.service_name }} rejected
+            {{ humanize $values.A.Value }} entries unsent at max_calls over the last 10 minutes: whole parts keep
+            failing, so the cause is likely the API or the filter, not single bad entries.

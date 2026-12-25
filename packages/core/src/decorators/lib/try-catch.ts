@@ -31,9 +31,10 @@ import { recordEvent, traceIdsOf } from './telemetry'
 const DECORATOR = 'Method.TryCatch'
 
 /**
- * @description The levels from the most severe, the order an issue matching several is reported in.
+ * @description The levels from the least severe, the order their filters are tried in: an issue is reported at the
+ * first that matches it.
  */
-const LEVELS = Object.freeze(['error', 'warn', 'info', 'debug'] as const satisfies readonly LogLevel[])
+const LEVELS = Object.freeze(['debug', 'info', 'warn', 'error'] as const satisfies readonly LogLevel[])
 
 export const RECORDED: unique symbol = Symbol.for('@ts-foundation/core/recorded')
 
@@ -149,10 +150,11 @@ export const report = ({
 }
 
 /**
- * @description Records an issue as an exception event on the active span, once, never for a canceled operation.
+ * @description Records an issue as an exception event on the active span, once, never for a canceled operation. A
+ * scope without a telemetry hook leaves it unmarked, for an outer `TryCatch` whose scope has one to record.
  */
 const record = (issue: Issue, fn: string, scope: TsFoundationScope): void => {
-  if (isCanceled(issue) || recorded().has(issue)) return
+  if (!scope.telemetry || isCanceled(issue) || recorded().has(issue)) return
 
   recorded().add(issue)
   recordEvent(scope, {
@@ -196,7 +198,7 @@ const issueOf = <P extends unknown[]> ({ caught, context, transform }: IssueOfAr
 }
 
 /**
- * @description The most severe level whose filter matches `issue`, `undefined` when none does, `error` when no level
+ * @description The least severe level whose filter matches `issue`, `undefined` when none does, `error` when no level
  * is set; a filter whose `if` throws does not match.
  */
 const levelOf = (logging: true | Pick<TryCatchLogging, LogLevel>, issue: Issue): LogLevel | undefined => {
@@ -245,6 +247,30 @@ const checkLogging = (logging: unknown): void => {
 
     checkErrorFilter(`${ DECORATOR } logging.${ level }`, filter)
   }
+
+  checkReachable(logging)
+}
+
+/**
+ * @description Throws when a level takes every issue and a more severe one is set, as that one is never reached.
+ */
+const checkReachable = (logging: Pick<TryCatchLogging, LogLevel>): void => {
+  const set = LEVELS.filter(level => logging[level] !== undefined)
+  const all = set.slice(0, -1).find(level => takesAll(logging[level]))
+
+  if (all === undefined) return
+
+  const above = set.slice(set.indexOf(all) + 1).map(level => `logging.${ level }`).join(', ')
+
+  throw new TypeFailure({
+    message: `${ DECORATOR } never reaches ${ above }: logging.${ all } takes every issue, levels tried from debug up`,
+  })
+}
+
+const takesAll = (filter: TryCatchLogging[LogLevel]): boolean => {
+  if (filter === undefined || filter === true) return filter === true
+
+  return filter.if === undefined && filter.where === undefined && filter.where_not === undefined
 }
 
 const checkArgs = (args: UncheckedArgs): void => {
@@ -353,16 +379,24 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  *   `sender` and `method` and the caught value as `cause`.
  *
  * `logging` reports the issue to the scope's logger (the console unless set, nothing for `null`; a throwing logger is
- * ignored). One issue gives one report: `true`, or an object without a level, reports at `error`; with levels, at the
- * most severe one whose filter matches, so `{ debug: true, error: { where_not: [NotFoundFailure] } }` reports a
- * 404 at `debug` and anything else at `error`. An issue matching no level is not reported, so the app's error handler,
- * or an outer `TryCatch`, decides. `logging.args` picks what of the arguments goes into the report, the failure's own
- * `args` winning on a shared key; it runs only on a report and never changes the issue. An issue is reported once
- * across nested or stacked `TryCatch` decorators and never for a canceled operation; once reported, `issue.reported`
- * is `true`, so a handler skips its own log line. With a telemetry hook in its scope, the issue is also recorded as an
- * exception event on the active span, once, reported or not, and a report carries the span's `trace_id` and
- * `span_id`. With `resolve`, the issue becomes the call's result (or `resolve` throws its own); it takes the issue, then
- * the call's arguments, so a fallback or a failure of the caller's can use them. Without it, the issue is thrown.
+ * ignored). One issue gives one report: `true`, or an object without a level, reports at `error`; with levels, the
+ * filters are tried from `debug` up and the first that matches reports, so `{ debug: { where: [NotFoundFailure] },
+ * error: true }` reports a 404 at `debug` and anything else at `error`. A level taking every issue below one that is
+ * set is refused, as that one would never be reached. An issue matching no level is not reported, so the app's error
+ * handler, or an outer `TryCatch`, decides. `logging.args` picks what of the arguments goes into the report, the
+ * failure's own `args` winning on a shared key; it runs only on a report and never changes the issue. An issue is
+ * reported once across nested or stacked `TryCatch` decorators and never for a canceled operation; once reported,
+ * `issue.reported` is `true`, so a handler skips its own log line. With a telemetry hook in its scope, the issue is
+ * also recorded as an exception event on the active span, once, reported or not, and a report carries the span's
+ * `trace_id` and `span_id`. With `resolve`, the issue becomes the call's result (or `resolve` throws its own); it takes
+ * the issue, then the call's arguments, so a fallback or a failure of the caller's can use them. Without it, the issue
+ * is thrown.
+ *
+ * TypeScript infers the arguments' type from `logging.args`, `resolve` and `transform`, not from the method. When they
+ * take different arguments, it can settle on the shorter list, whatever the order they are written in, and reject the
+ * longer one: `logging.args: ({ ip }: LoginArgs) => …` beside `resolve: (e, args: LoginArgs, device: string) => …`
+ * fails on `resolve`. Let each take every argument (`({ ip }: LoginArgs, _device: string) => …`), or name them:
+ * `TryCatch<[LoginArgs, string], Session>({ … })`.
  *
  * The logging filters, `resolve` and a decorator stacked above `TryCatch` see the issue, not the original error: match
  * an error no transformer recognises with `if: e => isFailure(e) && e.cause instanceof VendorError`. A `Retry` matching
@@ -389,8 +423,8 @@ const buildTryCatch = <P extends unknown[] = unknown[], T = never> (args?: TryCa
  *   @Method.TryCatch({
  *     logging: {
  *       args: (id: string) => ({ id }),
- *       debug: true,
- *       error: { where_not: [NotFoundFailure] },
+ *       debug: { where: [NotFoundFailure] },
+ *       error: true,
  *     },
  *   })
  *   @Method.Retry({ where: [ConnectionFailure, UpstreamUnavailableFailure] })

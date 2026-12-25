@@ -264,11 +264,15 @@ type TelemetryEventBase = {
  * (`attempt: 2` for the first retry); `cache` how `Instance` or `HashTable` answered, from its cache (`hit`), by
  * running the method (`miss`) or by joining a run in flight (`shared`); `throttled` how long a `Throttle` call waited
  * for its rate; `admitted` how long a `Concurrency` call waited for a slot; `locked` how long a shared `Single` waited
- * for its lease; `skipped` a `Single` call skipped while another runs; `filtered` a call `Filter` skipped; `bulk.sent`
- * a `Bulk` batch, its size, send time and error; `timeout` a `Timeout` deadline reached; `broadcast.published` and
+ * for its lease; `skipped` a `Single` call skipped while another runs; `filtered` a call `Filter` skipped; `deduped`
+ * a call `Dedupe` skipped, or the entries it dropped from a batch, `size` of them (`1` for a call); `bulk.sent`
+ * a `Bulk` batch, its size, send time and error; `split` a part `Split` sends again, `halved` after `error` or
+ * `retried` for the entries a `BulkFailure` (`error`) marks to retry, with `size` entries; `split.rejected` `size`
+ * entries `Split` rejects with the issue in `error`, `failed` or left unsent at `max_calls`; `timeout` a `Timeout` deadline reached; `broadcast.published` and
  * `broadcast.received` a message on a channel, `broadcast.handled` a listener settled on one, `ok` or `error`;
  * `interval.run` an `Interval` run and `cron.run` a `Cron` run, `ok`, `error`, or `skipped` when another process
- * holds the shared lock; `issue.reported` an issue reported, once, logged or not (`TryCatch` with `logging`, a failed
+ * holds the shared lock, `cron.run` also `missed` for a match older than `catch_up_ms`, with the expression `at` that
+ * matched and `caught_up: true` on a run made up for a missed match; `issue.reported` an issue reported, once, logged or not (`TryCatch` with `logging`, a failed
  * `Interval` or `Cron` run, a `BroadcastListener` rejection, a bus failure), its `code`, class name and `level`.
  * Durations are in milliseconds.
  */
@@ -314,11 +318,33 @@ export type TelemetryEvent = Combine<
       name: 'retry'
     }
     | {
-      name: 'cron.run' | 'interval.run'
+      at: string
+      caught_up?: boolean
+      name: 'cron.run'
+      result: 'error' | 'missed' | 'ok' | 'skipped'
+    }
+    | {
+      name: 'interval.run'
       result: 'error' | 'ok' | 'skipped'
     }
     | { name: 'filtered' }
+    | {
+      name: 'deduped'
+      size: number
+    }
     | { name: 'skipped' }
+    | {
+      error: unknown
+      name: 'split'
+      reason: 'halved' | 'retried'
+      size: number
+    }
+    | {
+      error: unknown
+      name: 'split.rejected'
+      reason: 'failed' | 'max_calls'
+      size: number
+    }
     | {
       name: 'timeout'
       timeout_ms: number

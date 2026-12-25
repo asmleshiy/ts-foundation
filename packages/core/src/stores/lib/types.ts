@@ -115,15 +115,26 @@ export type LockReleaseArgs = {
   token: string
 }
 
+export type LockDeleteArgs = {
+
+  /**
+   * Where the lock lives, freed whoever holds it.
+   */
+  key: StoreKey
+}
+
 /**
  * @description A shared lock with expiry.
  *
  * - `acquire`: atomic; a new token when the key is free or its lock expired, otherwise `undefined`;
  * - `extend`: resets the expiry to `ttl_ms` from now while the token holds the lock; `false` once it is lost;
- * - `release`: frees the key only when the token holds it.
+ * - `release`: frees the key only when the token holds it;
+ * - `delete`, optional: frees the key whoever holds it, a missing key resolving; a forced free, which `Dedupe.forget`
+ *   needs and which breaks the exclusion of a holder still running.
  */
 export type LockStore = {
   acquire: (args: LockAcquireArgs) => Promise<string | undefined>
+  delete?: (args: LockDeleteArgs) => Promise<void>
   extend: (args: LockExtendArgs) => Promise<boolean>
   release: (args: LockReleaseArgs) => Promise<void>
 }

@@ -89,7 +89,7 @@ type BusFailure = {
   scope: TsFoundationScope
 }
 
-const checkChannel = (decorator: string, channel: unknown): BroadcastChannel<unknown> => {
+export const checkChannel = (decorator: string, channel: unknown): BroadcastChannel<unknown> => {
   if (!isChannel(channel)) {
     throw new TypeFailure({ message: `${ decorator } takes a channel made by Broadcast.channel` })
   }
@@ -214,52 +214,94 @@ const decode = (message: string): Decoded | undefined => {
   }
 }
 
+type Publish = {
+  channel: string
+  data: unknown
+  decorator: string
+  function: string
+  method: string
+  owner: object
+  scope: TsFoundationScope
+  signal: AbortSignal | undefined
+  what: string
+}
+
+/**
+ * @description Publishes `data` on `channel` once the scope has a bus store, as `Method.Broadcast` does: data JSON
+ * cannot encode throws `TypeFailure` (naming it `what`), a wait for the store rejects as `busOf` does, a failing bus
+ * is reported and resolves.
+ */
+export const publishOn = async ({
+  channel,
+  data,
+  decorator,
+  function: fn,
+  method,
+  owner,
+  scope,
+  signal,
+  what,
+}: Publish): Promise<void> => {
+  const message = toJson<Envelope>({
+    channel,
+    data,
+    sent_at: new Date().toISOString(),
+    trace_context: carrierOf(scope),
+  })
+
+  if (message === undefined) {
+    throw new TypeFailure({ message: `${ decorator }({ channel: '${ channel }' }) publishes ${ what } JSON can encode` })
+  }
+
+  const bus = await busOf({
+    owner,
+    scope,
+    signal,
+  })
+
+  try {
+    await bus.publish({
+      channel,
+      message,
+    })
+    recordEvent(scope, {
+      channel,
+      decorator,
+      function: fn,
+      name: 'broadcast.published',
+      scope: scope.name,
+    })
+  }
+  catch (cause) {
+    reportBusFailure({
+      cause,
+      channel,
+      decorator,
+      function: fn,
+      method,
+      scope,
+    })
+  }
+}
+
 const buildBroadcast = (args: BroadcastArgs<unknown> | undefined): Wrap => {
   const { name } = checkChannel(DECORATOR, args?.channel)
   const foundationScope = scopeOf(DECORATOR, args?.scope)
 
   return (method, scope) => async call => {
     const result = await method(call)
-    const message = toJson<Envelope>({
+
+    await publishOn({
       channel: name,
       data: result,
-      sent_at: new Date().toISOString(),
-      trace_context: carrierOf(foundationScope),
-    })
-
-    if (message === undefined) {
-      throw new TypeFailure({ message: `${ DECORATOR }({ channel: '${ name }' }) publishes results JSON can encode` })
-    }
-
-    const bus = await busOf({
+      decorator: DECORATOR,
+      function: scope.functionOf(call.self),
+      method: scope.name,
       owner: scope.unit(),
       scope: foundationScope,
       signal: call.context.signal,
+      what: 'results',
     })
-
-    try {
-      await bus.publish({
-        channel: name,
-        message,
-      })
-      recordEvent(foundationScope, {
-        channel: name,
-        decorator: DECORATOR,
-        function: scope.functionOf(call.self),
-        name: 'broadcast.published',
-        scope: foundationScope.name,
-      })
-    }
-    catch (cause) {
-      reportBusFailure({
-        cause,
-        channel: name,
-        decorator: DECORATOR,
-        function: scope.functionOf(call.self),
-        method: scope.name,
-        scope: foundationScope,
-      })
-    }
 
     return result
   }

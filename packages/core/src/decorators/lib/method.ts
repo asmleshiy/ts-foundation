@@ -3,6 +3,7 @@ import { Broadcast, BroadcastListener } from './broadcast'
 import { Bulk } from './bulk'
 import { Concurrency } from './concurrency'
 import { Cron } from './cron'
+import { Dedupe } from './dedupe'
 import { Delay } from './delay'
 import { Filter } from './filter'
 import { forget } from './forget'
@@ -13,6 +14,8 @@ import { Once } from './once'
 import { Retry } from './retry'
 import { Return } from './return'
 import { Single } from './single'
+import { Split } from './split'
+import { Tap } from './tap'
 import { Throttle } from './throttle'
 import { Timeout } from './timeout'
 import { Trace } from './trace'
@@ -47,6 +50,11 @@ type MethodDecorators = {
 
   /** @description Runs the method at the times of the cron expression `at`. See {@link Cron}. */
   Cron: typeof Cron
+
+  /**
+   * @description Skips a call, or the entries of a batch, already handled within `ttl_ms`. See {@link Dedupe}.
+   */
+  Dedupe: typeof Dedupe
 
   /** @description Waits `delay_ms`, or a random time up to `max_delay_ms`, before each call. See {@link Delay}. */
   Delay: typeof Delay
@@ -86,6 +94,18 @@ type MethodDecorators = {
 
   /** @description Runs one call of the method at a time, per instance. See {@link Single}. */
   Single: typeof Single
+
+  /**
+   * @description Sends a failed batch again in parts, so the entries that make it fail no longer cost the others. See
+   * {@link Split}.
+   */
+  Split: typeof Split
+
+  /**
+   * @description Sends an entry picked from each call's arguments, result or issue to a channel or a sink, the call
+   * passed through unchanged. See {@link Tap}.
+   */
+  Tap: typeof Tap
 
   /**
    * @description Starts at most `limit` calls of the method in any `per_ms` window, shared by every instance. See
@@ -137,6 +157,7 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Bulk,
   Concurrency,
   Cron,
+  Dedupe,
   Delay,
   Filter,
   forget,
@@ -147,6 +168,8 @@ export const Method: Readonly<MethodDecorators> = Object.freeze({
   Retry,
   Return,
   Single,
+  Split,
+  Tap,
   Throttle,
   Timeout,
   Trace,

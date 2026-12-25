@@ -1,6 +1,7 @@
 import { Issue, IssueTransformer, ValidationArgs } from '../../exceptions'
 import { TsFoundationScope } from '../../lifecycle/lib/scope'
 import { TelemetryAttributes } from '../../lifecycle/lib/types'
+import { Combine } from '../../types'
 
 import { BroadcastChannel } from './channel'
 
@@ -290,13 +291,36 @@ export type IntervalMethod = (signal: AbortSignal) => unknown
 /**
  * @description `Method.Cron` args.
  */
-export type CronArgs = {
+/**
+ * @description One or more five-field cron expressions, one timeline: the next run is the earliest match of any.
+ */
+export type CronAt = string | readonly string[]
+
+/**
+ * @description What a function `at` of `Method.Cron` may return with its time zone: one zone for every expression.
+ */
+export type CronSchedule = {
+
+  /**
+   * The expressions, as `at` takes them; an empty list pauses the method.
+   */
+  at: CronAt
+
+  /**
+   * The IANA time zone every expression is read in; the `tz` option's when left out.
+   */
+  tz?: string
+}
+
+type CronBaseArgs = {
 
   /**
    * When the method runs: a five-field cron expression, minute, hour, day of month, month and day of week, read in
-   * `tz`; such as `'0 9 * * MON-FRI'`.
+   * `tz`, such as `'0 9 * * MON-FRI'`; a list of them, one timeline running at the earliest match of any; or a
+   * function returning either, or a `CronSchedule`, read when the method starts and at least once a minute after,
+   * so a schedule from config or a flag changes without a restart, an empty list pausing it.
    */
-  at: string
+  at: CronAt | (() => CronAt | CronSchedule)
 
   /**
    * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
@@ -304,15 +328,46 @@ export type CronArgs = {
   scope?: TsFoundationScope
 
   /**
-   * The `LockStore` key that lets one process run each match, held per match for a minute.
-   */
-  shared?: string
-
-  /**
    * The IANA time zone `at` is read in, such as `'Europe/Kyiv'` or `'UTC'`; the process's own when left out.
    */
   tz?: string
 }
+
+/**
+ * @description `Method.Cron` args: `catch_up_ms` takes `shared`, the key its record of the last match lives under.
+ */
+export type CronArgs = Combine<
+  & CronBaseArgs
+  & (
+    | {
+
+      /**
+       * How old a missed match may be and still run, in milliseconds: the latest match passed since the last one
+       * any process took runs once, at once, when within it; an older one is recorded as `missed`. The last match
+       * taken is kept in the scope's `CacheStore`; without one, nothing is caught up.
+       */
+      catch_up_ms: number
+
+      /**
+       * The `LockStore` key that lets one process run each match, held per match for a minute, and the
+       * `CacheStore` key of the last match taken.
+       */
+      shared: string
+    }
+    | {
+
+      /**
+       * Takes `shared`: without it, nothing is caught up.
+       */
+      catch_up_ms?: undefined
+
+      /**
+       * The `LockStore` key that lets one process run each match, held per match for a minute.
+       */
+      shared?: string
+    }
+  )
+>
 
 export type TimeoutArgs = {
 
@@ -976,11 +1031,188 @@ export interface BulkDecorator<T> {
 }
 
 /**
+ * @description `Method.Split` args, beside the filter (`where`, `where_not` or `if`) of the errors that fail a whole
+ * batch because of its entries, so it is halved.
+ */
+export type SplitArgs<T> = {
+
+  /**
+   * Calls of the method per batch at most, parts and resends included; the entries not taken once it is reached are
+   * rejected with the last issue of each. Twice the batch's size when left out, enough to isolate every entry.
+   */
+  max_calls?: number
+
+  /**
+   * Takes the entries that keep failing, each group with the issue they failed with, once they are known; the call
+   * then resolves. A rejection of it is thrown once the batch is done. Without it, the call rejects with a
+   * `BulkFailure` of the rejected entries.
+   */
+  rejected?: (entries: T[], issue: Issue) => unknown
+
+  /**
+   * The issues, in a `BulkFailure`, of the entries sent again, together, in a call of their own; the other failed
+   * entries are rejected. None when left out.
+   */
+  retry?: ErrorFilter
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+}
+
+/**
+ * @description `Method.Split()`: the method takes the entries array and returns `Promise<void>`.
+ */
+export type SplitDecorator<T> = BulkDecorator<T>
+
+type TapEntryOf<K extends string, D> = {
+
+  /**
+   * One per call, the same on its `in` entry and its `out` or `error` one: what pairs them, and, with `kind`, what a
+   * listener receiving an entry more than once dedupes on.
+   */
+  call_id: string
+
+  /**
+   * What the pick of `kind` returned.
+   */
+  data: D
+
+  /**
+   * Which pick made it: `in` before the call, `out` once it resolved, `error` once it rejected.
+   */
+  kind: K
+
+  /**
+   * The method's name, the function's for `Fn.Tap`.
+   */
+  method: string
+
+  /**
+   * The class of the call, as an issue names it; `unknown` for `Fn.Tap`.
+   */
+  sender: string
+}
+
+/**
+ * @description An entry `Method.Tap` sends: the data a pick returned, with the call it comes from. A union on `kind`.
+ */
+export type TapEntry<In = unknown, Out = unknown, Err = unknown> =
+  | TapEntryOf<'error', Err>
+  | TapEntryOf<'in', In>
+  | TapEntryOf<'out', Out>
+
+/**
+ * @description What a pick returns: its entry's data or `undefined`; anything when the data's type is left out
+ * (`never`), as with the arguments' types named and the entry's not.
+ */
+type Picked<T> = [T] extends [never] ? unknown : T | undefined
+
+type TapPicks<PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R, In, Out, Err> = {
+
+  /**
+   * Waits for each entry to be handed over: the method runs once the `in` entry is, the call settles once the `out`
+   * or `error` one is. Off, the entries are sent in the background, adding no latency, and `TsFoundation.dispose`
+   * waits for those in flight. A failing entry never fails the call either way.
+   * @default false
+   */
+  await?: boolean
+
+  /**
+   * Picks the `error` entry's data once the method rejects, from the issue (an error that is not one as a
+   * `RuntimeFailure`) and the call's arguments; `undefined` sends nothing. Nothing for a canceled call.
+   */
+  error?: (issue: Issue, ...params: PErr) => Picked<Err>
+
+  /**
+   * Picks the `in` entry's data before the method runs, from the call's arguments; `undefined` sends nothing.
+   */
+  in?: (...params: PIn) => Picked<In>
+
+  /**
+   * Picks the `out` entry's data once the method resolves, from its result and the call's arguments; `undefined`
+   * sends nothing.
+   */
+  out?: (result: R, ...params: POut) => Picked<Out>
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+}
+
+/**
+ * @description Rejects a channel whose messages cannot hold the entries the picks make.
+ */
+type Publishable<E, M> = [E] extends [M] ? unknown : { 'the channel must take the entries the picks make': never }
+
+type TapChannel<In, Out, Err, M> = {
+
+  /**
+   * The channel each entry is published on, through the scope's bus store, as `Method.Broadcast` publishes. Its
+   * messages hold at least the entries the picks make.
+   */
+  channel: BroadcastChannel<M> & Publishable<TapEntry<NoInfer<In>, NoInfer<Out>, NoInfer<Err>>, M>
+  sink?: never
+}
+
+type TapSink<In, Out, Err> = {
+  channel?: never
+
+  /**
+   * Takes each entry, for anything but a channel: a logger, a batched writer, a metric.
+   */
+  sink: (entry: TapEntry<NoInfer<In>, NoInfer<Out>, NoInfer<Err>>) => unknown
+}
+
+/**
+ * @description `Method.Tap` args: at least one pick of `in`, `out` and `error`, and either `channel` or `sink`. Each pick
+ * has arguments of its own, `PIn`, `POut` and `PErr`, so a pick of fewer arguments does not narrow the others'.
+ */
+export type TapArgs<PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R, In, Out, Err, M = unknown> =
+  & TapPicks<PIn, POut, PErr, R, In, Out, Err>
+  & (TapChannel<In, Out, Err, M> | TapSink<In, Out, Err>)
+
+/**
+ * @description Rejects a method whose arguments the picks cannot take, or whose awaited result `out` cannot take.
+ */
+export type Tappable<F extends AnyMethod, PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R> = [
+  (...params: PIn) => unknown,
+  (...params: POut) => unknown,
+  (...params: PErr) => unknown
+] extends [
+  (...params: Parameters<F>) => unknown,
+  (...params: Parameters<F>) => unknown,
+  (...params: Parameters<F>) => unknown
+]
+  ? [Awaited<ReturnType<F>>] extends [R]
+    ? unknown
+    : { 'out must take the awaited result type of the method': never }
+  : { 'in, out and error must take the arguments of the method': never }
+
+/**
+ * @description `Method.Tap()`: an async method, whose arguments the picks take and whose awaited result `out` takes.
+ */
+export interface TapDecorator<PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R> {
+  <F extends AsyncMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Tappable<F, PIn, POut, PErr, R>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AsyncMethod>(
+    method: F & Tappable<F, PIn, POut, PErr, R>,
+    context: ClassMethodDecoratorContext<This, F>,
+  ): F
+}
+
+/**
  * @description What `Method.TryCatch` reports: the levels, each matching the issues of its filter (`true` or an empty
- * filter: every issue), and `args`, picking what of the arguments goes into the report. One issue gives one report,
- * at the most severe level it matches, `error`, `warn`, `info`, `debug` in that order, so a lower level takes the
- * issues the levels above leave out; one matching none is neither reported nor marked as reported. Without a level,
- * every issue is reported at `error`, as with `logging: true`.
+ * filter: every issue), and `args`, picking what of the arguments goes into the report. One issue gives one report:
+ * the levels are tried from `debug` up, `debug`, `info`, `warn`, `error`, and the first that matches reports, so a
+ * level takes the issues the levels below leave out; one matching none is neither reported nor marked as reported. A
+ * level taking every issue cannot sit below a level that is set. Without a level, every issue is reported at `error`,
+ * as with `logging: true`.
  */
 export type TryCatchLogging<P extends unknown[] = unknown[]> = {
 
@@ -991,22 +1223,22 @@ export type TryCatchLogging<P extends unknown[] = unknown[]> = {
   args?: (...params: P) => object | undefined
 
   /**
-   * The issues reported at `debug`, those no level above takes: `true` for every one, else a filter.
+   * The issues reported at `debug`, tried first: `true` for every one, else a filter.
    */
   debug?: true | ErrorFilter
 
   /**
-   * The issues reported at `error`: `true` for every one, else a filter.
+   * The issues reported at `error`, those no level below takes: `true` for every one, else a filter.
    */
   error?: true | ErrorFilter
 
   /**
-   * The issues reported at `info`, those no level above takes: `true` for every one, else a filter.
+   * The issues reported at `info`, those `debug` does not take: `true` for every one, else a filter.
    */
   info?: true | ErrorFilter
 
   /**
-   * The issues reported at `warn`, those `error` does not take: `true` for every one, else a filter.
+   * The issues reported at `warn`, those no level below takes: `true` for every one, else a filter.
    */
   warn?: true | ErrorFilter
 }
@@ -1106,6 +1338,175 @@ export interface TraceDecorator<P extends unknown[]> {
     descriptor: TypedPropertyDescriptor<F> & Traceable<F, P>,
   ): TypedPropertyDescriptor<F>
   <This, F extends AnyMethod>(method: F & Traceable<F, P>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+type DedupeBaseArgs = {
+
+  /**
+   * `true` rejects a skipped call with `OperationAbortedIssue` instead of resolving to `undefined`.
+   * @default false
+   */
+  error?: boolean
+
+  /**
+   * The scope whose logger, stores and telemetry the decorator uses; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * How long a key counts as seen, in milliseconds, from the moment a call takes it; positive.
+   */
+  ttl_ms: number
+}
+
+type DedupeStoreArgs =
+  | {
+
+    /**
+     * Local mode only: the most keys held at once, the oldest evicted first; no cap when left out.
+     */
+    max_keys?: number
+
+    /**
+     * Takes `max_keys` only without it.
+     */
+    shared?: undefined
+  }
+  | {
+
+    /**
+     * Takes `shared` only without it.
+     */
+    max_keys?: undefined
+
+    /**
+     * The `LockStore` key the seen keys live under, `{ name: shared, id: 'dedupe:<key>' }`, so the window holds
+     * across processes.
+     */
+    shared: string
+  }
+
+/**
+ * @description `Method.Dedupe` args deduping a whole call: `key` takes the method's arguments.
+ */
+export type DedupeKeyArgs<P extends unknown[] = unknown[]> = Combine<
+  & DedupeBaseArgs
+  & DedupeStoreArgs
+  & {
+
+    /**
+     * Takes `key` only without it.
+     */
+    entries?: undefined
+
+    /**
+     * The call's key: takes the method's arguments and returns a non-empty string. A call whose key was taken within
+     * `ttl_ms` is skipped.
+     */
+    key: (...params: P) => string
+  }
+>
+
+/**
+ * @description `Method.Dedupe` args deduping the entries of the first parameter, an array: `entries` takes one entry.
+ */
+export type DedupeEntriesArgs<E = unknown> = Combine<
+  & DedupeBaseArgs
+  & DedupeStoreArgs
+  & {
+
+    /**
+     * Each entry's key: takes one entry of the first parameter and returns a non-empty string. The method gets the
+     * entries whose key was not taken within `ttl_ms`.
+     */
+    entries: (entry: E) => string
+
+    /**
+     * Takes `entries` only without it.
+     */
+    key?: undefined
+  }
+>
+
+/**
+ * @description `Method.Dedupe` args: `key` for a whole call or `entries` for the entries of a batch.
+ */
+export type DedupeArgs = DedupeKeyArgs | DedupeEntriesArgs
+
+/**
+ * @description What a `Dedupe` checks on the method: the arguments `key` takes or the entry `entries` takes, and
+ * whether a skipped call rejects.
+ */
+export type DedupeCheck =
+  | {
+    by: 'entries'
+    entry: unknown
+    error: boolean
+  }
+  | {
+    by: 'key'
+    error: boolean
+    params: unknown[]
+  }
+
+type DedupeTakes<F extends AsyncMethod, C extends DedupeCheck> = C extends { by: 'key'; params: infer P extends unknown[] }
+  ? [(...params: P) => unknown] extends [(...params: Parameters<F>) => unknown]
+    ? unknown
+    : { 'key must take the arguments of the method': never }
+  : C extends { entry: infer E }
+    ? Parameters<F> extends [infer A, ...unknown[]]
+      ? [A] extends [readonly E[]]
+        ? [E[]] extends [A]
+          ? unknown
+          : { 'the first parameter must take an array of the entries entries reads': never }
+        : { 'entries must take the items of the first parameter, an array': never }
+      : { 'entries needs a method whose first parameter is an array': never }
+    : unknown
+
+/**
+ * @description An async method `Dedupe` can wrap: what `key` or `entries` takes matches it, and, without
+ * `error: true`, its promise can resolve to `undefined`, the result of a skipped call.
+ */
+export type Dedupable<F extends AsyncMethod, C extends DedupeCheck> = DedupeTakes<F, C> & (C['error'] extends true
+  ? unknown
+  : Skippable<F>)
+
+/**
+ * @description `Method.Dedupe()`.
+ */
+export interface DedupeDecorator<C extends DedupeCheck> {
+  <F extends AsyncMethod>(
+    target: object,
+    key: string | symbol,
+    descriptor: TypedPropertyDescriptor<F> & Dedupable<F, C>,
+  ): TypedPropertyDescriptor<F>
+  <This, F extends AsyncMethod>(method: F & Dedupable<F, C>, context: ClassMethodDecoratorContext<This, F>): F
+}
+
+/**
+ * @description `Fn.Dedupe()`.
+ */
+export type DedupeFnDecorator<C extends DedupeCheck> = <F extends AsyncMethod>(fn: F & Dedupable<F, C>) => F
+
+/**
+ * @description `Dedupe.forget` args: the key, as `key` or `entries` returns it, and the `shared` name it lives under.
+ */
+export type DedupeForgetArgs = {
+
+  /**
+   * The key to free, as `key` or `entries` returned it.
+   */
+  key: string
+
+  /**
+   * The scope whose lock store holds it; the global scope when left out.
+   */
+  scope?: TsFoundationScope
+
+  /**
+   * The `shared` name of the `Dedupe` that took it.
+   */
+  shared: string
 }
 
 /**
@@ -1399,6 +1800,18 @@ export type OnceFnDecorator = <F extends AnyMethod>(fn: F & VoidResult<F>) => F
  * @description `Fn.Bulk()`: the function takes the entries array and returns `Promise<void>`.
  */
 export type BulkFnDecorator<T> = <F extends BulkMethod<T>>(fn: F & VoidResult<F>) => F
+
+/**
+ * @description `Fn.Split()`: the function takes the entries array and returns `Promise<void>`.
+ */
+export type SplitFnDecorator<T> = BulkFnDecorator<T>
+
+/**
+ * @description `Fn.Tap()`: an async function, whose arguments the picks take and whose awaited result `out` takes.
+ */
+export type TapFnDecorator<PIn extends unknown[], POut extends unknown[], PErr extends unknown[], R> = <
+  F extends AsyncMethod
+>(fn: F & Tappable<F, PIn, POut, PErr, R>) => F
 
 /**
  * @description A `Fn` wrapper taking `by`: a function of the kind `M` (async by default) whose arguments `by` takes.

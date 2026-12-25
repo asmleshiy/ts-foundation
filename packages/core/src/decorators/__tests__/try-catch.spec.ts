@@ -709,10 +709,25 @@ describe('Method.TryCatch', () => {
         ['a logging level with two filters', { logging: { error: { if: () => true, where: [] } } }],
         ['a logging level whose where is not an array of classes', { logging: { warn: { where: ['Failure'] } } }],
         ['a logging level whose if is not a function', { logging: { debug: { if: true } } }],
+        ['a logging level taking every issue below a set one', { logging: { debug: true, error: { if: () => true } } }],
+        ['a logging level with an empty filter below a set one', { logging: { info: {}, warn: true } }],
         ['a transform that is not an array', { transform: () => undefined }],
         ['a transform holding a value that is not a function', { transform: ['Http.issueOf'] }],
       ])('should throw TypeFailure for %s', (_name, args) => {
         expect(() => Reflect.apply(Method.TryCatch, undefined, [args])).toThrow(TypeFailure)
+      })
+
+      it('should name the levels never reached', () => {
+        // Given:
+        const args = { logging: { debug: true, error: true, warn: { where: [NotFoundFailure] } } }
+        const unreached = 'logging.warn, logging.error'
+        const reason = 'logging.debug takes every issue, levels tried from debug up'
+
+        // When:
+        const sut = () => Reflect.apply(Method.TryCatch, undefined, [args])
+
+        // Then:
+        expect(sut).toThrow(`Method.TryCatch never reaches ${ unreached }: ${ reason }`)
       })
 
     })

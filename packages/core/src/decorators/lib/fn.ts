@@ -4,6 +4,7 @@ import { BulkFn } from './bulk'
 import { compose } from './compose'
 import { ConcurrencyFn } from './concurrency'
 import { CronFn } from './cron'
+import { DedupeFn } from './dedupe'
 import { DelayFn } from './delay'
 import { FilterFn } from './filter'
 import { forget } from './forget'
@@ -14,6 +15,8 @@ import { OnceFn } from './once'
 import { RetryFn } from './retry'
 import { ReturnFn } from './return'
 import { SingleFn } from './single'
+import { SplitFn } from './split'
+import { TapFn } from './tap'
 import { ThrottleFn } from './throttle'
 import { TimeoutFn } from './timeout'
 import { TraceFn } from './trace'
@@ -62,6 +65,12 @@ type FnDecorators = {
    * `fn` runs at the times of `at` until `TsFoundation.dispose(wrapper)`. See {@link CronFn}.
    */
   Cron: typeof CronFn
+
+  /**
+   * @description The function form of `Method.Dedupe`: `Fn.Dedupe(args)(fn)` returns a wrapper of `fn`'s type that
+   * owns its keys. See {@link DedupeFn}.
+   */
+  Dedupe: typeof DedupeFn
 
   /**
    * @description The function form of `Method.Delay`: `Fn.Delay(args)(fn)` returns a wrapper of `fn`'s type that owns
@@ -122,6 +131,18 @@ type FnDecorators = {
    * its state. See {@link SingleFn}.
    */
   Single: typeof SingleFn
+
+  /**
+   * @description The function form of `Method.Split`: `Fn.Split(args)(fn)` returns a wrapper of `fn`'s type. See
+   * {@link SplitFn}.
+   */
+  Split: typeof SplitFn
+
+  /**
+   * @description The function form of `Method.Tap`: `Fn.Tap(args)(fn)` returns a wrapper of `fn`'s type. See
+   * {@link TapFn}.
+   */
+  Tap: typeof TapFn
 
   /**
    * @description The function form of `Method.Throttle`: `Fn.Throttle(args)(fn)` returns a wrapper of `fn`'s type that
@@ -187,6 +208,7 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   compose,
   Concurrency: ConcurrencyFn,
   Cron: CronFn,
+  Dedupe: DedupeFn,
   Delay: DelayFn,
   Filter: FilterFn,
   forget,
@@ -197,6 +219,8 @@ export const Fn: Readonly<FnDecorators> = Object.freeze({
   Retry: RetryFn,
   Return: ReturnFn,
   Single: SingleFn,
+  Split: SplitFn,
+  Tap: TapFn,
   Throttle: ThrottleFn,
   Timeout: TimeoutFn,
   Trace: TraceFn,

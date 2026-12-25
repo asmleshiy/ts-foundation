@@ -57,6 +57,7 @@ describe('IssueCode', () => {
     ['Empty', `${ IssueScope.Common }.6`],
     ['Runtime', `${ IssueScope.Common }.7`],
     ['Type', `${ IssueScope.Common }.7.1`],
+    ['Bulk', `${ IssueScope.Common }.8`],
     ['Unauthorized', `${ IssueScope.Http }.1`],
     ['Forbidden', `${ IssueScope.Http }.2`],
     ['Upstream', `${ IssueScope.Http }.3`],

@@ -1,6 +1,7 @@
 import { isExpired, memoryKey } from './memory-key'
 import {
   LockAcquireArgs,
+  LockDeleteArgs,
   LockExtendArgs,
   LockReleaseArgs,
   LockStore,
@@ -32,6 +33,10 @@ export class MemoryLockStore implements LockStore {
     })
 
     return token
+  }
+
+  async delete ({ key }: LockDeleteArgs): Promise<void> {
+    this.locks.delete(memoryKey(key))
   }
 
   async extend ({ key, token, ttl_ms }: LockExtendArgs): Promise<boolean> {

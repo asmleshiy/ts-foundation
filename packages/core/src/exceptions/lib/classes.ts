@@ -3,10 +3,14 @@ import { Checkbox } from '../../types'
 import { HttpStatus, IssueCode } from './const'
 import {
   FailureInstance,
+  isFailure,
   Issue,
   issueArgs,
 } from './issue'
 import {
+  BulkFailureArgs,
+  BulkFailureOfArgs,
+  FailedEntry,
   FailureInstanceConstructorArgs,
   IssueConstructorArgs,
   ValidationArgs,
@@ -132,6 +136,78 @@ export class ValidationFailure<T extends ValidationArgs = ValidationArgs> extend
   }
 
 }
+
+const BULK_BRAND: unique symbol = Symbol.for('@ts-foundation/core/bulk-failure')
+
+/**
+ * @description Some entries of a batch failed and the others were taken: `args.failed`, also read as `failed`, lists
+ * each failed entry by its index in the batch, with an issue of its own. `Method.Split` sends the failed entries again
+ * or hands them to `rejected`, by their issues. `BulkFailure.of` builds one from an API's per-entry results.
+ *
+ * @example
+ *
+ * ```ts
+ * const response = await client.bulk({ operations })
+ * const failure = BulkFailure.of({
+ *   issueOf: ({ index }) => index.error
+ *     ? new UpstreamFailure({ args: { status: index.status }, message: index.error.reason })
+ *     : undefined,
+ *   results: response.items,
+ * })
+ *
+ * if (failure) throw failure
+ * ```
+ */
+export class BulkFailure<T extends BulkFailureArgs = BulkFailureArgs> extends FailureInstance<T> {
+
+  readonly name: string = 'BulkFailure'
+
+  constructor (args?: Checkbox<FailureInstanceConstructorArgs<T>>) {
+    super(issueArgs({
+      code: IssueCode.Bulk,
+      http_status: HttpStatus.InternalServerError,
+      message: 'Bulk failed',
+    }, args))
+  }
+
+  /**
+   * @description The failure of the results `issueOf` gives an issue for, each by its index; `undefined` when every
+   * result was taken.
+   */
+  static of<R> ({ issueOf, results, ...args }: BulkFailureOfArgs<R>): BulkFailure | undefined {
+    const failed: FailedEntry[] = []
+
+    results.forEach((result, index) => {
+      const issue = issueOf(result, index)
+
+      if (issue !== undefined) failed.push({ index, issue })
+    })
+
+    if (failed.length === 0) return undefined
+
+    return new BulkFailure({
+      ...args,
+      args: { failed },
+    })
+  }
+
+  /**
+   * @description The entries that failed, from `args.failed`; none when the failure was made without them.
+   */
+  get failed (): FailedEntry[] {
+    return this.args?.failed ?? []
+  }
+
+}
+
+Object.defineProperty(BulkFailure.prototype, BULK_BRAND, { value: true })
+
+/**
+ * @description `value` is a `BulkFailure`, also one created by another copy of the package.
+ */
+export const isBulkFailure = (value: unknown): value is BulkFailure => isFailure(value)
+  && BULK_BRAND in value
+  && value[BULK_BRAND] === true
 
 /**
  * @description A result that is `null` or `undefined` where a value is required.

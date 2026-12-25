@@ -11,6 +11,7 @@ import {
 
 import {
   Class,
+  CronArgs,
   Fn,
   Method,
 } from '..'
@@ -45,11 +46,11 @@ describe('Method.Cron', () => {
   let body: Mock
   let log: Mock
 
-  const poll = (args: Partial<Parameters<typeof Fn.Cron>[0]> = {}): () => Promise<void> => Fn.Cron({
+  const poll = (args: Partial<CronArgs> = {}): () => Promise<void> => Fn.Cron({
     at: EVERY_FIVE_MINUTES,
     tz: 'UTC',
     ...args,
-  })(async function poll (signal?: AbortSignal): Promise<void> {
+  } as CronArgs)(async function poll (signal?: AbortSignal): Promise<void> {
     await body(signal)
   })
 
@@ -470,6 +471,7 @@ describe('Method.Cron', () => {
 
       // Then:
       expect(recording.events).toEqual([{
+        at: EVERY_FIVE_MINUTES,
         decorator: 'Method.Cron',
         function: 'poll',
         name: 'cron.run',
