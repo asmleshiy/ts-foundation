@@ -1208,10 +1208,11 @@ export interface TapDecorator<PIn extends unknown[], POut extends unknown[], PEr
 
 /**
  * @description What `Method.TryCatch` reports: the levels, each matching the issues of its filter (`true` or an empty
- * filter: every issue), and `args`, picking what of the arguments goes into the report. One issue gives one report,
- * at the most severe level it matches, `error`, `warn`, `info`, `debug` in that order, so a lower level takes the
- * issues the levels above leave out; one matching none is neither reported nor marked as reported. Without a level,
- * every issue is reported at `error`, as with `logging: true`.
+ * filter: every issue), and `args`, picking what of the arguments goes into the report. One issue gives one report:
+ * the levels are tried from `debug` up, `debug`, `info`, `warn`, `error`, and the first that matches reports, so a
+ * level takes the issues the levels below leave out; one matching none is neither reported nor marked as reported. A
+ * level taking every issue cannot sit below a level that is set. Without a level, every issue is reported at `error`,
+ * as with `logging: true`.
  */
 export type TryCatchLogging<P extends unknown[] = unknown[]> = {
 
@@ -1222,22 +1223,22 @@ export type TryCatchLogging<P extends unknown[] = unknown[]> = {
   args?: (...params: P) => object | undefined
 
   /**
-   * The issues reported at `debug`, those no level above takes: `true` for every one, else a filter.
+   * The issues reported at `debug`, tried first: `true` for every one, else a filter.
    */
   debug?: true | ErrorFilter
 
   /**
-   * The issues reported at `error`: `true` for every one, else a filter.
+   * The issues reported at `error`, those no level below takes: `true` for every one, else a filter.
    */
   error?: true | ErrorFilter
 
   /**
-   * The issues reported at `info`, those no level above takes: `true` for every one, else a filter.
+   * The issues reported at `info`, those `debug` does not take: `true` for every one, else a filter.
    */
   info?: true | ErrorFilter
 
   /**
-   * The issues reported at `warn`, those `error` does not take: `true` for every one, else a filter.
+   * The issues reported at `warn`, those no level below takes: `true` for every one, else a filter.
    */
   warn?: true | ErrorFilter
 }
