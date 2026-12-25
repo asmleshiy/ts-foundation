@@ -1,5 +1,16 @@
 # @ts-foundation/redis
 
+## 0.2.0
+
+### Minor Changes
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`9d398d4`](https://github.com/asmleshiy/ts-foundation/commit/9d398d48b17d9c6d7ae4ebf985cf3ae404a4b429) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `RedisLockStore.delete({ key })` frees a lock whoever holds it, the optional `LockStore` method `Dedupe.forget` uses.
+
+### Patch Changes
+
+- Updated dependencies [[`427d6e8`](https://github.com/asmleshiy/ts-foundation/commit/427d6e843b4da5f98084307c130fd51f9c89bccf), [`9d398d4`](https://github.com/asmleshiy/ts-foundation/commit/9d398d48b17d9c6d7ae4ebf985cf3ae404a4b429), [`c61242a`](https://github.com/asmleshiy/ts-foundation/commit/c61242ae72182a60fb3402def4a827e710627f11), [`6ab92dd`](https://github.com/asmleshiy/ts-foundation/commit/6ab92dde79d22a666c51dc2e66acd681ddf38f59), [`3ba5415`](https://github.com/asmleshiy/ts-foundation/commit/3ba541554e6c989be67e1586c17afb09b0f979cf), [`1b7b662`](https://github.com/asmleshiy/ts-foundation/commit/1b7b662557e6efc2c5181507017eee345a4fd163)]:
+  - @ts-foundation/core@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes

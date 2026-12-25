@@ -1,6 +1,6 @@
 {
   "name": "@ts-foundation/otel",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "OpenTelemetry telemetry hook for the @ts-foundation/core decorators: spans, span events and metrics",
   "license": "MIT",
   "author": "asmleshiy",
