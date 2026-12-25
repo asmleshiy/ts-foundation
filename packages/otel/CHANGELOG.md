@@ -1,5 +1,25 @@
 # @ts-foundation/otel
 
+## 0.2.0
+
+### Minor Changes
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`427d6e8`](https://github.com/asmleshiy/ts-foundation/commit/427d6e843b4da5f98084307c130fd51f9c89bccf) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `ts_foundation.cron.runs` carries `ts_foundation.cron.caught_up` on a run made up for a missed match, and
+  `ts_foundation.cron.result` may be `missed`; the scheduled runs dashboard shows both. The `cron.run` span event
+  carries `ts_foundation.cron.at`, the expression that matched, kept off the metric so a function `at` adds no series.
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`9d398d4`](https://github.com/asmleshiy/ts-foundation/commit/9d398d48b17d9c6d7ae4ebf985cf3ae404a4b429) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `ts_foundation.dedupe.skipped` counts the calls and batch entries `Dedupe` skipped as repeats, its span event
+  carrying `ts_foundation.dedupe.size`; the cache and limits dashboard shows it.
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`c61242a`](https://github.com/asmleshiy/ts-foundation/commit/c61242ae72182a60fb3402def4a827e710627f11) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Method.Split` events become metrics: `ts_foundation.split.resends`, the parts sent again, and
+  `ts_foundation.split.rejected`, the entries rejected, each with `ts_foundation.split.reason` and `error.type`.
+  `bulk.json` shows both, and `alerts.yaml` adds a rule for entries rejected unsent at `max_calls`.
+
+### Patch Changes
+
+- Updated dependencies [[`427d6e8`](https://github.com/asmleshiy/ts-foundation/commit/427d6e843b4da5f98084307c130fd51f9c89bccf), [`9d398d4`](https://github.com/asmleshiy/ts-foundation/commit/9d398d48b17d9c6d7ae4ebf985cf3ae404a4b429), [`c61242a`](https://github.com/asmleshiy/ts-foundation/commit/c61242ae72182a60fb3402def4a827e710627f11), [`6ab92dd`](https://github.com/asmleshiy/ts-foundation/commit/6ab92dde79d22a666c51dc2e66acd681ddf38f59), [`3ba5415`](https://github.com/asmleshiy/ts-foundation/commit/3ba541554e6c989be67e1586c17afb09b0f979cf), [`1b7b662`](https://github.com/asmleshiy/ts-foundation/commit/1b7b662557e6efc2c5181507017eee345a4fd163)]:
+  - @ts-foundation/core@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@ts-foundation/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "TypeScript foundation: utility types, helpers and typed exceptions, one subpath per feature",
   "license": "MIT",
   "author": "asmleshiy",

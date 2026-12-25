@@ -1,5 +1,55 @@
 # @ts-foundation/core
 
+## 0.3.0
+
+### Minor Changes
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`427d6e8`](https://github.com/asmleshiy/ts-foundation/commit/427d6e843b4da5f98084307c130fd51f9c89bccf) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Method.Cron` and `Fn.Cron` take `catch_up_ms` with `shared`: the match a run takes is recorded in the scope's
+  `CacheStore`, and the latest match missed since, while the process was down or a run went on, runs once, at once, when
+  it is within the window; older ones are recorded as a `missed` run. `at` may also be a list of expressions, one
+  timeline, or a function returning an expression, a list or `{ at, tz }`, read while the method runs so a schedule
+  changes without a restart; an empty list pauses it. `cron.run` events carry `at`, the expression that matched,
+  `caught_up: true` on a run made up for a missed match, and the new result `missed`.
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`9d398d4`](https://github.com/asmleshiy/ts-foundation/commit/9d398d48b17d9c6d7ae4ebf985cf3ae404a4b429) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Method.Dedupe` and `Fn.Dedupe` skip a repeat within `ttl_ms`: `key` dedupes a whole call, `entries` the entries of
+  a batch, the first parameter, the method getting a new array of those not seen. A repeat resolves to `undefined`, or
+  with `error: true` rejects with `OperationAbortedIssue`; a failed or canceled call frees its keys. With `shared`,
+  keys live in the `LockStore` as `{ name: shared, id: 'dedupe:<key>' }`, acquired for `ttl_ms` and never renewed;
+  without it, in the process per instance, capped by `max_keys`. Each skip records a `deduped` event with `size`.
+  
+  `Dedupe.forget({ key, shared })` frees a shared key before its `ttl_ms`. It uses `LockStore.delete`, a new optional
+  method that frees a lock whoever holds it; `MemoryLockStore` implements it.
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`c61242a`](https://github.com/asmleshiy/ts-foundation/commit/c61242ae72182a60fb3402def4a827e710627f11) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Method.Split` and `Fn.Split` send a failed batch again in parts, so one entry an API refuses no longer costs the
+  others. On an error matching its filter the batch is halved until each bad entry is alone; on a `BulkFailure`, the
+  entries it lists are sent again (`retry`) or rejected by their issues. Rejected entries go to `rejected(entries,
+  issue)`, such as an `Fn.Broadcast` dead-letter channel, or the call rejects with a `BulkFailure` of them; `max_calls`
+  caps the calls per batch. `BulkFailure` (code `2.8`) lists the failed entries of a batch, each by its index with an
+  issue, and `BulkFailure.of({ results, issueOf })` builds one from an API's per-entry results.
+  
+  With a telemetry hook, `Split` records a `split` event for each part it sends again (`halved` or `retried`) and a
+  `split.rejected` event for each group of entries it rejects (`failed` or `max_calls`), with their count.
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`6ab92dd`](https://github.com/asmleshiy/ts-foundation/commit/6ab92dde79d22a666c51dc2e66acd681ddf38f59) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Method.Tap` and `Fn.Tap` send entries picked from each call to a `Broadcast` channel or a sink, passing the call
+  through unchanged: `in` from the arguments, `out` from the result, `error` from the issue, a pick returning
+  `undefined` sending nothing. Each entry is a `TapEntry`, `{ kind, data, call_id, sender, method }`. Entries go in
+  the background unless `await` is set, and `TsFoundation.dispose()` waits for those in flight; a failing pick, sink
+  or publish is reported and never fails the call. Annotated picks infer the entry's type, so a channel that cannot
+  take those entries does not compile.
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`3ba5415`](https://github.com/asmleshiy/ts-foundation/commit/3ba541554e6c989be67e1586c17afb09b0f979cf) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Method.TryCatch` tries the logging levels from `debug` up and reports at the first whose filter matches, so a lower
+  level names the exceptions and `error: true` takes the rest: `{ debug: { where: [NotFoundFailure] }, error: true }`.
+  Before, the most severe matching level won, so the levels above needed `where_not` lists. A level taking every issue
+  (`true` or an empty filter) below a level that is set now throws `TypeFailure` at decoration, so a config written for
+  the old order, such as `{ debug: true, error: { where_not: [NotFoundFailure] } }`, fails loudly instead of reporting
+  everything at `debug`.
+
+### Patch Changes
+
+- [#7](https://github.com/asmleshiy/ts-foundation/pull/7) [`1b7b662`](https://github.com/asmleshiy/ts-foundation/commit/1b7b662557e6efc2c5181507017eee345a4fd163) Thanks [@asmleshiy](https://github.com/asmleshiy)! - `Method.TryCatch` in a scope without a telemetry hook (`setTelemetry({ telemetry: null })`) no longer marks the issue
+  it catches as recorded, so an outer `TryCatch` whose scope has a hook records it as an exception event. Before, the
+  event was lost.
+
 ## 0.2.0
 
 ### Minor Changes
